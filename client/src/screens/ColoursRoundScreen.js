@@ -9,14 +9,15 @@ import {
 } from '../utils/colours';
 
 const createEmptyBets = (colours) =>
-  Object.fromEntries((colours || []).map((colour) => [colour, '0.00']));
+  Object.fromEntries((colours || []).map((colour) => [colour, '']));
 
 const roleMessage = {
-  banker: 'You are the banker. Watch the table while the other players bet.',
+  banker: 'You are the banker. Wait for the current player to place their bet.',
   eliminated: 'You have been eliminated, but you can keep watching the game.',
   spectator: 'This game is already underway. You are watching as a spectator.',
-  submitted: 'Your bet is locked in. Waiting for the rest of the table.',
-  waiting_for_banker: 'All bets are locked in. Waiting for the banker to choose a colour.',
+  submitted: 'Your bet is locked in. Waiting for the banker to choose a colour.',
+  waiting_for_banker: 'The bet is locked in. Waiting for the banker to choose a colour.',
+  waiting_for_turn: 'Waiting for your turn against the banker.',
 };
 
 const ColoursRoundScreen = ({ data, onBet, onChooseColour }) => {
@@ -70,6 +71,25 @@ const ColoursRoundScreen = ({ data, onBet, onChooseColour }) => {
     }
   };
 
+  const setMaxBet = (colour) => {
+    const otherBetsCents = colours.reduce((total, currentColour) => {
+      if (currentColour === colour) return total;
+      return total + (parseCurrencyCents(bets[currentColour] || '0') ?? 0);
+    }, 0);
+    const remainingTotalCents = Math.max(
+      0,
+      (data?.totalMaxCents ?? 0) - otherBetsCents
+    );
+    const maxBetCents = Math.min(
+      data?.perColourMaxCents ?? 0,
+      remainingTotalCents
+    );
+    setBets((current) => ({
+      ...current,
+      [colour]: (maxBetCents / 100).toFixed(2),
+    }));
+  };
+
   const submit = (nextBets) => {
     if (sent) return;
     const normalized = Object.fromEntries(
@@ -102,7 +122,7 @@ const ColoursRoundScreen = ({ data, onBet, onChooseColour }) => {
           <span>Your balance: <strong>{formatCurrency(data?.balanceCents)}</strong></span>
         ) : null}
         <span>
-          Bets submitted: <strong>{data?.submittedCount ?? 0}/{data?.eligibleCount ?? 0}</strong>
+          Current bettor: <strong>{data?.bettor?.username || '—'}</strong>
         </span>
       </div>
 
@@ -111,7 +131,7 @@ const ColoursRoundScreen = ({ data, onBet, onChooseColour }) => {
       {data?.canChooseColour ? (
         <>
           <div className="subtitle">
-            All bets are locked in. Choose the winning colour.
+            {data?.bettor?.username || 'The player'} has locked in their bet. Choose the winning colour.
           </div>
           <div className="colour-choice-grid">
             {colours.map((colour) => (
@@ -136,23 +156,35 @@ const ColoursRoundScreen = ({ data, onBet, onChooseColour }) => {
             {formatCurrency(data.totalMaxCents)} total.
           </div>
           <div className="colour-bet-grid">
-            {colours.map((colour) => (
-              <label key={colour} className={`colour-bet colour-bet--${colour}`}>
-                <span className="colour-swatch" aria-hidden="true" />
-                <strong>{COLOUR_LABELS[colour] || colour}</strong>
-                <span className="currency-input-wrap colour-bet-input">
-                  <span aria-hidden="true">$</span>
-                  <input
-                    aria-label={`${COLOUR_LABELS[colour] || colour} bet`}
-                    type="text"
-                    inputMode="decimal"
-                    value={bets[colour] ?? '0.00'}
-                    onChange={(event) => updateBet(colour, event.target.value)}
-                    disabled={sent}
-                  />
-                </span>
-              </label>
-            ))}
+            {colours.map((colour) => {
+              const colourLabel = COLOUR_LABELS[colour] || colour;
+              return (
+                <div key={colour} className={`colour-bet colour-bet--${colour}`}>
+                  <span className="colour-swatch" aria-hidden="true" />
+                  <strong>{colourLabel}</strong>
+                  <span className="currency-input-wrap colour-bet-input">
+                    <span aria-hidden="true">$</span>
+                    <input
+                      aria-label={`${colourLabel} bet`}
+                      type="text"
+                      inputMode="decimal"
+                      value={bets[colour] ?? ''}
+                      onChange={(event) => updateBet(colour, event.target.value)}
+                      disabled={sent}
+                    />
+                    <button
+                      type="button"
+                      className="colour-bet-max"
+                      aria-label={`Max ${colourLabel} bet`}
+                      disabled={sent}
+                      onClick={() => setMaxBet(colour)}
+                    >
+                      Max
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
           </div>
           <div className={`bet-total${totalValid ? '' : ' bet-total--invalid'}`}>
             Total bet: <strong>{formatCurrency(Number.isFinite(totalCents) ? totalCents : 0)}</strong>
@@ -176,7 +208,7 @@ const ColoursRoundScreen = ({ data, onBet, onChooseColour }) => {
         <div className="colours-watch-card">
           <div className="colour-wheel" aria-hidden="true" />
           <div>{roleMessage[data?.role] || 'Waiting for the colour draw.'}</div>
-          <strong>{data?.submittedCount ?? 0} of {data?.eligibleCount ?? 0} bets submitted</strong>
+          {data?.bettor?.username ? <strong>{data.bettor.username} is betting now</strong> : null}
         </div>
       )}
     </Screen>

@@ -1244,7 +1244,7 @@ select:focus {
 .colour-bet-input {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 .colour-bet-input input {
@@ -1254,6 +1254,33 @@ select:focus {
     border: 2px solid var(--line);
     border-radius: 8px;
     font-size: 1rem;
+}
+
+.colour-bet-max {
+    align-self: stretch;
+    padding: 6px 9px;
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    background: #eef9fc;
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 900;
+}
+
+.colour-bet-max:hover:not(:disabled) {
+    border-color: var(--colour-swatch);
+    background: #dff4f8;
+}
+
+.colour-bet-max:focus-visible {
+    outline: 3px solid rgba(0, 167, 200, 0.32);
+    outline-offset: 2px;
+}
+
+.colour-bet-max:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
 }
 
 .bet-total,

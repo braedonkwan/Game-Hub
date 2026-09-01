@@ -15,16 +15,17 @@ const {
 const { applyAnswerSubmission } = require('./server/answerSubmission');
 const {
     COLOUR_NAMES,
+    advanceColoursTurn,
     beginColoursBankerChoice,
     buildColoursSetupPayload,
     createColoursState,
+    getColoursNextTurn,
     getColoursWinner,
     haveAllEligiblePlayersBet,
     initializeColoursGame,
     playerKey,
     prepareColoursRound,
     removeColoursPlayer,
-    rotateColoursBanker,
     selectColoursWinningColour,
     settleColoursRound,
     submitColoursBet,
@@ -237,13 +238,10 @@ const sendTriviaSetup = async (client, error) => {
     updateClientState(client, SETUP, payload);
 };
 const sendColoursSetup = (client, error) => {
-    const playerCount = [...clients.values()].filter(
-        (entry) => isActiveClient(entry) && entry.username
-    ).length;
     updateClientState(
         client,
         SETUP,
-        buildColoursSetupPayload(error, playerCount)
+        buildColoursSetupPayload(error)
     );
 };
 const GAME_HANDLERS = {
@@ -350,7 +348,7 @@ const getColoursRole = (client) => {
     }
     if (key === game.colours.bankerKey) return 'banker';
     if (game.colours.bets[key]) return 'submitted';
-    return 'bettor';
+    return game.colours.eligibleKeys.includes(key) ? 'bettor' : 'waiting_for_turn';
 };
 
 const buildColoursPlayers = () =>
@@ -373,12 +371,16 @@ const buildColoursRoundPayload = (client, error) => {
     const role = getColoursRole(client);
     const player = getColoursPlayer(client);
     const banker = game.colours.players[game.colours.bankerKey];
+    const bettor = game.colours.players[game.colours.bettorKey];
     return {
         type: 'colours_round',
         gameId: COLOURS_GAME_ID,
         round: game.colours.round,
         banker: banker
             ? { username: banker.username, balanceCents: banker.balanceCents }
+            : null,
+        bettor: bettor
+            ? { username: bettor.username, balanceCents: bettor.balanceCents }
             : null,
         colours: COLOUR_NAMES,
         players: buildColoursPlayers(),
@@ -418,12 +420,19 @@ const broadcastColoursRoundState = () => {
 };
 
 const buildColoursScoreboardPayload = () => {
+    const nextTurn = getColoursNextTurn(game.colours);
+    const nextBanker = game.colours.players[nextTurn.bankerKey];
+    const nextBettor = game.colours.players[nextTurn.bettorKey];
     return {
         type: 'scoreboard',
         gameId: COLOURS_GAME_ID,
         round: game.colours.round,
         total: null,
         banker: game.colours.roundBankerUsername,
+        bettor: game.colours.roundBettorUsername,
+        nextBanker: nextBanker?.username || null,
+        nextBettor: nextBettor?.username || null,
+        bankerRotates: nextTurn.bankerRotates,
         winningColour: game.colours.winningColour,
         skipped: game.colours.skipped,
         scores: Object.fromEntries(
@@ -599,9 +608,7 @@ const scheduleDisconnectedClientCleanup = (clientID, client) => {
                 game.colours.bankerAdvancedForRemoval = true;
             }
             if (game.phase === SELECT_ANSWER) {
-                if (removedColoursBanker) {
-                    game.colours.skipped = true;
-                    game.colours.winningColour = null;
+                if (removedColoursBanker || game.colours.skipped) {
                     showColoursScoreboard();
                 } else if (
                     game.colours.roundStage === 'betting' &&
@@ -781,7 +788,7 @@ async function advanceFromScoreboard() {
             if (game.colours.bankerAdvancedForRemoval) {
                 game.colours.bankerAdvancedForRemoval = false;
             } else {
-                rotateColoursBanker(game.colours);
+                advanceColoursTurn(game.colours);
             }
             startColoursRound();
             return true;
@@ -1078,7 +1085,7 @@ async function handleSetup(client, text) {
             sendColoursSetup(client, 'At least two connected players are required.');
             return;
         }
-        const setup = validateColoursSetup(cfg, usernames.length);
+        const setup = validateColoursSetup(cfg);
         if (!setup.ok) {
             sendColoursSetup(client, setup.error);
             return;

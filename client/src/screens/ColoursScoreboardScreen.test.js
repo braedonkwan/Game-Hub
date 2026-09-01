@@ -6,6 +6,10 @@ const payload = {
   gameId: 'colours',
   round: 3,
   banker: 'Ada',
+  bettor: 'Bea',
+  nextBanker: 'Ada',
+  nextBettor: 'Cam',
+  bankerRotates: false,
   winningColour: 'blue',
   skipped: false,
   scores: {
@@ -14,7 +18,7 @@ const payload = {
   },
 };
 
-test('renders winning colour, balances, elimination, and readiness', () => {
+test('renders the completed and upcoming bets while waiting for the table', () => {
   const onReady = jest.fn(() => true);
   render(
     <ColoursScoreboardScreen payload={payload} currentUsername="Bea" onReady={onReady} />
@@ -22,6 +26,22 @@ test('renders winning colour, balances, elimination, and readiness', () => {
   expect(screen.getByText('Blue')).toBeTruthy();
   expect(screen.getByText('$120.00')).toBeTruthy();
   expect(screen.getByText('Eliminated')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+  expect(screen.getByText(/Bea vs banker Ada/)).toBeTruthy();
+  expect(screen.getByText(/Next:/).textContent).toContain('Cam bets against Ada.');
+  fireEvent.click(screen.getByRole('button', { name: 'Continue to next bet' }));
   expect(onReady).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Waiting for the other players...' }).disabled).toBe(true);
+});
+
+test('announces when the banker rotates between bets', () => {
+  render(
+    <ColoursScoreboardScreen
+      payload={{ ...payload, nextBanker: 'Cam', nextBettor: 'Dee', bankerRotates: true }}
+      currentUsername="Ada"
+      onReady={jest.fn()}
+    />
+  );
+  expect(screen.getByText(/Next:/).textContent).toContain(
+    'Dee bets against Cam, the new banker.'
+  );
 });

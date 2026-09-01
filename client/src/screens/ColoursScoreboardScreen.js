@@ -11,14 +11,18 @@ const ColoursScoreboardScreen = ({ payload, currentUsername, onReady }) => {
     [payload?.scores, currentUsername]
   );
   const colour = payload?.winningColour;
+  const hasNextBet = Boolean(payload?.nextBanker && payload?.nextBettor);
+  const continueLabel = hasNextBet ? 'Continue to next bet' : 'Continue';
 
   return (
     <Screen containerClassName="scoreboard-container" contentClassName="scoreboard-screen vertical fade-in">
       <div className="scoreboard">
-        <div className="title">Colours scoreboard</div>
-        <div className="subtitle">Round {payload?.round} · Banker: {payload?.banker}</div>
+        <div className="title">Colours bet result</div>
+        <div className="subtitle">
+          Round {payload?.round} · {payload?.bettor || 'Player'} vs banker {payload?.banker}
+        </div>
         {payload?.skipped ? (
-          <div className="round-result">This banker round was skipped because the per-colour limit was $0.00.</div>
+          <div className="round-result">This bet was skipped.</div>
         ) : (
           <div className={`colour-result colour-result--${colour}`}>
             <span className="colour-swatch" aria-hidden="true" />
@@ -26,10 +30,19 @@ const ColoursScoreboardScreen = ({ payload, currentUsername, onReady }) => {
           </div>
         )}
         <ColoursScoreboardTable rows={rows} />
+        {hasNextBet ? (
+          <div className="round-result">
+            Next: <strong>{payload.nextBettor}</strong> bets against{' '}
+            <strong>{payload.nextBanker}</strong>
+            {payload?.bankerRotates ? ', the new banker' : ''}.
+          </div>
+        ) : (
+          <div className="round-result">The game will finish when everyone continues.</div>
+        )}
       </div>
       <input
         type="button"
-        value="Ready"
+        value={isLocked ? 'Waiting for the other players...' : continueLabel}
         onClick={() => run(onReady)}
         disabled={isLocked}
         className="button"

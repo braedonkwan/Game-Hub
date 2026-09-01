@@ -5,6 +5,7 @@ const payload = {
   type: 'colours_round',
   round: 2,
   banker: { username: 'Ada', balanceCents: 10000 },
+  bettor: { username: 'Bea', balanceCents: 10000 },
   colours: ['red', 'orange', 'yellow', 'green', 'blue', 'purple'],
   role: 'bettor',
   canBet: true,
@@ -19,6 +20,25 @@ const payload = {
 };
 
 describe('ColoursRoundScreen', () => {
+  test('starts with blank bet fields and submits them as zero', () => {
+    const onBet = jest.fn(() => true);
+    render(<ColoursRoundScreen data={payload} onBet={onBet} />);
+
+    expect(screen.getByLabelText('Red bet').value).toBe('');
+    expect(screen.getByLabelText('Purple bet').value).toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit bet' }));
+
+    expect(onBet).toHaveBeenCalledWith({
+      red: '0.00',
+      orange: '0.00',
+      yellow: '0.00',
+      green: '0.00',
+      blue: '0.00',
+      purple: '0.00',
+    });
+  });
+
   test('collects six bets and submits their decimal strings', () => {
     const onBet = jest.fn(() => true);
     render(<ColoursRoundScreen data={payload} onBet={onBet} />);
@@ -40,6 +60,22 @@ describe('ColoursRoundScreen', () => {
     render(<ColoursRoundScreen data={payload} onBet={jest.fn()} />);
     fireEvent.change(screen.getByLabelText('Blue bet'), { target: { value: '16.67' } });
     expect(screen.getByRole('button', { name: 'Submit bet' }).disabled).toBe(true);
+  });
+
+  test('sets a colour to the largest bet allowed by its cap and remaining total', () => {
+    render(
+      <ColoursRoundScreen
+        data={{ ...payload, totalMaxCents: 2000 }}
+        onBet={jest.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Max Red bet' }));
+    expect(screen.getByLabelText('Red bet').value).toBe('16.66');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Max Blue bet' }));
+    expect(screen.getByLabelText('Blue bet').value).toBe('3.34');
+    expect(screen.getByText('$20.00', { selector: '.bet-total strong' })).toBeTruthy();
   });
 
   test('treats blank bet fields as zero', () => {
@@ -65,6 +101,17 @@ describe('ColoursRoundScreen', () => {
     );
     expect(screen.getByText(/You are the banker/)).toBeTruthy();
     expect(screen.queryByLabelText('Red bet')).toBeNull();
+  });
+
+  test('shows whose clockwise betting turn is active', () => {
+    render(
+      <ColoursRoundScreen
+        data={{ ...payload, canBet: false, role: 'waiting_for_turn' }}
+        onBet={jest.fn()}
+      />
+    );
+    expect(screen.getByText('Bea is betting now')).toBeTruthy();
+    expect(screen.getByText('Waiting for your turn against the banker.')).toBeTruthy();
   });
 
   test('lets the banker choose the winning colour after bets lock', () => {

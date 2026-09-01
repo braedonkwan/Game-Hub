@@ -2,7 +2,7 @@
 
 Game Hub is a browser-based multiplayer party game server. Players join the shared room with a name, and the room leader chooses a game:
 
-- **Colours** — bet against a rotating banker with a leader-configurable betting timer until one player remains. Its minimum starting balance is `max($1.00, $0.01 × 5 × (players − 1))`.
+- **Colours** — take clockwise, one-at-a-time betting turns against a banker, who rotates after facing the table, until one player remains. The minimum starting balance is `$1.00`, and bet limits do not change with the player count.
 - **Trivia Challenge** — answer timed general-knowledge questions.
 - **Spotify Guess the Song** — identify tracks playing through a connected Spotify account.
 
