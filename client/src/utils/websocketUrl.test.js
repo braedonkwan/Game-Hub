@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import getWebSocketUrl, { buildWebSocketUrl } from './websocketUrl';
 
 const locationFor = ({
@@ -13,15 +14,7 @@ const locationFor = ({
 });
 
 describe('websocket url helpers', () => {
-  const originalEnvUrl = process.env.REACT_APP_WEBSOCKET_URL;
-
-  afterEach(() => {
-    if (originalEnvUrl === undefined) {
-      delete process.env.REACT_APP_WEBSOCKET_URL;
-    } else {
-      process.env.REACT_APP_WEBSOCKET_URL = originalEnvUrl;
-    }
-  });
+  afterEach(() => vi.unstubAllEnvs());
 
   test('uses trimmed configured websocket url when provided', () => {
     expect(
@@ -70,8 +63,14 @@ describe('websocket url helpers', () => {
     expect(buildWebSocketUrl()).toBe('');
   });
 
-  test('default export reads process env and window location', () => {
-    process.env.REACT_APP_WEBSOCKET_URL = ' ws://configured.test ';
+  test('Vite development still connects to the backend port under /game/', () => {
+    expect(buildWebSocketUrl({ development: true,
+      location: locationFor({ hostname: '192.168.1.20', port: '3000', pathname: '/game/' }),
+    })).toBe('ws://192.168.1.20:8888');
+  });
+
+  test('default export reads the Vite public environment and window location', () => {
+    vi.stubEnv('VITE_WEBSOCKET_URL', ' ws://configured.test ');
 
     expect(getWebSocketUrl()).toBe('ws://configured.test');
   });

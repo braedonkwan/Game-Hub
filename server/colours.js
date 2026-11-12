@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 
 const COLOURS_GAME_ID = 'colours';
-const COLOUR_NAMES = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
+const { COLOUR_NAMES } = require('../shared/protocol.mjs');
 const COLOURS_GROSS_PAYOUT_MULTIPLIER = 6;
 const COLOURS_NET_PAYOUT_LIABILITY_MULTIPLIER =
     COLOURS_GROSS_PAYOUT_MULTIPLIER - 1;
@@ -70,7 +70,7 @@ const createColoursState = (overrides = {}) => ({
     startingCashCents: COLOURS_DEFAULT_STARTING_CASH_CENTS,
     betTimeoutMs: COLOURS_BET_TIMEOUT_MS,
     playerOrder: [],
-    players: {},
+    players: Object.create(null),
     bankerKey: null,
     roundBankerKey: null,
     roundBankerUsername: '',
@@ -82,7 +82,7 @@ const createColoursState = (overrides = {}) => ({
     round: 0,
     roundStage: 'idle',
     eligibleKeys: [],
-    bets: {},
+    bets: Object.create(null),
     perColourMaxCents: 0,
     totalMaxCents: 0,
     roundStartedAt: 0,
@@ -170,7 +170,7 @@ const getColoursLimits = (state) => {
 
 const prepareColoursRound = (state, now = Date.now()) => {
     state.round += 1;
-    state.bets = {};
+    state.bets = Object.create(null);
     state.roundStage = 'betting';
     state.roundBankerKey = state.bankerKey;
     state.roundBankerUsername = state.players[state.bankerKey]?.username || '';

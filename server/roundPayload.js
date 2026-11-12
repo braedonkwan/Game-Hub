@@ -6,6 +6,7 @@ const addRoundMetadata = (
     payload,
     {
         round,
+        roundId,
         total,
         roundStartedAt,
         answerDeadlineAt,
@@ -19,6 +20,7 @@ const addRoundMetadata = (
     return {
         ...payload,
         round,
+        ...(roundId ? { roundId } : {}),
         total,
         roundStartedAt,
         answerDeadlineAt,
@@ -39,8 +41,10 @@ const buildScoreboardPayload = ({
     lastRoundOutcomes,
     maxRounds,
     round,
+    roundId,
     scoreboard,
     selections,
+    currentTrack,
     trivia,
 }) => ({
     type: 'scoreboard',
@@ -58,12 +62,13 @@ const buildScoreboardPayload = ({
         ])
     ),
     round,
+    ...(roundId ? { roundId } : {}),
     total: maxRounds,
     gameId: activeGameId,
     roundResult: buildRoundResult({
         activeGameId,
         triviaAnswer: trivia?.correctAnswer,
-        currentTrack: selections?.['current track'],
+        currentTrack: currentTrack || selections?.['current track'],
     }),
 });
 

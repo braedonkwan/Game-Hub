@@ -1,14 +1,5 @@
-export const GAME_STATES = {
-  SET_USERNAME: 1,
-  READY: 2,
-  SETUP: 3,
-  SELECT_ANSWER: 4,
-  WAITING: 5,
-  SCOREBOARD: 6,
-  GAME_OVER: 7,
-  PLAY_AGAIN: 8,
-  SELECT_GAME: 9,
-};
+import { GAME_STATES } from '../../../shared/protocol.mjs';
+export { GAME_STATES };
 
 const KNOWN_GAME_STATES = new Set(Object.values(GAME_STATES));
 
@@ -18,10 +9,8 @@ const isObjectPayload = (payload) =>
 export const isKnownGameState = (state) => KNOWN_GAME_STATES.has(state);
 
 export const parseStateMessage = (message) => {
-  if (typeof message !== 'string') return null;
-  const match = message.match(/^state (\d+)$/);
-  if (!match) return null;
-  const state = Number(match[1]);
+  if (message?.type !== 'state') return null;
+  const state = message.state;
   return isKnownGameState(state) ? state : null;
 };
 
@@ -31,7 +20,7 @@ const isPlaylistArrayPayload = (payload) =>
   payload.every((item) => item?.name && item?.playlistID);
 
 export const isSelectionPayload = (payload) =>
-  isObjectPayload(payload) && isObjectPayload(payload['current track']);
+  isObjectPayload(payload) && (payload.type === 'spotify_question' && Array.isArray(payload.options));
 
 const isGameListArrayPayload = (payload) =>
   Array.isArray(payload) &&

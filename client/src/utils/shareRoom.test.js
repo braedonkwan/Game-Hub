@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { copyRoomUrl, getRoomUrl } from './shareRoom';
 
 describe('share room helpers', () => {
@@ -9,7 +10,7 @@ describe('share room helpers', () => {
   });
 
   test('copies the room url when clipboard access is available', async () => {
-    const clipboard = { writeText: jest.fn(() => Promise.resolve()) };
+    const clipboard = { writeText: vi.fn(() => Promise.resolve()) };
 
     await expect(copyRoomUrl('http://localhost/game/', clipboard)).resolves.toBe(
       true
@@ -18,11 +19,11 @@ describe('share room helpers', () => {
   });
 
   test('reports copy failure defensively', async () => {
-    await expect(copyRoomUrl('', { writeText: jest.fn() })).resolves.toBe(false);
+    await expect(copyRoomUrl('', { writeText: vi.fn() })).resolves.toBe(false);
     await expect(copyRoomUrl('http://localhost/game/', null)).resolves.toBe(false);
     await expect(
       copyRoomUrl('http://localhost/game/', {
-        writeText: jest.fn(() => Promise.reject(new Error('blocked'))),
+        writeText: vi.fn(() => Promise.reject(new Error('blocked'))),
       })
     ).resolves.toBe(false);
   });

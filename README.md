@@ -10,7 +10,7 @@ The Node.js server hosts the WebSocket game session and serves the production Re
 
 ## Requirements
 
-- [Node.js](https://nodejs.org/) 18 or newer
+- [Node.js](https://nodejs.org/) 24 LTS recommended (22.13+ on the 22 release line is also supported). `.nvmrc` selects Node 24.
 - npm
 - Internet access for Trivia and Spotify
 - Optional: a Spotify developer application and an account/device that supports Spotify Web API playback control
@@ -51,15 +51,17 @@ The server health endpoint is available at [http://localhost:8888/health](http:/
 
 ## Spotify setup
 
-Spotify is optional. To enable Spotify Guess the Song:
+Spotify is optional. Development Mode requires an active Spotify Premium subscription for the app owner and authorized Spotify users in the developer dashboard. Playback also requires a Premium account and an active Spotify device.
+
+Spotify's [Developer Policy, section III.2](https://developer.spotify.com/policy) prohibits games, including trivia quizzes. The integration's technical compatibility updates do not remove that restriction; use audio licensed for game use for a supported music game.
 
 1. Create an application in the Spotify developer dashboard.
-2. Add `http://localhost:8888/callback` as an allowed redirect URI.
+2. Add `http://127.0.0.1:8888/callback` as an allowed redirect URI. Spotify no longer accepts `localhost` callbacks.
 3. Create the root `.env` file with your application credentials:
 
    ```dotenv
    PORT=8888
-   REDIRECT_URI=http://localhost:8888/callback
+   REDIRECT_URI=http://127.0.0.1:8888/callback
    CLIENT_ID=your-client-id
    CLIENT_SECRET=your-client-secret
    ```
@@ -70,11 +72,7 @@ Spotify is optional. To enable Spotify Guess the Song:
    npm run get-token
    ```
 
-   The command opens Spotify authorization in your browser. After approval, copy the refresh token printed in the terminal, stop the token helper with `Ctrl+C`, and add it to `.env`:
-
-   ```dotenv
-   REFRESH_TOKEN=your-refresh-token
-   ```
+   Stop Game Hub first so the callback port is free. The command opens Spotify authorization in your browser and requests playlist and playback permissions, including the currently playing track. After approval, it saves the refresh token directly to `.env` and sets `SPOTIFY_DISABLED=false`. Tokens are not printed in the terminal. The token helper closes automatically after the success page appears.
 
 5. Ensure Spotify is not disabled, build the client, and start Game Hub:
 
@@ -89,9 +87,13 @@ Spotify is optional. To enable Spotify Guess the Song:
 
 Keep `.env` private. It is ignored by Git and must never be committed.
 
+Use a playlist you own or collaborate on with at least four unique playable songs. Restricted Development Mode apps cannot read other playlists' contents. The loader supports the new `/items` endpoint and response fields, with a legacy `/tracks` fallback for apps where `/items` is unavailable.
+
+To reconnect an expired or revoked authorization, run `npm run get-token` again, complete Spotify authorization, then restart Game Hub. Spotify currently documents a [six-month refresh-token lifetime](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens); refreshing access tokens does not extend it. New refresh tokens returned during normal operation are saved to `.env` automatically.
+
 ## Development mode
 
-Run the server and React development server in separate terminals.
+Run the server and Vite development server in separate terminals.
 
 Terminal 1:
 
@@ -105,15 +107,15 @@ Terminal 2:
 npm --prefix client start
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The development client connects to `ws://localhost:8888` by default.
+Open [http://localhost:3000/game/](http://localhost:3000/game/). The development client connects to the same hostname on port `8888` by default, including when testing from a phone on your network.
 
 If the WebSocket server uses another address or port, create `client/.env`:
 
 ```dotenv
-REACT_APP_WEBSOCKET_URL=ws://localhost:9000
+VITE_WEBSOCKET_URL=ws://localhost:9000
 ```
 
-Restart the React development server after changing client environment variables.
+Restart Vite after changing client environment variables. If you previously used `REACT_APP_WEBSOCKET_URL`, rename it to `VITE_WEBSOCKET_URL`. Only public client configuration belongs in `client/.env`; Spotify secrets stay in the root `.env`.
 
 ## Playing over a local network
 
@@ -138,9 +140,12 @@ Allow the configured port through the host firewall. Everyone connecting to one 
 | `npm start` | Start the Node.js and WebSocket server. |
 | `npm test` | Run all server tests. |
 | `npm run get-token` | Run the Spotify refresh-token helper. |
-| `npm --prefix client start` | Start the React development server. |
-| `npm --prefix client test -- --watchAll=false` | Run the client tests once. |
+| `npm --prefix client start` | Start the Vite development server on port 3000. |
+| `npm --prefix client test` | Run the client tests once with Vitest. |
+| `npm --prefix client run test:watch` | Watch client tests during development. |
+| `npm run typecheck:protocol` | Check schemas and inferred message types. |
 | `npm --prefix client run build` | Create the production client in `client/build`. |
+| `npm run check:responsive` | Check the built client in desktop and mobile browser layouts. |
 
 ## Environment variables
 
@@ -153,11 +158,50 @@ Allow the configured port through the host firewall. Everyone connecting to one 
 | `CLIENT_SECRET` | Spotify only | Spotify application client secret. |
 | `REFRESH_TOKEN` | Spotify only | Refresh token produced by `npm run get-token`. |
 | `REDIRECT_URI` | Token helper only | Spotify callback URI registered for the application. |
-| `REACT_APP_WEBSOCKET_URL` | No | Client-side WebSocket override, configured in `client/.env`. |
+| `VITE_WEBSOCKET_URL` | No | Public client-side WebSocket override, configured in `client/.env` at build time. |
 
 ## Troubleshooting
 
-- **Spotify is unavailable:** verify all three Spotify credentials are present, `SPOTIFY_DISABLED` is not enabled, and the server reports Spotify as ready at `/health`.
+- **Spotify is unavailable:** check the Spotify error in `/health` or on the game card. For expired or revoked authorization, stop Game Hub, run `npm run get-token`, approve access, and restart Game Hub after the helper closes. Also check Premium and the app's authorized users in the developer dashboard.
 - **The client cannot connect:** confirm the server is running, the browser is using the correct host and port, and the firewall permits the connection.
 - **`/game` is blank or missing:** run `npm --prefix client run build` before starting the production server.
 - **Spotify playback fails:** start playback on an available Spotify device before beginning the game.
+- **Spotify cannot load a playlist:** choose a playlist you own or collaborate on with at least four unique playable songs. Local files, episodes, and unavailable songs are excluded.
+- **Spotify reports a quota or rate limit:** wait before retrying. The server honors `Retry-After`, and Development Mode apps share a quota across the developer's account.
+
+## Game server structure
+
+The entry point in `server.js` starts Game Hub and handles SIGINT/SIGTERM. `server/gameHub.js` owns the shared room and serializes state updates, joins, disconnects, and timer transitions through one queue. `server/roomJobs.js` runs external requests outside that queue, then queues a result only if its room revision and guards still match. Room changes cancel abandoned work; shutdown cancels all jobs. Spotify, Trivia, and Colours orchestration live in their respective controller modules.
+
+Client commands are typed JSON messages defined once in `shared/protocol.mjs`. Browser builders and server validation use those schemas. Server events are defined in `shared/serverMessages.mjs` and validated both before sending and when received by the browser. `shared/types.ts` derives both message unions from their predicates. Contract tests cover every command and event, including nested fields, and reject missing or extra fields. Answers contain only `type: "answer"`, `roundId`, and `optionId`; correct option IDs stay on the server. Ready messages and Colours actions also identify the round or phase. Invalid, unknown, stale, and oversized commands are rejected.
+
+State-only events use JSON such as `{ "type": "state", "state": 4 }`. Screen payloads include their `state`, so scoreboards and game-over views arrive with their data in a single event. Legacy `state 4` strings are no longer accepted. Rebuild the client and refresh existing browser tabs when updating the server.
+
+Authenticated reconnects during setup or replay cancel work owned by the old leader connection. The resumed leader can retry immediately; cancellation prevents obsolete work from issuing subsequent playback commands. Reconnecting during an active round keeps its existing answer and score.
+
+Trivia setup IDs identify a form session and stay stable while categories refresh or a start is rejected. Entered settings survive those updates; choosing a new setup resets them. Colours setup requires two connected, named players, preserves entered values after rejection, and uses the server's starting-cash bounds. Colours player and bet dictionaries have no prototypes, allowing names such as `constructor` and `__proto__` to play normally.
+
+Spotify rounds require an active, controllable device. After playback starts or advances, the server waits up to eight seconds for Spotify to confirm a playable song from the selected playlist; advances must report a different song before the round starts.
+
+`npm test` includes multiplayer tests over actual local WebSocket connections with mocked Spotify and Trivia services, so the suite does not control your Spotify account. The tests cover scoring, answer privacy, stale messages, reconnects, leader changes, deadlines, errors, and port release on shutdown.
+
+The client uses Vite for development/builds and Vitest for tests; Create React App and `react-scripts` are removed. Production output remains `client/build`, served by Express at `/game`.
+
+## Pull-request checks
+
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It checks protocol types, server tests, client tests, and the production build on Linux and Windows with Node 24. The Linux job also checks desktop, tablet, phone, and landscape layouts in Chrome and uploads the responsive report and screenshots for 14 days. The workflow uses mocked game services and needs no Spotify credentials.
+
+## Desktop and mobile interface
+
+The arcade theme uses shared colors, spacing, and responsive layouts in `client/src/App.css`, with lightweight SVG game illustrations. The desktop lobby places three game cards alongside the player list. Tablet and phone layouts reflow the cards, forms, answer choices, Colours tiles, and rankings without horizontal page scrolling.
+
+Keyboard shortcuts work on computers, while touch devices show tap instructions. Controls have at least 44px touch targets, text inputs use 16px text, and phone layouts account for safe areas and changing browser heights. Keyboard focus, submitted answers, and color names remain visible. Animations respect the device's reduced-motion preference.
+
+To run the browser checks after changing the interface:
+
+```sh
+npm --prefix client run build
+npm run check:responsive
+```
+
+The check uses an installed Edge, Chrome, or Chromium browser; set `BROWSER_PATH` if it is in a different location. It starts an isolated room with mocked game services, checks desktop, tablet, 390px and 320px phones, and landscape layouts, then closes the room and browser. Screenshots and the results are saved in `artifacts/responsive/`. These are browser emulation checks; physical device checks are still useful before wider release.

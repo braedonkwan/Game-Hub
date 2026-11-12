@@ -10,7 +10,7 @@ import { deriveStateFromPayload } from '../utils/connection';
 import {
   NEW_GAME_MESSAGE,
   PLAY_AGAIN_MESSAGE,
-  READY_MESSAGE,
+  buildReadyMessage,
   SETUP_GAME_MESSAGE,
   buildGameSelectMessage,
   buildGuessMessage,
@@ -40,10 +40,11 @@ const useGameConnection = (url) => {
     initialSessionRef.current?.username || ''
   );
   const lastUsernameRef = useRef(initialSessionRef.current?.username || '');
+  const roundIdRef = useRef('');
   const resumeTokenRef = useRef(initialSessionRef.current?.resumeToken || '');
 
   const handleMessage = useCallback((message) => {
-    if (typeof message === 'string') {
+    if (message.type === 'state') {
       const state = parseStateMessage(message);
       if (state === null) return;
       setGameState(state);
@@ -51,6 +52,16 @@ const useGameConnection = (url) => {
       return;
     }
 
+    if (message.type === 'protocol_error') {
+      setGameData((current) => current ? {
+        ...current, error: message.message,
+        // A rejected lobby action is a new snapshot, even if its catalog did
+        // not change. This releases the pending selection on every rejection.
+        ...(Array.isArray(current.games) ? { games: [...current.games] } : {}),
+      } : current);
+      return;
+    }
+    if (message.roundId) roundIdRef.current = message.roundId;
     if (isSessionPayload(message)) {
       lastUsernameRef.current = message.username;
       resumeTokenRef.current = message.resumeToken;
@@ -73,7 +84,7 @@ const useGameConnection = (url) => {
     }
 
     setGameData(message);
-    const state = deriveStateFromPayload(message);
+    const state = message.state ?? deriveStateFromPayload(message);
     if (state !== null) setGameState(state);
   }, []);
 
@@ -127,7 +138,7 @@ const useGameConnection = (url) => {
     (gameId) => send(buildGameSelectMessage(gameId)),
     [send]
   );
-  const sendReady = useCallback(() => send(READY_MESSAGE), [send]);
+  const sendReady = useCallback(() => send(buildReadyMessage(roundIdRef.current)), [send]);
   const playAgain = useCallback(() => send(PLAY_AGAIN_MESSAGE), [send]);
   const setupGame = useCallback(() => send(SETUP_GAME_MESSAGE), [send]);
   const newGame = useCallback(() => send(NEW_GAME_MESSAGE), [send]);
@@ -135,25 +146,24 @@ const useGameConnection = (url) => {
   const submitAnswer = useCallback(
     (message) => {
       const sent = send(message);
-      if (sent) setGameState(GAME_STATES.WAITING);
       return sent;
     },
     [send]
   );
   const sendGuess = useCallback(
-    (selection) => submitAnswer(buildGuessMessage(selection)),
+    (selection) => submitAnswer(buildGuessMessage(selection, roundIdRef.current)),
     [submitAnswer]
   );
   const sendTriviaAnswer = useCallback(
-    (answer) => submitAnswer(buildTriviaAnswerMessage(answer)),
+    (answer) => submitAnswer(buildTriviaAnswerMessage(answer, roundIdRef.current)),
     [submitAnswer]
   );
   const sendColoursBet = useCallback(
-    (bets) => send(buildColoursBetMessage(bets)),
+    (bets) => send(buildColoursBetMessage(bets, roundIdRef.current)),
     [send]
   );
   const sendColoursChoice = useCallback(
-    (colour) => send(buildColoursChoiceMessage(colour)),
+    (colour) => send(buildColoursChoiceMessage(colour, roundIdRef.current)),
     [send]
   );
 

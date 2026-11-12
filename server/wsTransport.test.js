@@ -18,9 +18,9 @@ const createSocket = (readyState = WebSocket.OPEN) => ({
 test('sendJson and sendState serialize open-socket messages', () => {
     const ws = createSocket();
 
-    assert.equal(sendJson(ws, { type: 'test' }), true);
+    assert.equal(sendJson(ws, { type: 'protocol_error', message: 'Try again.' }), true);
     assert.equal(sendState(ws, 4), true);
-    assert.deepEqual(ws.sent, ['{"type":"test"}', 'state 4']);
+    assert.deepEqual(ws.sent.map(JSON.parse), [{ type: 'protocol_error', message: 'Try again.' }, { type: 'state', state: 4 }]);
 });
 
 test('transport helpers ignore closed sockets', () => {
@@ -36,5 +36,13 @@ test('updateClientState updates local state before sending', () => {
 
     assert.equal(updateClientState(client, 2), true);
     assert.equal(client.state, 2);
-    assert.deepEqual(client.ws.sent, ['state 2']);
+    assert.deepEqual(client.ws.sent.map(JSON.parse), [{ type: 'state', state: 2 }]);
+});
+
+test('state and data travel together in one validated JSON event', () => {
+    const client = { state: 1, ws: createSocket() };
+    updateClientState(client, 9, { type: 'game_list', games: [] });
+    assert.deepEqual(client.ws.sent.map(JSON.parse), [{ type: 'game_list', games: [], state: 9 }]);
+    assert.throws(() => sendJson(client.ws, { type: 'unknown' }), /Invalid server event/);
+    assert.throws(() => sendState(client.ws, 999), /Invalid server event/);
 });

@@ -1,5 +1,6 @@
 const axios = require('axios');
 const { decodeHtml, shuffleArray } = require('./utils');
+const { randomUUID } = require('node:crypto');
 
 const TRIVIA_MIN_ROUNDS = 1;
 const TRIVIA_MAX_ROUNDS = 20;
@@ -46,7 +47,6 @@ const cleanTriviaText = (value) =>
 
 let triviaCategoriesCache = [];
 let triviaCategoriesPromise = null;
-let triviaSetupId = 0;
 
 const createTriviaState = (overrides = {}) => ({
     questions: [],
@@ -59,7 +59,7 @@ const createTriviaState = (overrides = {}) => ({
     ...overrides,
 });
 
-const loadTriviaCategories = async () => {
+const loadTriviaCategories = async (signal) => {
     if (triviaCategoriesCache.length) {
         return triviaCategoriesCache;
     }
@@ -67,7 +67,7 @@ const loadTriviaCategories = async () => {
         return triviaCategoriesPromise;
     }
     triviaCategoriesPromise = axios
-        .get('https://opentdb.com/api_category.php')
+        .get('https://opentdb.com/api_category.php', { timeout: 10000, signal })
         .then((resp) => {
             const categories = Array.isArray(resp.data?.trivia_categories)
                 ? resp.data.trivia_categories
@@ -103,18 +103,14 @@ const buildTriviaSetupPayload = (categories = [], overrides = {}) => {
         defaultCategory: TRIVIA_DEFAULT_CATEGORY,
         defaultDifficulty: TRIVIA_DEFAULT_DIFFICULTY,
         defaultType: TRIVIA_DEFAULT_TYPE,
-        setupId: overrides.setupId ?? triviaSetupId,
+        setupId: overrides.setupId ?? 0,
         ...overrides,
     };
 };
 
-const getTriviaSetupPayload = async (overrides = {}) => {
-    const categories = await loadTriviaCategories();
-    triviaSetupId += 1;
-    return buildTriviaSetupPayload(categories, {
-        setupId: triviaSetupId,
-        ...overrides,
-    });
+const getTriviaSetupPayload = async ({ signal, ...overrides } = {}) => {
+    const categories = await loadTriviaCategories(signal);
+    return buildTriviaSetupPayload(categories, overrides);
 };
 
 const normalizeTriviaCategory = (value) => {
@@ -193,8 +189,10 @@ const buildTriviaPayload = ({ trivia, round, total }) => {
     if (!question) {
         return null;
     }
-    const options = shuffleArray([...question.incorrectAnswers, question.correctAnswer]);
+    const answer = { id: randomUUID(), text: question.correctAnswer };
+    const options = shuffleArray([...question.incorrectAnswers.map((text) => ({ id: randomUUID(), text })), answer]);
     trivia.correctAnswer = question.correctAnswer;
+    trivia.correctOptionId = answer.id;
     trivia.currentPayload = {
         type: 'trivia_question',
         category: question.category,
@@ -208,13 +206,15 @@ const buildTriviaPayload = ({ trivia, round, total }) => {
     return trivia.currentPayload;
 };
 
-async function loadTriviaQuestions(amount, { category, difficulty, type } = {}) {
+async function loadTriviaQuestions(amount, { category, difficulty, type, signal } = {}) {
     const count = Math.min(Math.max(amount, TRIVIA_MIN_ROUNDS), TRIVIA_MAX_ROUNDS);
     const normalizedCategory = normalizeTriviaCategory(category);
     const normalizedDifficulty = normalizeTriviaDifficulty(difficulty);
     const normalizedType = normalizeTriviaType(type);
     try {
         const resp = await axios.get('https://opentdb.com/api.php', {
+            timeout: 10000,
+            signal,
             params: {
                 amount: count,
                 encode: 'url3986',

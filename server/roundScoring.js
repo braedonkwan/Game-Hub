@@ -25,6 +25,7 @@ const scoreRound = ({
     activeGameId,
     triviaAnswer,
     currentTrack,
+    correctOptionId,
     clients,
     scoreboard,
     waitingState,
@@ -54,7 +55,7 @@ const scoreRound = ({
             answerTimeMs: getAnswerTimeMs(client),
             correct: false,
         };
-        const isCorrect =
+        const isCorrect = correctOptionId ? client.answer === correctOptionId :
             (activeGameId === TRIVIA_GAME_ID &&
                 triviaAnswer &&
                 client.answer === triviaAnswer) ||

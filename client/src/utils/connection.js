@@ -1,3 +1,4 @@
+import { validateServerMessage } from '../../../shared/serverMessages.mjs';
 import {
   GAME_STATES,
   isGameListPayload,
@@ -8,7 +9,7 @@ import {
   isSelectionPayload,
   isTriviaQuestionPayload,
   isTriviaSetupPayload,
-} from './gameState';
+} from './gameState.js';
 
 export const CONNECT_TIMEOUT_MS = 20000;
 export const INITIAL_RECONNECT_DELAY = 1000;
@@ -96,9 +97,9 @@ export const getNextReconnectDelay = (
 export const parseSocketMessage = (data) => {
   if (typeof data !== 'string') return null;
   try {
-    return JSON.parse(data);
+    return validateServerMessage(JSON.parse(data));
   } catch {
-    return data;
+    return null;
   }
 };
 

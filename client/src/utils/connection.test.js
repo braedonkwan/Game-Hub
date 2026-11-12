@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import {
   SOCKET_READY_STATE,
   closeActiveSocket,
@@ -27,12 +28,15 @@ describe('connection helpers', () => {
     setNavigatorOnline(true);
   });
 
-  test('parses JSON socket messages and preserves legacy state strings', () => {
-    expect(parseSocketMessage('{"type":"scoreboard","scores":{}}')).toEqual({
-      type: 'scoreboard',
-      scores: {},
-    });
-    expect(parseSocketMessage('state 2')).toBe('state 2');
+  test('accepts only server JSON events satisfying the shared contract', () => {
+    expect(parseSocketMessage('{"type":"state","state":2}')).toEqual({ type: 'state', state: 2 });
+    expect(parseSocketMessage('{"type":"scoreboard","scores":{}}')).toBeNull();
+    expect(parseSocketMessage('{"type":"state","state":999}')).toBeNull();
+    expect(parseSocketMessage('{"type":"state","state":2,"extra":true}')).toBeNull();
+    expect(parseSocketMessage('state 2')).toBeNull();
+    expect(parseSocketMessage('{')).toBeNull();
+    expect(parseSocketMessage('[]')).toBeNull();
+    expect(parseSocketMessage('null')).toBeNull();
     expect(parseSocketMessage({ type: 'ignored' })).toBeNull();
   });
 
@@ -78,7 +82,7 @@ describe('connection helpers', () => {
       GAME_STATES.SELECT_ANSWER
     );
     expect(
-      deriveStateFromPayload({ 'current track': { name: 'Song' } })
+      deriveStateFromPayload({ type: 'spotify_question', options: [{ id: 'opaque', name: 'Song', artists: 'Artist' }] })
     ).toBe(GAME_STATES.SELECT_ANSWER);
     expect(deriveStateFromPayload({ type: 'scoreboard', scores: {} })).toBe(
       GAME_STATES.SCOREBOARD
@@ -158,11 +162,11 @@ describe('connection helpers', () => {
   test('closes only active sockets', () => {
     const activeSocket = {
       readyState: SOCKET_READY_STATE.OPEN,
-      close: jest.fn(),
+      close: vi.fn(),
     };
     const closedSocket = {
       readyState: 3,
-      close: jest.fn(),
+      close: vi.fn(),
     };
 
     expect(closeActiveSocket(activeSocket, 1000, 'Manual reconnect')).toBe(true);

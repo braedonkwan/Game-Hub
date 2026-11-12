@@ -1,0 +1,49 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { parseClientMessage, MAX_MESSAGE_BYTES } = require('./messages');
+const { commandDefinitions, encodeCommand } = require('../shared/protocol.mjs');
+
+test('every command built by the client satisfies the server contract', async () => {
+    const client = await import('../client/src/utils/clientMessages.js');
+    const messages = [
+        client.buildUsernameMessage({ username: 'Player', resumeToken: 'session-token' }),
+        client.buildGameSelectMessage('spotify'),
+        client.buildStartGameMessage({ maxRounds: 5, playlistId: 'a'.repeat(22), guessSeconds: 30 }),
+        client.buildStartGameMessage({ category: 'any', difficulty: 'medium', type: 'multiple' }),
+        client.buildStartGameMessage({ startingCash: '100.00', betSeconds: 30 }),
+        client.buildGuessMessage({ id: 'opaque', name: 'Never transmitted' }, 'round'),
+        client.buildTriviaAnswerMessage('opaque', 'round'), client.buildReadyMessage('round'),
+        client.buildColoursBetMessage({ red: '0.50', blue: '' }, 'bet-phase'),
+        client.buildColoursChoiceMessage('red', 'choice-phase'),
+        client.PLAY_AGAIN_MESSAGE, client.SETUP_GAME_MESSAGE, client.NEW_GAME_MESSAGE,
+    ];
+    const covered = new Set();
+    for (const encoded of messages) {
+        const message = JSON.parse(encoded);
+        covered.add(message.type);
+        assert.deepEqual(parseClientMessage(Buffer.from(encoded)), message);
+        assert.equal(parseClientMessage(Buffer.from(encoded), true), null);
+        assert.equal(parseClientMessage(Buffer.from(JSON.stringify({ ...message, unexpected: true }))), null);
+        const schema = commandDefinitions[message.type];
+        for (const field of Object.keys(schema.required)) {
+            const incomplete = { ...message };
+            delete incomplete[field];
+            assert.equal(parseClientMessage(Buffer.from(JSON.stringify(incomplete))), null);
+        }
+    }
+    assert.deepEqual([...covered].sort(), Object.keys(commandDefinitions).sort());
+});
+
+test('client and server reject malformed, stale-shaped and oversized commands consistently', () => {
+    for (const [type, fields] of [
+        ['answer', { roundId: '', optionId: 'opaque' }], ['ready', {}],
+        ['start_game', { settings: { maxRounds: '5' } }],
+        ['start_game', { settings: { difficulty: 'impossible' } }],
+        ['colours_choice', { roundId: 'round', colour: 'pink' }],
+        ['set_username', { username: '🎵'.repeat(24) }],
+    ]) {
+        assert.throws(() => encodeCommand(type, fields), TypeError);
+        assert.equal(parseClientMessage(Buffer.from(JSON.stringify({ type, ...fields }))), null);
+    }
+    assert.equal(parseClientMessage(Buffer.alloc(MAX_MESSAGE_BYTES + 1)), null);
+});

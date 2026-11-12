@@ -4,6 +4,13 @@ import {
 } from './selectionOptions';
 
 describe('selection option helpers', () => {
+  test('anonymous server options retain their IDs after display ordering', () => {
+    const options = buildSelectionOptions({ type: 'spotify_question', options: [
+      { id: 'opaque-a', name: 'Song A', artists: 'Artist A' },
+      { id: 'opaque-b', name: 'Song B', artists: 'Artist B' },
+    ] });
+    expect(options.map((option) => option.selection.id).sort()).toEqual(['opaque-a', 'opaque-b']);
+  });
   test('filters invalid selections and adds labels and shortcuts', () => {
     const options = buildSelectionOptions(
       {

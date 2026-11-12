@@ -33,9 +33,14 @@ const applyAnswerSubmission = ({
     payload,
     startedAt,
     waitingState,
+    roundId,
+    options,
 }) => {
-    const answer = normalizeSubmittedAnswer(activeGameId, payload);
-    if (answer === null) {
+    const answer = roundId
+        ? (payload?.type === 'answer' && payload.roundId === roundId
+            && options?.some((option) => option.id === payload.optionId) ? payload.optionId : null)
+        : normalizeSubmittedAnswer(activeGameId, payload);
+    if (answer === null || client.answer) {
         return false;
     }
 

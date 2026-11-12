@@ -37,3 +37,9 @@ test('buildHealthPayload reports room and spotify status without secrets', () =>
 test('buildHealthPayload handles unknown phases defensively', () => {
     assert.equal(buildHealthPayload({ phase: 999 }).room.phaseName, 'UNKNOWN');
 });
+
+test('buildHealthPayload exposes a reconnect reason when Spotify authorization fails', () => {
+    const payload = buildHealthPayload({ spotifyConfigured: true, spotifyError: 'The host needs to reconnect Spotify.' });
+    assert.equal(payload.spotify.ready, false);
+    assert.equal(payload.spotify.error, 'The host needs to reconnect Spotify.');
+});

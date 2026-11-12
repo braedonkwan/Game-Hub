@@ -9,6 +9,7 @@ const buildHealthPayload = ({
     spotifyConfigured = false,
     spotifyDisabled = false,
     spotifyReady = false,
+    spotifyError = '',
     timestamp = new Date().toISOString(),
 } = {}) => ({
     ok: true,
@@ -24,6 +25,7 @@ const buildHealthPayload = ({
         configured: Boolean(spotifyConfigured),
         disabled: Boolean(spotifyDisabled),
         ready: Boolean(spotifyReady),
+        ...(spotifyError ? { error: spotifyError } : {}),
     },
 });
 

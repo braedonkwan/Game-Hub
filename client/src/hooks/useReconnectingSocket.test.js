@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import useReconnectingSocket from './useReconnectingSocket';
 
@@ -7,11 +8,11 @@ class MockWebSocket {
   constructor(url) {
     this.url = url;
     this.readyState = 0;
-    this.send = jest.fn();
+    this.send = vi.fn();
     MockWebSocket.instances.push(this);
   }
 
-  close = jest.fn(() => {
+  close = vi.fn(() => {
     this.readyState = 3;
     this.onclose?.();
   });
@@ -30,8 +31,8 @@ describe('useReconnectingSocket', () => {
   });
 
   test('connects, parses messages, and sends through the active socket', () => {
-    const onMessage = jest.fn();
-    const onOpen = jest.fn();
+    const onMessage = vi.fn();
+    const onOpen = vi.fn();
     const { result, unmount } = renderHook(() =>
       useReconnectingSocket('ws://game.test', { onMessage, onOpen })
     );
@@ -49,8 +50,10 @@ describe('useReconnectingSocket', () => {
     expect(result.current.connectionStatus).toBe('connected');
     expect(onOpen).toHaveBeenCalledWith(socket);
 
-    act(() => socket.onmessage({ data: '{"type":"round","value":2}' }));
-    expect(onMessage).toHaveBeenCalledWith({ type: 'round', value: 2 });
+    act(() => socket.onmessage({ data: '{"type":"state","state":4}' }));
+    expect(onMessage).toHaveBeenCalledWith({ type: 'state', state: 4 });
+    act(() => socket.onmessage({ data: '{"type":"unknown"}' }));
+    expect(onMessage).toHaveBeenCalledTimes(1);
 
     expect(result.current.send('ready')).toBe(true);
     expect(socket.send).toHaveBeenCalledWith('ready');

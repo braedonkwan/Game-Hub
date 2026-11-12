@@ -1,94 +1,30 @@
 import {
-  NEW_GAME_MESSAGE,
-  PLAY_AGAIN_MESSAGE,
-  READY_MESSAGE,
-  SETUP_GAME_MESSAGE,
-  buildGameSelectMessage,
-  buildGuessMessage,
-  buildStartGameMessage,
-  buildTriviaAnswerMessage,
-  buildColoursBetMessage,
-  buildColoursChoiceMessage,
-  buildUsernameMessage,
+  NEW_GAME_MESSAGE, PLAY_AGAIN_MESSAGE, SETUP_GAME_MESSAGE, buildReadyMessage,
+  buildGameSelectMessage, buildGuessMessage, buildStartGameMessage, buildTriviaAnswerMessage,
+  buildColoursBetMessage, buildColoursChoiceMessage, buildUsernameMessage,
 } from './clientMessages';
 
-describe('client websocket messages', () => {
-  test('builds username and resume messages', () => {
-    expect(
-      JSON.parse(
-        buildUsernameMessage({
-          username: 'Player',
-          resumeToken: 'token',
-        })
-      )
-    ).toEqual({
-      type: 'set_username',
-      username: 'Player',
-      resumeToken: 'token',
-    });
-  });
+test('all controls use typed JSON messages', () => {
+  expect(JSON.parse(NEW_GAME_MESSAGE)).toEqual({ type: 'new_game' });
+  expect(JSON.parse(PLAY_AGAIN_MESSAGE)).toEqual({ type: 'play_again' });
+  expect(JSON.parse(SETUP_GAME_MESSAGE)).toEqual({ type: 'setup_game' });
+  expect(JSON.parse(buildGameSelectMessage('trivia'))).toEqual({ type: 'select_game', gameId: 'trivia' });
+  expect(JSON.parse(buildUsernameMessage({ username: 'Player', resumeToken: 'token' }))).toEqual({ type: 'set_username', username: 'Player', resumeToken: 'token' });
+});
 
-  test('builds setup messages with only selected options', () => {
-    expect(
-      JSON.parse(
-        buildStartGameMessage({
-          maxRounds: 4,
-          playlistId: 'playlist',
-          category: 9,
-          difficulty: 'hard',
-          type: 'boolean',
-          guessSeconds: 45,
-        })
-      )
-    ).toEqual({
-      'max rounds': 4,
-      'playlist ID': 'playlist',
-      category: 9,
-      difficulty: 'hard',
-      type: 'boolean',
-      guessSeconds: 45,
-    });
+test('game settings are nested without changing their types or losing zero values', () => {
+  const settings = { maxRounds: 4, playlistId: 'a'.repeat(22), guessSeconds: 45, type: 'boolean' };
+  expect(JSON.parse(buildStartGameMessage(settings))).toEqual({ type: 'start_game', settings });
+  expect(JSON.parse(buildStartGameMessage({ startingCash: '100.00', betSeconds: 45 }))).toEqual({ type: 'start_game', settings: { startingCash: '100.00', betSeconds: 45 } });
+});
 
-    expect(JSON.parse(buildStartGameMessage({ maxRounds: 2 }))).toEqual({
-      'max rounds': 2,
-    });
-  });
+test('answers send only an opaque option ID and the current round ID', () => {
+  expect(JSON.parse(buildGuessMessage({ id: 'opaque', name: 'Song', artists: 'Artist' }, 'round-1'))).toEqual({ type: 'answer', roundId: 'round-1', optionId: 'opaque' });
+  expect(JSON.parse(buildTriviaAnswerMessage('opaque', 'round-2'))).toEqual({ type: 'answer', roundId: 'round-2', optionId: 'opaque' });
+  expect(JSON.parse(buildReadyMessage('round-2'))).toEqual({ type: 'ready', roundId: 'round-2' });
+});
 
-  test('builds action messages expected by the server', () => {
-    expect(JSON.parse(buildGameSelectMessage('trivia'))).toEqual({
-      gameId: 'trivia',
-    });
-    expect(JSON.parse(buildTriviaAnswerMessage('True'))).toEqual({
-      type: 'trivia_answer',
-      answer: 'True',
-    });
-    expect(JSON.parse(buildGuessMessage({ name: 'Song' }))).toEqual({
-      name: 'Song',
-    });
-    expect(
-      JSON.parse(buildColoursBetMessage({ red: '1.00', blue: '0.50' }))
-    ).toEqual({
-      type: 'colours_bet',
-      bets: { red: '1.00', blue: '0.50' },
-    });
-    expect(JSON.parse(buildColoursChoiceMessage('purple'))).toEqual({
-      type: 'colours_choice',
-      colour: 'purple',
-    });
-    expect(READY_MESSAGE).toBe('ready');
-    expect(PLAY_AGAIN_MESSAGE).toBe('play again');
-    expect(SETUP_GAME_MESSAGE).toBe('setup game');
-    expect(NEW_GAME_MESSAGE).toBe('new game');
-  });
-
-  test('includes Colours starting cash in setup messages', () => {
-    expect(
-      JSON.parse(
-        buildStartGameMessage({ startingCash: '100.00', betSeconds: 45 })
-      )
-    ).toEqual({
-      startingCash: '100.00',
-      betSeconds: 45,
-    });
-  });
+test('Colours actions identify the betting or banker phase', () => {
+  expect(JSON.parse(buildColoursBetMessage({ red: '0.50' }, 'bet-phase'))).toEqual({ type: 'colours_bet', roundId: 'bet-phase', bets: { red: '0.50' } });
+  expect(JSON.parse(buildColoursChoiceMessage('red', 'choice-phase'))).toEqual({ type: 'colours_choice', roundId: 'choice-phase', colour: 'red' });
 });

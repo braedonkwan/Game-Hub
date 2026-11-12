@@ -15,9 +15,9 @@ import {
 
 describe('game state helpers', () => {
   test('parses only known state messages', () => {
-    expect(parseStateMessage('state 1')).toBe(GAME_STATES.SET_USERNAME);
-    expect(parseStateMessage('state 9')).toBe(GAME_STATES.SELECT_GAME);
-    expect(parseStateMessage('state 999')).toBeNull();
+    expect(parseStateMessage({ type: 'state', state: 1 })).toBe(GAME_STATES.SET_USERNAME);
+    expect(parseStateMessage({ type: 'state', state: 9 })).toBe(GAME_STATES.SELECT_GAME);
+    expect(parseStateMessage({ type: 'state', state: 999 })).toBeNull();
     expect(parseStateMessage(' state 1')).toBeNull();
     expect(parseStateMessage({ state: 1 })).toBeNull();
   });
@@ -55,7 +55,7 @@ describe('game state helpers', () => {
 
   test('recognizes structured game payloads defensively', () => {
     expect(
-      isSelectionPayload({ 'current track': { name: 'Song', artists: 'Artist' } })
+      isSelectionPayload({ type: 'spotify_question', options: [{ id: 'opaque', name: 'Song', artists: 'Artist' }] })
     ).toBe(true);
     expect(isSelectionPayload({ 'current track': 'Song' })).toBe(false);
     expect(isSelectionPayload([{ 'current track': {} }])).toBe(false);

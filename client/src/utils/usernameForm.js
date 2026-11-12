@@ -18,4 +18,4 @@ export const canSubmitUsername = ({
   Boolean(hasInteracted);
 
 export const getUsernameSubmitLabel = (isConnected) =>
-  isConnected ? 'Submit' : 'Connecting...';
+  isConnected ? 'Join the room' : 'Connecting...';

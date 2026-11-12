@@ -60,7 +60,7 @@ describe('username form helpers', () => {
   });
 
   test('formats the submit label from connection state', () => {
-    expect(getUsernameSubmitLabel(true)).toBe('Submit');
+    expect(getUsernameSubmitLabel(true)).toBe('Join the room');
     expect(getUsernameSubmitLabel(false)).toBe('Connecting...');
   });
 

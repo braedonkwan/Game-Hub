@@ -80,6 +80,24 @@ test('initial banker is selected randomly from a stable player order', () => {
     assert.equal(state.players.ada.balanceCents, 10000);
 });
 
+test('prototype property names can participate, bet, settle and leave normally', () => {
+    const state = initializeColoursGame(['constructor', '__proto__', 'Guest'], 10000, () => 0);
+    assert.equal(state.playerOrder.length, 3);
+    assert.equal(Object.getPrototypeOf(state.players), null);
+    assert.equal(Object.hasOwn(state.players, '__proto__'), true);
+    prepareColoursRound(state, 1000);
+    assert.equal(submitColoursBet(state, '__proto__', { red: '1.00' }).ok, true);
+    assert.equal(haveAllEligiblePlayersBet(state), true);
+    beginColoursBankerChoice(state, 1100);
+    assert.equal(selectColoursWinningColour(state, 'constructor', 'red').ok, true);
+    settleColoursRound(state);
+    assert.equal(state.players.__proto__.balanceCents, 10500);
+    assert.equal(state.players.constructor.balanceCents, 9500);
+    assert.equal(removeColoursPlayer(state, '__proto__'), true);
+    assert.equal(Object.hasOwn(state.players, '__proto__'), false);
+    assert.equal(Object.getPrototypeOf(state.players), null);
+});
+
 test('limits floor to cents without changing with the number of players', () => {
     const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10001, () => 0);
     assert.deepEqual(getColoursLimits(state), {

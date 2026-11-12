@@ -7,6 +7,10 @@ const resetRoundState = (game, clearRoundTimeout = () => {}) => {
     game.rounds = 1;
     game.scoreboard = {};
     game.startTime = 0;
+    game.roundId = null;
+    game.correctOptionId = null;
+    game.currentTrack = null;
+    game.trivia.correctOptionId = null;
     game.answerDeadlineAt = 0;
     game.trivia.correctAnswer = '';
     game.trivia.currentPayload = null;

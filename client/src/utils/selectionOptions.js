@@ -27,7 +27,7 @@ export const buildSelectionOptions = (
   selections,
   { random } = {}
 ) =>
-  orderAnswerOptions(Object.values(selections || {}).filter(hasSelectionLabel), {
+  orderAnswerOptions((selections?.options || Object.values(selections || {})).filter(hasSelectionLabel), {
     random,
     seed: getSelectionSeed(selections),
     getStableKey: getSelectionStableKey,

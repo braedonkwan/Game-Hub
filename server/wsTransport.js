@@ -1,4 +1,5 @@
 const WebSocket = require('ws');
+const { encodeServerMessage } = require('../shared/serverMessages.mjs');
 
 const isOpen = (ws) => ws?.readyState === WebSocket.OPEN;
 
@@ -6,23 +7,19 @@ const sendJson = (ws, payload) => {
     if (!isOpen(ws)) {
         return false;
     }
-    ws.send(JSON.stringify(payload));
+    ws.send(encodeServerMessage(payload));
     return true;
 };
 
 const sendState = (ws, state) => {
-    if (!isOpen(ws)) {
-        return false;
-    }
-    ws.send(`state ${state}`);
-    return true;
+    return sendJson(ws, { type: 'state', state });
 };
 
 const updateClientState = (client, state, payload) => {
     client.state = state;
     return payload === undefined
         ? sendState(client.ws, state)
-        : sendJson(client.ws, payload);
+        : sendJson(client.ws, { ...payload, state });
 };
 
 module.exports = {

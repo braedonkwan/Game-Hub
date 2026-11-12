@@ -5,12 +5,14 @@ client/node_modules/
 # Build output (React)
 client/build/
 client/dist/
+artifacts/responsive/
 
 # Local dev server logs
 client-dev-server*.log
 
 # Environment variables
 .env
+.env.*.tmp
 client/.env
 
 # VSCode settings (optional)

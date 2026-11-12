@@ -1,14 +1,4 @@
-const GAME_STATES = {
-    SET_USERNAME: 1,
-    READY: 2,
-    SETUP: 3,
-    SELECT_ANSWER: 4,
-    WAITING: 5,
-    SCOREBOARD: 6,
-    GAME_OVER: 7,
-    PLAY_AGAIN: 8,
-    SELECT_GAME: 9,
-};
+const { GAME_STATES } = require('../shared/protocol.mjs');
 
 const REFRESH_FREQUENCY_MINUTES = 55;
 const MAX_ATTEMPTS = 5;
