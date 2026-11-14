@@ -1,9 +1,11 @@
+// @ts-check
 const STORAGE_KEY = 'game-hub-session';
 
+/** @returns {import('../types.js').SavedSession | null} */
 export const loadStoredSession = () => {
   if (typeof window === 'undefined') return null;
   try {
-    const session = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
+    const session = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || 'null');
     if (
       typeof session?.username !== 'string' ||
       !session.username.trim() ||
@@ -21,6 +23,7 @@ export const loadStoredSession = () => {
   }
 };
 
+/** @param {import('../types.js').SavedSession} session */
 export const saveStoredSession = (session) => {
   if (typeof window === 'undefined') return;
   try {

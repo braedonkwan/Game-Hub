@@ -1,6 +1,7 @@
 const axios = require('axios');
 const { decodeHtml, shuffleArray } = require('./utils');
 const { randomUUID } = require('node:crypto');
+const { TriviaError, parseRetryAfter, triviaRateLimitError } = require('./triviaErrors');
 
 const TRIVIA_MIN_ROUNDS = 1;
 const TRIVIA_MAX_ROUNDS = 20;
@@ -46,12 +47,14 @@ const cleanTriviaText = (value) =>
     decodeHtml(decodeUrlEncodedText(value)).trim();
 
 let triviaCategoriesCache = [];
-let triviaCategoriesPromise = null;
+let triviaCategoriesRequest = null;
 
+/** @param {Partial<import('./types.js').TriviaState>} [overrides] @returns {import('./types.js').TriviaState} */
 const createTriviaState = (overrides = {}) => ({
     questions: [],
     index: 0,
     correctAnswer: '',
+    correctOptionId: null,
     currentPayload: null,
     category: TRIVIA_DEFAULT_CATEGORY,
     difficulty: TRIVIA_DEFAULT_DIFFICULTY,
@@ -63,15 +66,19 @@ const loadTriviaCategories = async (signal) => {
     if (triviaCategoriesCache.length) {
         return triviaCategoriesCache;
     }
-    if (triviaCategoriesPromise) {
-        return triviaCategoriesPromise;
+    if (triviaCategoriesRequest && !triviaCategoriesRequest.signal?.aborted
+        && triviaCategoriesRequest.signal === signal) {
+        return triviaCategoriesRequest.promise;
     }
-    triviaCategoriesPromise = axios
+    const request = { signal, promise: null };
+    request.promise = axios
         .get('https://opentdb.com/api_category.php', { timeout: 10000, signal })
         .then((resp) => {
-            const categories = Array.isArray(resp.data?.trivia_categories)
-                ? resp.data.trivia_categories
-                : [];
+            if (!Array.isArray(resp.data?.trivia_categories)
+                || !resp.data.trivia_categories.every((entry) => Number.isInteger(entry?.id) && entry.id >= 0 && typeof entry.name === 'string')) {
+                throw new TriviaError('invalid_response', 'Trivia returned an invalid category list. Please try again.');
+            }
+            const categories = resp.data.trivia_categories;
             triviaCategoriesCache = categories.map((category) => ({
                 id: category.id,
                 name: decodeHtml(category.name),
@@ -79,14 +86,28 @@ const loadTriviaCategories = async (signal) => {
             return triviaCategoriesCache;
         })
         .catch((err) => {
-            console.error('[ERROR] Failed to load trivia categories.', err?.message || err);
-            return [];
+            throw toTriviaError(err, signal);
         })
         .finally(() => {
-            triviaCategoriesPromise = null;
+            if (triviaCategoriesRequest === request) triviaCategoriesRequest = null;
         });
-    return triviaCategoriesPromise;
+    triviaCategoriesRequest = request;
+    return request.promise;
 };
+
+function toTriviaError(error, signal) {
+    if (signal?.aborted || axios.isCancel(error) || error instanceof TriviaError) return error;
+    if (error?.response?.status === 429) {
+        return triviaRateLimitError(parseRetryAfter(error.response.headers?.['retry-after']));
+    }
+    if (['ECONNABORTED', 'ETIMEDOUT'].includes(error?.code)) {
+        return new TriviaError('timeout', 'Trivia took too long to respond. Please try again.');
+    }
+    if (error?.response) {
+        return new TriviaError('service', 'The trivia service is unavailable. Please try again shortly.');
+    }
+    return new TriviaError('network', 'Cannot reach the trivia service. Check your internet connection, then try again.');
+}
 
 const buildTriviaSetupPayload = (categories = [], overrides = {}) => {
     return {
@@ -223,14 +244,22 @@ async function loadTriviaQuestions(amount, { category, difficulty, type, signal 
                 ...(normalizedDifficulty ? { difficulty: normalizedDifficulty } : {}),
             },
         });
-        if (resp.data?.response_code !== 0) {
-            console.error('[ERROR] Trivia API returned no results.');
-            return [];
+        switch (resp.data?.response_code) {
+            case 0: break;
+            case 1: throw new TriviaError('no_results', 'Not enough trivia questions match these settings. Try fewer questions or a different topic or difficulty.');
+            case 2: throw new TriviaError('invalid_settings', 'Trivia rejected these settings. Change your question settings and try again.');
+            case 5: throw triviaRateLimitError();
+            default: throw new TriviaError('service', 'The trivia service is unavailable. Please try again shortly.');
         }
-        return (resp.data.results || []).map(toTriviaQuestion);
+        if (!Array.isArray(resp.data.results) || !resp.data.results.length
+            || !resp.data.results.every((question) => typeof question?.question === 'string'
+                && typeof question.correct_answer === 'string' && Array.isArray(question.incorrect_answers)
+                && question.incorrect_answers.length > 0 && question.incorrect_answers.every((answer) => typeof answer === 'string'))) {
+            throw new TriviaError('invalid_response', 'Trivia returned an invalid question list. Please try again.');
+        }
+        return resp.data.results.map(toTriviaQuestion);
     } catch (err) {
-        console.error('[ERROR] Failed to load trivia questions.', err?.message || err);
-        return [];
+        throw toTriviaError(err, signal);
     }
 }
 

@@ -1,7 +1,9 @@
+// @ts-check
 const { GAME_STATES, ROUND_ANSWER_TIMEOUT_MS } = require('./constants');
 const { createColoursState } = require('./colours');
 const { createTriviaState } = require('./trivia');
 
+/** @param {import('./types.js').RoomState} game @param {() => void} [clearRoundTimeout] */
 const resetRoundState = (game, clearRoundTimeout = () => {}) => {
     clearRoundTimeout();
     game.rounds = 1;
@@ -19,6 +21,7 @@ const resetRoundState = (game, clearRoundTimeout = () => {}) => {
     game.lastRoundOutcomes = null;
 };
 
+/** @param {import('./types.js').RoomState} game @param {() => void} [clearRoundTimeout] */
 const resetActiveGameData = (game, clearRoundTimeout = () => {}) => {
     resetRoundState(game, clearRoundTimeout);
     game.maxRounds = 0;
@@ -29,6 +32,7 @@ const resetActiveGameData = (game, clearRoundTimeout = () => {}) => {
     game.colours = createColoursState();
 };
 
+/** @param {import('./types.js').RoomState} game @param {() => void} [clearRoundTimeout] */
 const resetRoomState = (game, clearRoundTimeout = () => {}) => {
     resetActiveGameData(game, clearRoundTimeout);
     game.activeGameId = null;

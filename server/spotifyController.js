@@ -2,21 +2,22 @@ const { GAME_STATES } = require('./constants');
 const { buildSpotifySetupPayload, validateSpotifySetup } = require('./spotifySetup');
 const { applySpotifySetup } = require('./gameSetup');
 const { songSelection } = require('./spotifyGame');
-const { requireActiveDevice, waitForPlayback } = require('./playbackConfirmation');
+const { createSpotifyMusicProvider } = require('./musicProvider');
 
-function createSpotifyController({ game, spotify, jobs, canSendSetup, startSelectionPhase, updateClientState, resetToSetupWithError, playbackTimeoutMs }) {
+function createSpotifyController({ game, spotify, musicProvider, jobs, canSendSetup, startSelectionPhase, updateClientState, resetToSetupWithError, playbackTimeoutMs }) {
+    const music = musicProvider || createSpotifyMusicProvider(spotify, { playbackTimeoutMs });
     let playlists = [];
     const sendPlaylistList = (client, list = playlists, error) =>
         updateClientState(client, GAME_STATES.SETUP, buildSpotifySetupPayload(list, error));
 
     function loadPlaylistsForClient(client, error) {
-        if (!spotify.isSpotifyReady()) {
-            sendPlaylistList(client, [], error || spotify.getSpotifyUnavailableReason());
+        if (!music.isReady()) {
+            sendPlaylistList(client, [], error || music.getUnavailableReason());
             return;
         }
         sendPlaylistList(client, playlists, error);
         jobs.run('spotify-playlists:' + client.id,
-            (signal) => spotify.getUserPlaylists({ signal }),
+            (signal) => music.getPlaylists({ signal }),
             (result) => { playlists = result; sendPlaylistList(client, playlists, error); },
             { guard: () => canSendSetup(client, 'spotify'),
                 fail: (failure) => sendPlaylistList(client, playlists, error || failure.message) });
@@ -33,12 +34,6 @@ function createSpotifyController({ game, spotify, jobs, canSendSetup, startSelec
         if (options.round !== undefined) game.rounds = options.round;
         startSelectionPhase(predicate, round.payload, options);
     }
-    const confirm = (playlistId, tracks, previousTrackId, signal) => waitForPlayback({
-        readPlayback: () => spotify.getPlaybackState({ signal }), playlistId,
-        trackIds: new Set(tracks.map((track) => track.id)), previousTrackId,
-        signal, timeoutMs: playbackTimeoutMs,
-    });
-
     function advanceTrackAndStart(predicate, options = {}) {
         if (jobs.has('game')) return;
         const tracks = [...game.playlist];
@@ -46,12 +41,7 @@ function createSpotifyController({ game, spotify, jobs, canSendSetup, startSelec
         const lastTrackId = game.lastTrackId;
         jobs.invalidate();
         jobs.run('game', async (signal) => {
-            const before = await spotify.getPlaybackState({ signal });
-            signal.throwIfAborted();
-            requireActiveDevice(before);
-            await spotify.nextTrack({ signal });
-            signal.throwIfAborted();
-            const track = await confirm(playlistId, tracks, before.item?.id || lastTrackId, signal);
+            const track = await music.advance({ playlistId, tracks, previousTrackId: lastTrackId, signal });
             return prepareRound(tracks, track, signal);
         }, (round) => commitRound(round, predicate, options), {
             fail: (error) => resetToSetupWithError(error.message || 'Unable to advance the Spotify round.'),
@@ -64,14 +54,7 @@ function createSpotifyController({ game, spotify, jobs, canSendSetup, startSelec
         if (jobs.has('game')) return;
         jobs.invalidate();
         jobs.run('game', async (signal) => {
-            const state = await spotify.getPlaybackState({ signal });
-            signal.throwIfAborted();
-            requireActiveDevice(state);
-            const tracks = await spotify.loadPlaylist(validated.playlistId, { signal });
-            signal.throwIfAborted();
-            await spotify.playPlaylist(validated.playlistId, { signal });
-            signal.throwIfAborted();
-            const track = await confirm(validated.playlistId, tracks, undefined, signal);
+            const { tracks, track } = await music.startPlaylist(validated.playlistId, { signal });
             return { tracks, round: await prepareRound(tracks, track, signal) };
         }, ({ tracks, round }) => {
             applySpotifySetup(game, validated);

@@ -19,33 +19,21 @@ The Node.js server hosts the WebSocket game session and serves the production Re
 
 Colours and Trivia can run without Spotify credentials.
 
-1. Install the server and client dependencies:
+1. Install dependencies, prepare local settings, and build the client:
 
    ```sh
-   npm ci
-   npm --prefix client ci
+   npm run setup
    ```
 
-2. Create a `.env` file in the project root:
+   This copies `.env.example` to `.env` only if `.env` does not exist. Existing settings, Spotify credentials, and authorization tokens are preserved. The default configuration runs on port `8888` with Spotify disabled.
 
-   ```dotenv
-   PORT=8888
-   SPOTIFY_DISABLED=true
-   ```
-
-3. Build the React client:
-
-   ```sh
-   npm --prefix client run build
-   ```
-
-4. Start the server:
+2. Start the server:
 
    ```sh
    npm start
    ```
 
-5. Open [http://localhost:8888/game](http://localhost:8888/game). Other players can join by opening the same address from a device that can reach the host computer.
+3. Open [http://localhost:8888/game](http://localhost:8888/game). Other players can join using the host computer's LAN address as described below.
 
 The server health endpoint is available at [http://localhost:8888/health](http://localhost:8888/health).
 
@@ -93,19 +81,15 @@ To reconnect an expired or revoked authorization, run `npm run get-token` again,
 
 ## Development mode
 
-Run the server and Vite development server in separate terminals.
-
-Terminal 1:
+Start the server and Vite development server together:
 
 ```sh
-npm start
+npm run dev
 ```
 
-Terminal 2:
+Ctrl+C stops both processes. Vite reloads client changes automatically; restart the command after changing server code. The command exits if either process fails. To use a different client port, run `npm run dev -- --port 3001`.
 
-```sh
-npm --prefix client start
-```
+You can also run `npm start` and `npm --prefix client start` in separate terminals.
 
 Open [http://localhost:3000/game/](http://localhost:3000/game/). The development client connects to the same hostname on port `8888` by default, including when testing from a phone on your network.
 
@@ -137,13 +121,19 @@ Allow the configured port through the host firewall. Everyone connecting to one 
 
 | Command | Purpose |
 | --- | --- |
+| `npm run setup` | Install server/client dependencies, create missing `.env`, and build the client. |
 | `npm start` | Start the Node.js and WebSocket server. |
-| `npm test` | Run all server tests. |
+| `npm run dev` | Start the server and Vite together; Ctrl+C stops both. |
+| `npm run build` | Create the production client in `client/build`. |
+| `npm test` | Run server integration/unit tests and setup credential-preservation checks. |
+| `npm run check` | Run all type checks, server/client tests, and the production build. |
 | `npm run get-token` | Run the Spotify refresh-token helper. |
 | `npm --prefix client start` | Start the Vite development server on port 3000. |
 | `npm --prefix client test` | Run the client tests once with Vitest. |
 | `npm --prefix client run test:watch` | Watch client tests during development. |
 | `npm run typecheck:protocol` | Check schemas and inferred message types. |
+| `npm run typecheck:app` | Check the typed application interfaces and JavaScript files marked `@ts-check`. |
+| `npm run typecheck` | Run both protocol and application type checks. |
 | `npm --prefix client run build` | Create the production client in `client/build`. |
 | `npm run check:responsive` | Check the built client in desktop and mobile browser layouts. |
 
@@ -159,6 +149,14 @@ Allow the configured port through the host firewall. Everyone connecting to one 
 | `REFRESH_TOKEN` | Spotify only | Refresh token produced by `npm run get-token`. |
 | `REDIRECT_URI` | Token helper only | Spotify callback URI registered for the application. |
 | `VITE_WEBSOCKET_URL` | No | Public client-side WebSocket override, configured in `client/.env` at build time. |
+| `MAX_PLAYERS` | No | Maximum named players, including reconnect reservations. Defaults to `32`. Authenticated reconnects reuse their place. |
+| `MAX_CONNECTIONS` | No | Maximum open WebSocket connections, including unnamed clients. Defaults to `64`; must be at least `MAX_PLAYERS`. |
+| `WS_MESSAGES_PER_SECOND` | No | Per-connection incoming message refill rate. Defaults to `20`. All messages count, including malformed ones. |
+| `WS_MESSAGE_BURST` | No | Maximum immediate incoming message burst. Defaults to `40`. |
+| `WS_MAX_PENDING_MESSAGES` | No | Maximum queued valid commands per connection. Defaults to `32`. |
+| `WS_MAX_BUFFERED_BYTES` | No | Maximum queued outgoing bytes per connection. Defaults to `262144` (256 KiB); slow connections are terminated and can reconnect. |
+
+All limits must be positive integers. Excess connections receive HTTP 503 during the upgrade; message floods close with WebSocket code 1008. The outgoing limit applies to both normal broadcasts and protocol errors.
 
 ## Troubleshooting
 
@@ -168,10 +166,18 @@ Allow the configured port through the host firewall. Everyone connecting to one 
 - **Spotify playback fails:** start playback on an available Spotify device before beginning the game.
 - **Spotify cannot load a playlist:** choose a playlist you own or collaborate on with at least four unique playable songs. Local files, episodes, and unavailable songs are excluded.
 - **Spotify reports a quota or rate limit:** wait before retrying. The server honors `Retry-After`, and Development Mode apps share a quota across the developer's account.
+- **Trivia cannot start:** the setup screen distinguishes an empty result from a network failure, timeout, invalid response, or rate limit. For an empty result, try fewer questions or a different topic/difficulty. For a rate limit, wait the displayed delay and submit again. Other transient failures can be retried using Start Trivia; the entered settings remain in place. Errors retain a code and retry delay inside the server instead of becoming empty question arrays.
+- **The room is full:** reconnect with the same browser tab to reclaim an existing place, or wait for a disconnected player's reconnect reservation to expire. Unnamed connections also count toward the separate connection cap.
 
 ## Game server structure
 
-The entry point in `server.js` starts Game Hub and handles SIGINT/SIGTERM. `server/gameHub.js` owns the shared room and serializes state updates, joins, disconnects, and timer transitions through one queue. `server/roomJobs.js` runs external requests outside that queue, then queues a result only if its room revision and guards still match. Room changes cancel abandoned work; shutdown cancels all jobs. Spotify, Trivia, and Colours orchestration live in their respective controller modules.
+The entry point in `server.js` starts Game Hub and handles SIGINT/SIGTERM. `server/gameHub.js` owns the shared room and serializes state updates, joins, disconnects, and timer transitions through one queue. `server/roomJobs.js` runs external requests outside that queue, then queues a result only if its room revision and guards still match. Room changes cancel abandoned work; shutdown cancels all jobs.
+
+`server/gameModes.js` gives Spotify, Trivia, and Colours a common lifecycle: setup, reconnect snapshots, answers, scoreboard advancement, replay, joins, disconnects, and permanent player removal. The main server routes through that interface; game-specific behavior and external operations live in the mode adapters and their controller modules. `server/roomState.js` creates the room, and `server/types.ts` defines room, client, controller, and music-provider contracts.
+
+`server/musicProvider.js` contains Spotify device checks, playback commands, and playback confirmation. The song controller uses a `MusicProvider` interface for listing playlists, starting a playlist, and advancing tracks. `createGameHubServer({ musicProvider })` accepts another implementation without changing room or scoring logic. Providers must honor their cancellation signal and return unique playable tracks with IDs, names, and artist names; playlist IDs must satisfy the shared protocol's existing 22-character alphanumeric format. The UI and wire game ID remain `spotify`. This creates an integration boundary; a second audio backend is not included. Use audio licensed for games when implementing another provider.
+
+Application type checking is incremental: JavaScript files marked `@ts-check` are checked strictly, including the mode adapters, room/client lifecycle, WebSocket transport and limits, music adapter, and client connection/session hooks. Other JavaScript remains outside strict checking. Compile-time contract checks verify that invalid phases, scores, commands, and uncancellable playback are rejected.
 
 Client commands are typed JSON messages defined once in `shared/protocol.mjs`. Browser builders and server validation use those schemas. Server events are defined in `shared/serverMessages.mjs` and validated both before sending and when received by the browser. `shared/types.ts` derives both message unions from their predicates. Contract tests cover every command and event, including nested fields, and reject missing or extra fields. Answers contain only `type: "answer"`, `roundId`, and `optionId`; correct option IDs stay on the server. Ready messages and Colours actions also identify the round or phase. Invalid, unknown, stale, and oversized commands are rejected.
 
@@ -189,7 +195,7 @@ The client uses Vite for development/builds and Vitest for tests; Create React A
 
 ## Pull-request checks
 
-`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It checks protocol types, server tests, client tests, and the production build on Linux and Windows with Node 24. The Linux job also checks desktop, tablet, phone, and landscape layouts in Chrome and uploads the responsive report and screenshots for 14 days. The workflow uses mocked game services and needs no Spotify credentials.
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It checks protocol and application types, server/setup tests, client tests, and the production build on Linux and Windows with Node 24. The Linux job also checks desktop, tablet, phone, and landscape layouts in Chrome and uploads the responsive report and screenshots for 14 days. The workflow uses mocked game services, disables Spotify, and needs no credentials. Locally, `npm run check` runs the same type, test, and build checks; run `npm run check:responsive` separately for browser layouts.
 
 ## Desktop and mobile interface
 

@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 const { GAME_STATES } = require('./constants');
 const { COLOURS_GAME_ID } = require('./gameCatalog');
 const { isDeadlineExpired } = require('./phaseCoordinator');
-const { updateClientState } = require('./wsTransport');
+const { updateClientState: defaultUpdateClientState } = require('./wsTransport');
 const {
     COLOUR_NAMES,
     beginColoursBankerChoice,
@@ -18,7 +18,7 @@ const {
     validateColoursSetup,
 } = require('./colours');
 
-function createColoursController({ game, clients, isActiveClient, broadcast, broadcastPlayers, clearRoundTimeout, setRoundTimeout }) {
+function createColoursController({ game, clients, isActiveClient, broadcast, broadcastPlayers, clearRoundTimeout, setRoundTimeout, updateClientState = defaultUpdateClientState }) {
     const { SETUP, SELECT_ANSWER, WAITING, SCOREBOARD } = GAME_STATES;
     const sendColoursSetup = (client, error) => {
         updateClientState(
