@@ -9,6 +9,7 @@ const RoundStatus = ({
   deadlineAt,
   serverSentAt,
   maxScore,
+  showPoints = true,
 }) => {
   const hasRound = Number.isFinite(round) && Number.isFinite(total) && total > 0;
   const hasTimer =
@@ -51,9 +52,7 @@ const RoundStatus = ({
             ) : null}
             <strong>{timer.label}</strong>
           </span>
-          <span>
-            <strong>{timer.score}</strong> pts available
-          </span>
+          {showPoints && <span><strong>{timer.score}</strong> pts available</span>}
         </>
       ) : null}
     </div>

@@ -1,3 +1,5 @@
+import { formatCurrency } from './colours';
+
 export const formatScoreDelta = (value) => {
   const delta = Number.isFinite(value) ? value : 0;
   return delta >= 0 ? `+${delta}` : `${delta}`;
@@ -36,9 +38,11 @@ const isCurrentUsername = (entry, currentUsername) =>
       entry.username.toLowerCase() === currentUsername.toLowerCase()
   );
 
+const rankValue = entry => entry.score;
+
 export const buildScoreRows = (scoreboard, currentUsername = '') => {
   const entries = Object.values(scoreboard || {}).sort((left, right) => {
-    const scoreDelta = right.score - left.score;
+    const scoreDelta = rankValue(right) - rankValue(left);
     if (scoreDelta !== 0) return scoreDelta;
     return String(left.username || '').localeCompare(String(right.username || ''), undefined, {
       sensitivity: 'base',
@@ -53,8 +57,8 @@ export const buildScoreRows = (scoreboard, currentUsername = '') => {
   }, 0);
 
   return entries.map((entry, index) => {
-    const rank = entry.score === lastScore ? lastRank : index + 1;
-    lastScore = entry.score;
+    const rank = rankValue(entry) === lastScore ? lastRank : index + 1;
+    lastScore = rankValue(entry);
     lastRank = rank;
     const delta = Number.isFinite(entry.delta) ? entry.delta : 0;
     const roundOutcome = getRoundOutcome(entry.roundOutcome);
@@ -62,7 +66,7 @@ export const buildScoreRows = (scoreboard, currentUsername = '') => {
     return {
       ...entry,
       delta,
-      deltaLabel: formatScoreDelta(delta),
+      deltaLabel: Number.isFinite(entry.deltaCents) ? formatCurrency(entry.deltaCents, { signed: true }) : formatScoreDelta(delta),
       isCurrentPlayer: isCurrentUsername(entry, currentUsername),
       isLeader: rank === 1,
       key: `${entry.username || 'player'}-${index}`,
@@ -95,6 +99,12 @@ export const getWinnerSummary = (scoreboard) => {
 
   const winnerScore = winners[0].score;
   const winnerNames = winners.map((entry) => entry.username).join(', ');
+  if (winners[0].potCents > 0) {
+    const pot = formatCurrency(winners[0].potCents);
+    return { hasWinner: true, text: winners.length === 1
+      ? winnerNames + ' wins ' + pot
+      : winnerNames + ' split ' + pot, winners };
+  }
   return {
     hasWinner: true,
     text:

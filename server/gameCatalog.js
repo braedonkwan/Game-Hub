@@ -2,11 +2,13 @@ const SPOTIFY_GAME_ID = 'spotify';
 const TRIVIA_GAME_ID = 'trivia';
 const COLOURS_GAME_ID = 'colours';
 
+const MINES_GAME_ID = 'mines';
+
 const GAME_CATALOG = [
     {
         id: SPOTIFY_GAME_ID,
         name: 'Spotify Guess the Song',
-        description: 'Guess the currently playing Spotify track.',
+        description: 'Name the track. Highest score takes the pot.',
         type: 'game',
         tag: 'Music',
         badge: 'SP',
@@ -21,7 +23,7 @@ const GAME_CATALOG = [
     {
         id: TRIVIA_GAME_ID,
         name: 'Trivia Challenge',
-        description: 'Answer general trivia questions as fast as you can.',
+        description: 'Answer quickly. Highest score takes the pot.',
         type: 'game',
         tag: 'Trivia',
         badge: 'TR',
@@ -47,6 +49,16 @@ const GAME_CATALOG = [
             difficulty: 'Easy',
         },
         highlights: ['Six-colour betting', 'Rotating banker'],
+    },
+    {
+        id: MINES_GAME_ID,
+        name: 'Mines',
+        description: 'Start here to earn money. Safe picks pay $5 each.',
+        type: 'game',
+        tag: 'Survival',
+        badge: 'MI',
+        meta: { players: '2+', rounds: 'Last player standing', time: '20s per turn', difficulty: 'Easy' },
+        highlights: ['One hidden mine', 'Shared board'],
     },
 ];
 
@@ -75,6 +87,7 @@ module.exports = {
     buildGameCatalog,
     COLOURS_GAME_ID,
     GAME_CATALOG,
+    MINES_GAME_ID,
     SPOTIFY_GAME_ID,
     TRIVIA_GAME_ID,
 };

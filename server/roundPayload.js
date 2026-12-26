@@ -35,6 +35,22 @@ const buildSelectionPayload = ({ activeGameId, trivia, selections, roundInfo }) 
     return addRoundMetadata(payload, roundInfo);
 };
 
+const buildRoundWaitingPayload = ({ gameId, roundInfo, selection, answer, potCents }) => {
+    const option = selection?.options?.find(({ id }) => id === answer);
+    return {
+        type: 'round_waiting',
+        gameId,
+        ...roundInfo,
+        serverSentAt: Date.now(),
+        ...(potCents === undefined ? {} : { potCents }),
+        ...(option ? {
+            lockedAnswer: gameId === TRIVIA_GAME_ID
+                ? { answer: option.text }
+                : { answer: option.name, detail: option.artists },
+        } : {}),
+    };
+};
+
 const buildScoreboardPayload = ({
     activeGameId,
     lastRoundDeltas,
@@ -74,6 +90,7 @@ const buildScoreboardPayload = ({
 
 module.exports = {
     addRoundMetadata,
+    buildRoundWaitingPayload,
     buildScoreboardPayload,
     buildSelectionPayload,
 };

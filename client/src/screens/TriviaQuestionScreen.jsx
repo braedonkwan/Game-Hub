@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatCurrency } from '../utils/colours';
 import OptionCard from '../components/OptionCard';
 import RoundStatus from '../components/RoundStatus';
 import Screen from '../components/Screen';
@@ -20,6 +21,7 @@ const TriviaQuestionScreen = ({
   maxScore,
   error,
   onAnswer,
+  potCents,
 }) => {
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [submittedAnswer, setSubmittedAnswer] = useState('');
@@ -76,6 +78,7 @@ const TriviaQuestionScreen = ({
         </div>
       ) : null}
       <div className="text-container">{question}</div>
+      {potCents > 0 && <strong className="match-pot">Winner takes {formatCurrency(potCents)}</strong>}
       <ControlHint keyboard="Press A-D or 1-4 to answer." touch="Tap your answer to lock it in." />
       <div className="grid">
         {optionItems.map((option, index) => (

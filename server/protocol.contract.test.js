@@ -7,7 +7,7 @@ test('every command built by the client satisfies the server contract', async ()
     const client = await import('../client/src/utils/clientMessages.js');
     const messages = [
         client.buildUsernameMessage({ username: 'Player', resumeToken: 'session-token' }),
-        client.buildGameSelectMessage('spotify'),
+        client.buildGameSelectMessage('spotify'), client.buildVoteMessage('mines'), client.buildVoteMessage(),
         client.buildStartGameMessage({ maxRounds: 5, playlistId: 'a'.repeat(22), guessSeconds: 30 }),
         client.buildStartGameMessage({ category: 'any', difficulty: 'medium', type: 'multiple' }),
         client.buildStartGameMessage({ startingCash: '100.00', betSeconds: 30 }),
@@ -15,6 +15,9 @@ test('every command built by the client satisfies the server contract', async ()
         client.buildTriviaAnswerMessage('opaque', 'round'), client.buildReadyMessage('round'),
         client.buildColoursBetMessage({ red: '0.50', blue: '' }, 'bet-phase'),
         client.buildColoursChoiceMessage('red', 'choice-phase'),
+        client.buildMinesPickMessage(0, 'mine-turn'),
+        client.buildModeMessage('earn'), client.buildEntryMessage(1200),
+        client.START_SESSION, client.END_SESSION, client.OPEN_LOBBY,
         client.PLAY_AGAIN_MESSAGE, client.SETUP_GAME_MESSAGE, client.NEW_GAME_MESSAGE,
     ];
     const covered = new Set();

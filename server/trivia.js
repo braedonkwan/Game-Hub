@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { setTimeout: delay } = require('node:timers/promises');
 const { decodeHtml, shuffleArray } = require('./utils');
 const { randomUUID } = require('node:crypto');
 
@@ -206,23 +207,47 @@ const buildTriviaPayload = ({ trivia, round, total }) => {
     return trivia.currentPayload;
 };
 
-async function loadTriviaQuestions(amount, { category, difficulty, type, signal } = {}) {
+const triviaKey = text => text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+function selectTriviaQuestions(candidates, rounds, history) {
+    const unique = new Map();
+    for (const candidate of candidates) {
+        const key = triviaKey(candidate.question);
+        if (!key || unique.has(key)) continue;
+        const answers = [candidate.correctAnswer, ...candidate.incorrectAnswers].map(triviaKey);
+        if (answers.length < 2 || answers.includes('') || new Set(answers).size !== answers.length) continue;
+        unique.set(key, candidate);
+    }
+    // Randomize ties, then prefer unseen questions and the least recently played repeats.
+    const keys = shuffleArray([...unique.keys()]);
+    keys.sort((a, b) => (history.get(a) ?? 0) - (history.get(b) ?? 0));
+    return shuffleArray(keys.slice(0, rounds).map(key => unique.get(key)));
+}
+
+async function loadTriviaQuestions(amount, { category, difficulty, type, signal, extraQuestions = 0 } = {}) {
     const count = Math.min(Math.max(amount, TRIVIA_MIN_ROUNDS), TRIVIA_MAX_ROUNDS);
     const normalizedCategory = normalizeTriviaCategory(category);
     const normalizedDifficulty = normalizeTriviaDifficulty(difficulty);
     const normalizedType = normalizeTriviaType(type);
     try {
-        const resp = await axios.get('https://opentdb.com/api.php', {
+        const request = size => axios.get('https://opentdb.com/api.php', {
             timeout: 10000,
             signal,
             params: {
-                amount: count,
+                amount: size,
                 encode: 'url3986',
                 type: normalizedType,
                 ...(normalizedCategory ? { category: normalizedCategory } : {}),
                 ...(normalizedDifficulty ? { difficulty: normalizedDifficulty } : {}),
             },
         });
+        const sampleSize = Math.min(50, count + extraQuestions);
+        let resp = await request(sampleSize);
+        if (resp.data?.response_code === 1 && sampleSize > count) {
+            // Narrow categories may only support the original round count.
+            await delay(5100, undefined, { signal });
+            resp = await request(count);
+        }
         if (resp.data?.response_code !== 0) {
             console.error('[ERROR] Trivia API returned no results.');
             return [];
@@ -248,6 +273,8 @@ module.exports = {
     createTriviaState,
     getTriviaSetupPayload,
     loadTriviaQuestions,
+    selectTriviaQuestions,
+    triviaKey,
     normalizeTriviaCategory,
     normalizeTriviaDifficulty,
     normalizeTriviaType,

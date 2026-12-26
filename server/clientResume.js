@@ -12,6 +12,22 @@ const getUsernameConflictMessage = (client, isActiveClient) =>
         ? 'That name is already in use.'
         : 'That name is reserved while the player reconnects.';
 
+const transferPlayerScore = (existingId, newId, username, { scoreboard, lastRoundDeltas, lastRoundOutcomes }) => {
+    if (scoreboard?.[existingId]) {
+        scoreboard[newId] = {
+            ...scoreboard[existingId],
+            username,
+        };
+        delete scoreboard[existingId];
+        for (const results of [lastRoundDeltas, lastRoundOutcomes]) {
+            if (results && Object.hasOwn(results, existingId)) {
+                results[newId] = results[existingId];
+                delete results[existingId];
+            }
+        }
+    }
+};
+
 const applyResumeHandoff = ({
     clients,
     existingId,
@@ -19,6 +35,8 @@ const applyResumeHandoff = ({
     newClient,
     username,
     scoreboard,
+    lastRoundDeltas,
+    lastRoundOutcomes,
     cancelCleanup = cancelReconnectCleanup,
     isSocketOpen = isOpen,
 }) => {
@@ -29,15 +47,10 @@ const applyResumeHandoff = ({
         newClient.gameleader = true;
     }
 
-    if (scoreboard?.[existingId]) {
-        scoreboard[newClient.id] = {
-            ...scoreboard[existingId],
-            username,
-        };
-        delete scoreboard[existingId];
-    }
+    transferPlayerScore(existingId, newClient.id, username, { scoreboard, lastRoundDeltas, lastRoundOutcomes });
 
     newClient.state = existingClient.state;
+    newClient.readyRoundId = existingClient.readyRoundId;
     newClient.answer = existingClient.answer;
     newClient.answerTime = existingClient.answerTime;
 
@@ -50,6 +63,7 @@ const applyResumeHandoff = ({
 
 module.exports = {
     applyResumeHandoff,
+    transferPlayerScore,
     findUsernameConflict,
     getUsernameConflictMessage,
 };

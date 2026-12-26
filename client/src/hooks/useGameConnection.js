@@ -8,12 +8,14 @@ import {
 } from '../utils/gameState';
 import { deriveStateFromPayload } from '../utils/connection';
 import {
+  buildModeMessage, buildEntryMessage, START_SESSION, END_SESSION, OPEN_LOBBY,
   NEW_GAME_MESSAGE,
   PLAY_AGAIN_MESSAGE,
   buildReadyMessage,
   SETUP_GAME_MESSAGE,
-  buildGameSelectMessage,
+  buildVoteMessage, buildGameSelectMessage,
   buildGuessMessage,
+  buildMinesPickMessage,
   buildStartGameMessage,
   buildTriviaAnswerMessage,
   buildColoursBetMessage,
@@ -35,6 +37,7 @@ const useGameConnection = (url) => {
 
   const [gameState, setGameState] = useState(GAME_STATES.SET_USERNAME);
   const [gameData, setGameData] = useState(null);
+  const [room, setRoom] = useState({});
   const [players, setPlayers] = useState([]);
   const [currentUsername, setCurrentUsername] = useState(
     initialSessionRef.current?.username || ''
@@ -48,7 +51,7 @@ const useGameConnection = (url) => {
       const state = parseStateMessage(message);
       if (state === null) return;
       setGameState(state);
-      if (state === GAME_STATES.SET_USERNAME) setGameData(null);
+      if ([GAME_STATES.SET_USERNAME, GAME_STATES.READY, GAME_STATES.LOBBY, GAME_STATES.SESSION_OVER].includes(state)) setGameData(null);
       return;
     }
 
@@ -71,6 +74,7 @@ const useGameConnection = (url) => {
     }
     if (isPlayerListPayload(message)) {
       setPlayers(message.players);
+      if (message.room) setRoom(message.room);
       return;
     }
     if (isUsernameErrorPayload(message)) {
@@ -154,6 +158,10 @@ const useGameConnection = (url) => {
     (selection) => submitAnswer(buildGuessMessage(selection, roundIdRef.current)),
     [submitAnswer]
   );
+  const sendMinesPick = useCallback(
+    (index, roundId) => send(buildMinesPickMessage(index, roundId)),
+    [send]
+  );
   const sendTriviaAnswer = useCallback(
     (answer) => submitAnswer(buildTriviaAnswerMessage(answer, roundIdRef.current)),
     [submitAnswer]
@@ -169,10 +177,17 @@ const useGameConnection = (url) => {
 
   const actions = useMemo(
     () => ({
+      voteGame: gameId => send(buildVoteMessage(gameId)),
+      chooseMode: mode => send(buildModeMessage(mode)),
+      setEntry: cents => send(buildEntryMessage(cents)),
+      startSession: () => send(START_SESSION),
+      endSession: () => send(END_SESSION),
+      openLobby: () => send(OPEN_LOBBY),
       sendUsername,
       startGame,
       selectGame,
       sendGuess,
+      sendMinesPick,
       sendTriviaAnswer,
       sendColoursBet,
       sendColoursChoice,
@@ -183,11 +198,13 @@ const useGameConnection = (url) => {
       reconnect,
     }),
     [
+      send,
       newGame,
       playAgain,
       reconnect,
       selectGame,
       sendGuess,
+      sendMinesPick,
       sendReady,
       sendTriviaAnswer,
       sendColoursBet,
@@ -200,6 +217,7 @@ const useGameConnection = (url) => {
 
   return {
     gameState,
+    room,
     gameData,
     isConnected,
     connectionStatus,

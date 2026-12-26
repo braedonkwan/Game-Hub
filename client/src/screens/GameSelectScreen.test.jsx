@@ -73,3 +73,20 @@ describe('GameSelectScreen', () => {
     expect(screen.queryByText('Press A-D or 1-4 to pick a game.')).toBeNull();
   });
 });
+
+test('a guest can switch or withdraw a vote and offline votes are excluded', () => {
+  const onSelect = vi.fn();
+  const players = [
+    { id: 1, username: 'Ada', isConnected: true, vote: 'trivia' },
+    { id: 2, username: 'Cam', isConnected: false, vote: 'trivia' },
+  ];
+  render(<GameSelectScreen voting currentUsername="Ada" onSelect={onSelect} players={players}
+    games={games.map(game => ({ ...game, available: true }))} />);
+  expect(screen.getByText('1 vote · Yours')).toBeTruthy();
+  const selected = screen.getByRole('button', { name: /Trivia Challenge/ });
+  expect(selected).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(selected);
+  expect(onSelect).toHaveBeenLastCalledWith(undefined);
+  fireEvent.click(screen.getByRole('button', { name: /Guess the Song/ }));
+  expect(onSelect).toHaveBeenLastCalledWith('spotify');
+});

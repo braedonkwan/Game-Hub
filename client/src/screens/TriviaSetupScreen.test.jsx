@@ -118,3 +118,21 @@ describe('TriviaSetupScreen', () => {
     );
   });
 });
+
+test('shows the full pot and caps the buy-in at the lowest connected balance', () => {
+  const players = [
+    { username: 'A', isConnected: true, balanceCents: 500 },
+    { username: 'B', isConnected: true, balanceCents: 225 },
+    { username: 'C', isConnected: false, balanceCents: 0 },
+  ];
+  const onStart = vi.fn(() => true);
+  render(<TriviaSetupScreen config={config} players={players} onStart={onStart} />);
+  const field = screen.getByLabelText('Buy-in per player ($)');
+  const start = screen.getByRole('button', { name: 'Start Trivia' });
+  fireEvent.change(field, { target: { value: '2.26' } });
+  expect(start).toBeDisabled();
+  fireEvent.change(field, { target: { value: '2.25' } });
+  expect(screen.getByText(/Pot \$4\.50/)).toBeTruthy();
+  fireEvent.click(start);
+  expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ buyInCents: 225 }));
+});

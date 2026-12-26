@@ -1,7 +1,7 @@
 import {
   buildColoursScoreRows,
   formatCurrency,
-  getBetTotalCents,
+  getDraftBetTotals,
   isPartialCurrency,
   parseCurrencyCents,
 } from './colours';
@@ -20,7 +20,7 @@ describe('Colours helpers', () => {
   });
 
   test('totals bets and builds balance rankings', () => {
-    expect(getBetTotalCents({ red: '1.25', blue: '2.00' }, ['red', 'blue'])).toBe(325);
+    expect(getDraftBetTotals({ red: '1.25', blue: '2.00' }, ['red', 'blue'])).toEqual({ totalCents: 325, bankerLossCents: 875 });
     expect(
       buildColoursScoreRows(
         {

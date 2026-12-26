@@ -3,9 +3,12 @@
 export const MAX_MESSAGE_BYTES = 8192;
 export const GAME_STATES = Object.freeze({
     SET_USERNAME: 1, READY: 2, SETUP: 3, SELECT_ANSWER: 4, WAITING: 5,
-    SCOREBOARD: 6, GAME_OVER: 7, PLAY_AGAIN: 8, SELECT_GAME: 9,
+    SCOREBOARD: 6, GAME_OVER: 7, PLAY_AGAIN: 8, SELECT_GAME: 9, LOBBY: 10, SESSION_OVER: 11,
 });
 export const COLOUR_NAMES = Object.freeze(['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
+export const ROOM_STARTING_BALANCE_CENTS = 0;
+export const MINES_REWARD_CENTS = 500;
+export const COLOURS_GROSS_PAYOUT_MULTIPLIER = 6;
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -15,8 +18,8 @@ const token = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.t
 const number = (value) => typeof value === 'number' && Number.isFinite(value);
 /** @param {unknown} value @returns {value is number} */
 const integer = (value) => number(value) && Number.isInteger(value);
-/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours'} */
-const gameId = (value) => value === 'spotify' || value === 'trivia' || value === 'colours';
+/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours' | 'mines'} */
+const gameId = (value) => value === 'spotify' || value === 'trivia' || value === 'colours' || value === 'mines';
 /** @param {unknown} value @returns {value is string} */
 const username = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 24;
 /** @param {unknown} value @returns {value is string} */
@@ -39,8 +42,11 @@ const bet = (value) => number(value) || (typeof value === 'string' && value.leng
 /** @param {unknown} value @returns {value is Partial<Record<import('./types.js').Colour, number | string>>} */
 const bets = (value) => object(value) && Object.entries(value).every(([key, amount]) => colour(key) && bet(amount));
 
+/** @param {unknown} value @returns {value is 'earn' | 'survival'} */
+export const roomMode = value => value === 'earn' || value === 'survival';
+
 export const setupFields = Object.freeze({
-    maxRounds: integer, playlistId, guessSeconds: integer, category, difficulty,
+    buyInCents: integer, maxRounds: integer, playlistId, guessSeconds: integer, category, difficulty,
     type: questionType, startingCash, betSeconds: integer,
 });
 /** @typedef {(value: unknown) => boolean} Validator */
@@ -56,9 +62,18 @@ const settings = (value) => matches(value, {}, setupFields);
 
 export const commandDefinitions = Object.freeze({
     set_username: { required: { username }, optional: { resumeToken } },
+    choose_mode: { required: { mode: roomMode }, optional: {} },
+    set_entry: { required: { cents: integer }, optional: {} },
+    start_session: { required: {}, optional: {} },
+    end_session: { required: {}, optional: {} },
+    open_lobby: { required: {}, optional: {} },
+    vote_game: { required: {}, optional: { gameId } },
     select_game: { required: { gameId }, optional: {} },
     start_game: { required: { settings }, optional: {} },
     answer: { required: { roundId: token, optionId: token }, optional: {} },
+    mines_pick: { required: {
+        roundId: token, index: integer,
+    }, optional: {} },
     ready: { required: { roundId: token }, optional: {} },
     colours_bet: { required: { roundId: token, bets }, optional: {} },
     colours_choice: { required: { roundId: token, colour }, optional: {} },

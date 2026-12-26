@@ -1,3 +1,5 @@
+import { getColoursBetTotals } from '../../../shared/coloursBet.mjs';
+
 export const COLOUR_LABELS = {
   red: 'Red',
   orange: 'Orange',
@@ -7,7 +9,10 @@ export const COLOUR_LABELS = {
   purple: 'Purple',
 };
 
-export const isPartialCurrency = (value) => /^\d{0,5}(?:\.\d{0,2})?$/.test(value);
+export const isPartialCurrency = (value, wholeDigits = 5) =>
+  /^\d*(?:\.\d{0,2})?$/.test(value) && value.split('.')[0].length <= wholeDigits;
+
+export const isPartialStake = (value) => isPartialCurrency(value, 9);
 
 export const parseCurrencyCents = (value) => {
   const text = String(value ?? '').trim();
@@ -27,24 +32,27 @@ export const formatCurrency = (cents, { signed = false } = {}) => {
   return `${sign}$${amount}`;
 };
 
-export const getBetTotalCents = (bets, colours) =>
-  (Array.isArray(colours) ? colours : []).reduce((total, colour) => {
-    const cents = parseCurrencyCents(bets?.[colour] || '0');
-    return cents === null ? Number.NaN : total + cents;
-  }, 0);
+export const getDraftBetTotals = (bets, colours) => getColoursBetTotals(
+  colours.map((colour) => parseCurrencyCents(bets[colour] || '0') ?? Number.NaN)
+);
 
-export const buildColoursScoreRows = (scores, currentUsername = '') =>
-  Object.values(scores || {})
+export const buildColoursScoreRows = (scores, currentUsername = '') => {
+  const rows = Object.values(scores || {})
+    .map((entry) => ({ ...entry, balanceCents: entry.balanceCents ?? entry.score ?? 0 }))
     .sort((left, right) => {
-      const balanceDelta = (right.balanceCents ?? right.score ?? 0) - (left.balanceCents ?? left.score ?? 0);
+      const balanceDelta = right.balanceCents - left.balanceCents;
       return balanceDelta || String(left.username || '').localeCompare(String(right.username || ''));
-    })
-    .map((entry, index) => ({
+    });
+  let rank = 0;
+  return rows.map((entry, index) => {
+    if (entry.balanceCents !== rows[index - 1]?.balanceCents) rank = index + 1;
+    return {
       ...entry,
-      balanceCents: entry.balanceCents ?? entry.score ?? 0,
       deltaCents: entry.deltaCents ?? 0,
       isCurrentPlayer:
         Boolean(currentUsername) &&
         String(entry.username || '').toLowerCase() === currentUsername.toLowerCase(),
-      rank: index + 1,
-    }));
+      rank,
+    };
+  });
+};

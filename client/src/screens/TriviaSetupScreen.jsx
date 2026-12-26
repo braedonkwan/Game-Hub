@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import BuyIn, { useBuyIn } from '../components/BuyIn';
 import NumberField from '../components/NumberField';
 import Screen from '../components/Screen';
+import GameArtwork from '../components/GameArtwork';
 import SetupSelect from '../components/SetupSelect';
 import SetupSummary from '../components/SetupSummary';
 import useSingleSendAction from '../hooks/useSingleSendAction';
 import { parseSetupNumber } from '../utils/setupNumber';
 import { buildSetupSummary } from '../utils/setupSummary';
 
-const TriviaSetupScreen = ({ config, onStart }) => {
+const TriviaSetupScreen = ({ config, survival, players, onNewGame, onStart }) => {
+  const bet = useBuyIn(players, survival);
   const defaultRounds = config?.maxRoundsDefault ?? 5;
   const minRounds = config?.maxRoundsMin ?? 1;
   const maxRounds = config?.maxRoundsMax ?? 20;
@@ -87,7 +90,7 @@ const TriviaSetupScreen = ({ config, onStart }) => {
     value: entry.id,
     label: entry.name,
   }));
-  const canSubmit = Boolean(parsedRounds && parsedGuessSeconds) && !isLocked;
+  const canSubmit = bet.valid && Boolean(parsedRounds && parsedGuessSeconds) && !isLocked;
   const setupSummary = buildSetupSummary({
     rounds: parsedRounds,
     guessSeconds: parsedGuessSeconds,
@@ -100,6 +103,7 @@ const TriviaSetupScreen = ({ config, onStart }) => {
       return;
     }
     run(onStart, {
+      ...(bet.cents ? { buyInCents: bet.cents } : {}),
       maxRounds: parsedRounds,
       category,
       difficulty,
@@ -109,44 +113,35 @@ const TriviaSetupScreen = ({ config, onStart }) => {
   };
 
   return (
-    <Screen>
+    <Screen containerClassName="game-setup">
+      <GameArtwork game="trivia" />
       <div className="title">Trivia setup</div>
       <div className="subtitle">Choose your topic, difficulty, and question count.</div>
       {errorMessage ? <div className="error-text">{errorMessage}</div> : null}
       <SetupSummary text={setupSummary} />
-      <NumberField
-        label="Number of Questions"
-        value={rounds}
-        min={minRounds}
-        max={maxRounds}
-        onChange={setRounds}
-      />
-      <NumberField
-        label="Answer Time"
-        value={guessSeconds}
-        min={minGuessSeconds}
-        max={maxGuessSeconds}
-        unit="seconds"
-        onChange={setGuessSeconds}
-      />
-      <SetupSelect
-        label="Category"
-        value={category}
-        options={categoryOptions}
-        onChange={setCategory}
-      />
-      <SetupSelect
-        label="Difficulty"
-        value={difficulty}
-        options={difficultySelectOptions}
-        onChange={setDifficulty}
-      />
-      <SetupSelect
-        label="Question Type"
-        value={type}
-        options={typeSelectOptions}
-        onChange={setType}
-      />
+      <BuyIn bet={bet} />
+      <div className="setup-numbers">
+        <NumberField
+          label="Number of Questions"
+          value={rounds}
+          min={minRounds}
+          max={maxRounds}
+          onChange={setRounds}
+        />
+        <NumberField
+          label="Answer Time"
+          value={guessSeconds}
+          min={minGuessSeconds}
+          max={maxGuessSeconds}
+          unit="seconds"
+          onChange={setGuessSeconds}
+        />
+      </div>
+      <div className="setup-filters">
+        <SetupSelect label="Category" value={category} options={categoryOptions} onChange={setCategory} />
+        <SetupSelect label="Difficulty" value={difficulty} options={difficultySelectOptions} onChange={setDifficulty} />
+        <SetupSelect label="Question Type" value={type} options={typeSelectOptions} onChange={setType} />
+      </div>
       <input
         type="button"
         value="Start Trivia"
@@ -154,6 +149,7 @@ const TriviaSetupScreen = ({ config, onStart }) => {
         disabled={!canSubmit}
         className="button"
       />
+      {onNewGame && <button className="button button-small" disabled={isLocked} onClick={onNewGame}>Back to games</button>}
     </Screen>
   );
 };

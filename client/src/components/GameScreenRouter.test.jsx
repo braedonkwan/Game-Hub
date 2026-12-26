@@ -100,8 +100,6 @@ describe('GameScreenRouter', () => {
       role: 'bettor',
       canBet: true,
       balanceCents: 10000,
-      perColourMaxCents: 1666,
-      totalMaxCents: 10000,
       submittedCount: 0,
       eligibleCount: 1,
     };
@@ -118,5 +116,33 @@ describe('GameScreenRouter', () => {
     );
     expect(screen.getByText('Colours')).toBeTruthy();
     expect(screen.getByLabelText('Red bet')).toBeTruthy();
+  });
+
+  test('shows locked-answer progress as other players submit', () => {
+    const props = {
+      ...baseProps,
+      gameState: GAME_STATES.WAITING,
+      currentUsername: 'Ada',
+      gameData: {
+        type: 'round_waiting', roundId: 'round', round: 2, total: 5,
+        lockedAnswer: { answer: 'Mercury' }, roundStartedAt: 1000,
+        answerDeadlineAt: 31000, serverSentAt: 21000,
+      },
+    };
+    const ada = { id: 1, username: 'Ada', isConnected: true, state: GAME_STATES.WAITING, status: 'Submitted' };
+    const bea = { id: 2, username: 'Bea', isConnected: true, state: GAME_STATES.SELECT_ANSWER, status: 'Answering' };
+    const cam = { id: 3, username: 'Cam', isConnected: false, state: GAME_STATES.SELECT_ANSWER, status: 'Reconnecting' };
+    const spectator = { ...ada, id: 4, username: 'Dee', status: 'Spectating', spectating: true };
+    const { rerender } = render(<GameScreenRouter {...props} players={[ada, bea, cam, spectator]} />);
+    expect(screen.getByText('Spectating')).toBeTruthy();
+
+    expect(screen.getByText('Mercury')).toBeTruthy();
+    expect(screen.getByRole('timer').textContent).toBe('10s left');
+    expect(screen.getByRole('progressbar', { name: '1 of 2 locked in' }).value).toBe(1);
+    expect(screen.getByText('Reconnecting')).toBeTruthy();
+    expect(screen.queryByText('Room link')).toBeNull();
+
+    rerender(<GameScreenRouter {...props} players={[ada, { ...bea, state: GAME_STATES.WAITING, status: 'Submitted' }, cam]} />);
+    expect(screen.getByRole('progressbar', { name: '2 of 2 locked in' }).value).toBe(2);
   });
 });

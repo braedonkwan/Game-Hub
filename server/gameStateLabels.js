@@ -17,6 +17,8 @@ const STATE_NAMES = Object.fromEntries(
 );
 
 const PLAYER_STATUS_BY_STATE = {
+    [GAME_STATES.LOBBY]: 'In lobby',
+    [GAME_STATES.SESSION_OVER]: 'Finished',
     [SET_USERNAME]: 'Joining',
     [READY]: 'Ready',
     [SETUP]: 'Setting up',

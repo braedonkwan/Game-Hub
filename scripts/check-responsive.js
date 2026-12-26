@@ -22,13 +22,20 @@ const playlistId = 'a'.repeat(22);
 const tracks = ['Midnight City', 'Everybody Wants to Rule the World', 'Dreams', 'Electric Feel']
     .map((name, index) => ({ id: `track-${index}`, type: 'track', name, artists: [{ name: ['M83', 'Tears for Fears', 'Fleetwood Mac', 'MGMT'][index] }] }));
 let trackIndex = 0;
+let finishTriviaRound;
+let finishColoursTurn;
+let driveMines = false;
+let firstGuestPick;
+const wallet = require('../server/roomWallet').createRoomWallet();
+for (const name of ['Alex', 'Blake', 'Casey', 'Drew', 'EmeryWithALongPlayerName']) wallet.setBalance(name, 10000);
 const hub = createGameHubServer({
+    wallet,
     config: { port: 0, host: '127.0.0.1', spotifyConfigured: false },
     spotify: {
         isSpotifyReady: () => true, getSpotifyUnavailableReason: () => '',
         getUserPlaylists: async () => [{ name: 'Friday night favourites', playlistID: playlistId }],
         loadPlaylist: async () => tracks,
-        getPlaybackState: async () => ({ device: { is_active: true }, is_playing: true, context: { uri: `spotify:playlist:${playlistId}` }, item: tracks[trackIndex] }),
+        getPlaybackState: async () => ({ device: { is_active: true }, shuffle_state: true, is_playing: true, context: { uri: `spotify:playlist:${playlistId}` }, item: tracks[trackIndex] }),
         playPlaylist: async () => { trackIndex = 0; }, nextTrack: async () => { trackIndex = (trackIndex + 1) % tracks.length; },
     },
     triviaApi: {
@@ -37,13 +44,17 @@ const hub = createGameHubServer({
         loadTriviaQuestions: async () => [{ question: 'Which planet in our solar system has the most spectacular rings?',
             category: 'Science & nature', difficulty: 'easy', type: 'multiple', correctAnswer: 'Saturn', incorrectAnswers: ['Jupiter', 'Neptune', 'Mars'] }],
     },
-    timings: { answerTimeoutMs: 60000, gameOverDisplayMs: 20 },
+    timings: { answerTimeoutMs: 60000, gameOverDisplayMs: 3000, minesRevealMs: 250 },
 });
 const sizes = [
     { name: 'desktop', width: 1440, height: 1000, mobile: false },
     { name: 'tablet', width: 768, height: 1024, mobile: true },
     { name: 'phone', width: 390, height: 844, mobile: true },
     { name: 'narrow-phone', width: 320, height: 640, mobile: true },
+    { name: 'laptop', width: 1366, height: 650, mobile: false },
+    { name: 'notebook', width: 1280, height: 720, mobile: false },
+    { name: 'hd', width: 1920, height: 1080, mobile: false },
+    { name: 'small-landscape', width: 667, height: 375, mobile: true },
     { name: 'landscape', width: 844, height: 390, mobile: true },
 ];
 const report = [];
@@ -101,7 +112,20 @@ async function capture(screen, size) {
     const layout = await evaluate(`(() => {
       const visible = element => { const r = element.getBoundingClientRect(); return r.width && r.height && getComputedStyle(element).visibility !== 'hidden'; };
       const controls = [...document.querySelectorAll('button,input,select')].filter(visible);
-      return { width: innerWidth, pageWidth: document.documentElement.scrollWidth,
+      const labels = [...document.querySelectorAll('label')].filter(visible);
+      const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const blocked = el => {
+        const r = el.getBoundingClientRect();
+        return r.top < 0 || r.bottom > innerHeight + 1 ||
+          !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      };
+      const timed = [...document.querySelectorAll('.answer-stage .selection-box, .mine-cell')];
+      return { width: innerWidth, pageWidth: document.documentElement.scrollWidth, pageHeight: document.documentElement.scrollHeight,
+        overlappingLabels: labels.filter((el, i) => labels.slice(i + 1).some(other =>
+          overlaps(el.getBoundingClientRect(), other.getBoundingClientRect()))).map(el => el.innerText),
+        timed: timed.length,
+        blocked: timed.filter(blocked).map(el => el.innerText),
+        lastControl: Math.ceil(Math.max(0, ...controls.map(element => element.getBoundingClientRect().bottom))),
         smallControls: controls.filter(element => { const r = element.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).map(element => element.outerHTML.slice(0,120)),
         smallInputs: [...document.querySelectorAll('input[type=text],select')].filter(visible).filter(element => parseFloat(getComputedStyle(element).fontSize) < 16).length,
         keyboardHintVisible: [...document.querySelectorAll('.keyboard-hint')].some(visible),
@@ -109,38 +133,96 @@ async function capture(screen, size) {
     })()`);
     assert.ok(layout.pageWidth <= layout.width + 1, `${screen}/${size.name}: horizontal overflow ${JSON.stringify(layout)}`);
     assert.deepEqual(layout.smallControls, [], `${screen}/${size.name}: controls smaller than 44px`);
+    assert.deepEqual(layout.overlappingLabels, [], `${screen}/${size.name}: overlapping field labels`);
+    if (['trivia', 'music', 'mines'].includes(screen)) {
+        assert.equal(layout.timed, screen === 'mines' ? 16 : 4);
+        assert.deepEqual(layout.blocked, [], `${screen}/${size.name}: timed controls covered or off screen`);
+    }
+    if (['laptop', 'notebook', 'desktop', 'hd'].includes(size.name) &&
+        ['lobby', 'trivia-setup', 'music-setup', 'colours', 'scoreboard'].includes(screen)) {
+        assert.ok(layout.lastControl <= size.height, `${screen}/${size.name}: control ends at ${layout.lastControl}px`);
+    }
     if (size.mobile) assert.equal(layout.smallInputs, 0, `${screen}/${size.name}: small input text`);
     if (layout.keyboardHintVisible || layout.touchHintVisible) {
         assert.equal(layout.touchHintVisible, size.mobile, `${screen}/${size.name}: input hint did not match device`);
     }
-    if (['desktop', 'phone'].includes(size.name)) {
+    if (screen === 'colours-result') {
+        const tallestName = await evaluate('Math.max(...[...document.querySelectorAll(".scoreboard-name")].map(name => name.getBoundingClientRect().height))');
+        assert.ok(tallestName < 80, size.name + ' player name wraps too narrowly');
+    }
+    if (screen === 'colours' && size.mobile) {
+        const sticky = await evaluate(`(() => {
+            const button = document.querySelector('.colour-actions .button');
+            const isVisible = (control) => {
+                const { x, y, width, height, bottom } = control.getBoundingClientRect();
+                return y >= 0 && bottom <= innerHeight && control.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+            };
+            const atTop = isVisible(button);
+            if (innerWidth === 390 && innerHeight === 844 && !isVisible(document.querySelector('.colour-bet--purple .colour-bet-add'))) {
+                throw new Error('The last colour is covered by the submit controls');
+            }
+            window.scrollTo(0, document.documentElement.scrollHeight / 2);
+            const whileScrolling = isVisible(button);
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            const lastStakeReachable = isVisible(document.querySelector('.colour-bet--purple .colour-bet-add'));
+            window.scrollTo(0, 0);
+            return { atTop, whileScrolling, lastStakeReachable };
+        })()`);
+        assert.deepEqual(sticky, { atTop: true, whileScrolling: true, lastStakeReachable: true }, `${size.name}: betting controls left the viewport`);
+    }
+    if (['desktop', 'phone', 'laptop'].includes(size.name) ||
+        (['landscape', 'narrow-phone'].includes(size.name) && ['trivia', 'music', 'mines', 'colours'].includes(screen))) {
         const shot = await call('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, fromSurface: true });
         fs.writeFileSync(path.join(output, `${size.name}-${screen}.png`), Buffer.from(shot.data, 'base64'));
     }
-    report.push({ screen, device: size.name, width: size.width, height: size.height, passed: true });
+    report.push({ screen, device: size.name, width: size.width, height: size.height,
+        pageHeight: layout.pageHeight, lastControl: layout.lastControl, passed: true });
     console.log(`PASS ${screen}: ${size.name} ${size.width}x${size.height}`);
 }
 async function captureSizes(screen) { for (const size of sizes) await capture(screen, size); }
 async function guest(port, username) {
+    let entered = false;
     const peer = new WebSocket(`ws://127.0.0.1:${port}`);
     peer.on('message', raw => {
         let message; try { message = JSON.parse(raw); } catch { return; }
         const send = value => peer.readyState === WebSocket.OPEN && peer.send(JSON.stringify(value));
+        if (message.room?.mode !== 'survival') entered = false;
+        if (message.room?.mode === 'survival' && !message.room.running && !message.room.standings && !entered) {
+            entered = true;
+            send({ type: 'set_entry', cents: 500 });
+        }
+        if (message.type === 'game_list' && username === 'Blake') send({ type: 'vote_game', gameId: 'mines' });
         if (['spotify_question', 'trivia_question'].includes(message.type)) {
             const correct = message.options.find(option => option.text === 'Saturn' || option.name === 'Midnight City');
             const option = username === 'Blake' ? correct : message.options.find(option => option.id !== correct?.id);
-            send({ type: 'answer', roundId: message.roundId, optionId: option.id });
+            const submit = () => send({ type: 'answer', roundId: message.roundId, optionId: option.id });
+            if (message.type === 'trivia_question' && username === 'Drew') finishTriviaRound = submit;
+            else submit();
+        }
+        if (driveMines && message.type === 'mines_round' && message.current === username) {
+            const index = Array.from({ length: message.size ** 2 }, (_, square) => square)
+                .find(square => !message.safe.includes(square));
+            const pick = () => send({ type: 'mines_pick', roundId: message.roundId, index });
+            if (!firstGuestPick) firstGuestPick = pick;
+            else pick();
         }
         if (message.type === 'scoreboard') send({ type: 'ready', roundId: message.roundId });
-        if (message.type === 'colours_round' && message.canChooseColour) send({ type: 'colours_choice', roundId: message.roundId, colour: 'red' });
+        if (message.type === 'colours_round' && message.canChooseColour) {
+            finishColoursTurn = () => send({ type: 'colours_choice', roundId: message.roundId, colour: 'red' });
+        }
         if (message.type === 'colours_round' && message.canBet) send({ type: 'colours_bet', roundId: message.roundId, bets: { red: '0.00' } });
     });
     await once(peer, 'open');
     peer.send(JSON.stringify({ type: 'set_username', username, resumeToken: '' }));
 }
-async function backToLobby() {
+async function backToLobby(checkEndScreens = false) {
     await click('input[value="Ready"]');
+    if (checkEndScreens) {
+        await waitFor('.winner-screen');
+        await captureSizes('winner');
+    }
     await waitFor('input[value="New Game"]');
+    if (checkEndScreens) await captureSizes('replay');
     await click('input[value="New Game"]');
     await until('!!document.querySelector(".hub-grid")');
 }
@@ -184,10 +266,26 @@ async function main() {
     await click('#username-input');
     await call('Input.insertText', { text: 'Alex' });
     await click('input[type="submit"]');
-    await until('!!document.querySelector(".hub-grid")');
+    await waitFor('.room-modes');
     for (const name of ['Blake', 'Casey', 'Drew', 'EmeryWithALongPlayerName']) await guest(port, name);
-    await delay(150);
+    await until('document.querySelectorAll(".room-roster li").length === 5');
+    await click('[data-mode="survival"]', true);
+    await waitFor('#entry-amount');
+    await captureSizes('waiting-room');
+    await click('[data-mode="earn"]', true);
+    await waitFor('.room-screen > .button:enabled');
+    await click('.room-screen > .button', true);
+    await waitFor('.hub-grid');
+    await until('document.querySelector(".selection-box--mines [data-stat=votes]")?.textContent === "1 vote"');
     await captureSizes('lobby');
+    await click('.standings-button', true);
+    await waitFor('.standings-dialog[open] .standing-columns');
+    await key('a', 'KeyA', 65);
+    await click('.standings-dialog li button', true);
+    await waitFor('.standing-details');
+    await captureSizes('live-standings');
+    await click('.standings-dialog header button', true);
+    await waitFor('.hub-grid');
     await viewport(sizes[2]);
     await click('.selection-box--trivia', true);
     await waitFor('input[value="Start Trivia"]');
@@ -198,13 +296,19 @@ async function main() {
     await viewport(sizes[0]);
     await evaluate('document.activeElement?.blur()');
     await key('a', 'KeyA', 65);
+    await until('document.getElementById("round-lock-count")?.textContent === "4 of 5 locked in"');
+    await captureSizes('round-waiting');
+    finishTriviaRound();
     await until('!!document.querySelector(".scoreboard-table")');
+    await until('document.querySelector(".ready-summary strong")?.textContent === "4 of 5 ready"');
     await captureSizes('scoreboard');
-    await viewport(sizes[0]); await backToLobby();
+    await viewport(sizes[0]); await backToLobby(true);
     await viewport(sizes[2]);
     await click('.selection-box--spotify', true);
     await waitFor('input[value="Start Game"]');
-    await click('.short-input', true);
+    await captureSizes('music-setup');
+    await viewport(sizes[2]);
+    await click('.setup-numbers .short-input', true);
     await key('a', 'KeyA', 65, 2);
     await call('Input.insertText', { text: '1' });
     await click('input[value="Start Game"]', true);
@@ -215,18 +319,128 @@ async function main() {
     await backToLobby();
     await click('.selection-box--colours', true);
     await waitFor('input[value="Start Colours"]');
+    await evaluate(`(() => {
+        const mode = document.querySelector('#setup-select-match-mode');
+        mode.value = 'quick';
+        mode.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitFor('#number-field-bet-limit');
+    await captureSizes('colours-quick-setup');
+    await viewport(sizes[2]);
+    await click('#number-field-bet-limit', true);
+    await key('a', 'KeyA', 65, 2);
+    await call('Input.insertText', { text: '1' });
     // This fixture puts the browser player immediately after the banker.
     const originalRandomInt = crypto.randomInt;
     try { crypto.randomInt = (length) => length - 1; await click('input[value="Start Colours"]', true); await until('!!document.querySelector(".colour-bet-grid")'); }
     finally { crypto.randomInt = originalRandomInt; }
     await captureSizes('colours');
+    assert.equal(await evaluate('new Set([...document.querySelectorAll(".colour-bet > .colour-swatch")].map(chip => getComputedStyle(chip).backgroundImage)).size'), 6);
     await viewport(sizes[2]);
+    await click('.colours-draft-tools button:first-child', true);
+    await waitFor('#colours-split-panel');
+    for (let index = 1; index <= 6; index += 1) {
+        await click(`.colours-split-options button:nth-child(${index})`, true);
+    }
+    await click('#colours-split-amount', true);
+    await call('Input.insertText', { text: '6.00' });
+    await captureSizes('colours-split');
+    await viewport(sizes[2]);
+    await click('.colours-split-actions button', true);
+    await until('document.querySelector(".colours-draft-status")?.textContent === "Breaks even on every colour"');
+    assert.ok(await evaluate('[...document.querySelectorAll(".colour-bet-input input")].every(input => input.value === "1.00")'));
+    await click('.colours-draft-tools button:last-child', true);
+    assert.ok(await evaluate('[...document.querySelectorAll(".colour-bet-input input")].every(input => input.value === "")'));
+    await click('.colour-bet-add', true);
+    assert.equal(await evaluate('document.querySelector(".colour-bet-input input").value'), '1.00');
     await click('.colour-bet-max', true);
-    assert.notEqual(await evaluate('document.querySelector(".colour-bet-input input").value'), '');
+    const maxStake = await evaluate('document.querySelector(".colour-bet-input input").value');
+    const openingBalance = await evaluate('document.querySelector(".header-wallet").textContent');
+    const finalBalance = Number(openingBalance.replace(/[^0-9.]/g, '')) + Math.round(Number(maxStake) * 500) / 100;
+    const expectedWallet = String.fromCharCode(36) + finalBalance.toFixed(2);
+    await click('.colour-actions .button', true);
+    await until('document.querySelector(".colours-turn-steps [aria-current=step]")?.textContent === "Choose colour"');
+    await captureSizes('colours-watching');
+    finishColoursTurn();
+    await waitFor('.colour-bet-reveal');
+    await until('document.querySelector(".ready-summary strong")?.textContent === "4 of 5 ready"');
+    assert.ok((await evaluate('document.querySelector(".colour-payout-formula").textContent')).startsWith(String.fromCharCode(36) + maxStake + ' on Red'));
+    await captureSizes('colours-result');
+    await click('input[value="See final balances"]', true);
+    await until('document.body.innerText.includes("Alex wins Quick Match with ' + expectedWallet + '!")');
+    await waitFor('input[value="New Game"]');
+    await click('input[value="New Game"]');
+    await waitFor('.selection-box--mines');
+    await click('.selection-box--mines', true);
+    await waitFor('.mines-setup');
+    await captureSizes('mines-setup');
+    // Keep the browser player first and square one safe for the layout check.
+    crypto.randomInt = (length) => length - 1;
+    await click('.mines-setup .button', true);
+    await waitFor('.mine-cell:enabled');
+    await until('document.querySelector(".header-wallet")?.textContent === ' + JSON.stringify(expectedWallet));
+    await captureSizes('mines');
+    await viewport(sizes[2]);
+    driveMines = true;
+    const boardTop = 'document.querySelector(".mine-grid").getBoundingClientRect().top + window.scrollY';
+    const pickingTop = await evaluate(boardTop);
+    await click('.mine-cell:enabled', true);
+    await until('!document.querySelector(".mine-cell:enabled")');
+    for (let i = 0; !firstGuestPick && i < 100; i++) await delay(40);
+    assert.ok(Math.abs(await evaluate(boardTop) - pickingTop) < 1, 'Minefield moved between turns');
+    firstGuestPick();
+    await until(`(() => {
+        if (document.querySelector('.mines-table input[value="Play Again"]')) return true;
+        document.querySelector('.mine-cell:enabled')?.click();
+        return false;
+    })()`);
+    driveMines = false;
+    await captureSizes('mines-result');
+    await viewport(sizes[2]);
+    await click('.mines-table input[value="Play Again"]', true);
+    await waitFor('.mine-cell:enabled');
+    assert.match(await evaluate('document.querySelector(".mine-heading").textContent'), /Board 1/);
+    await evaluate('window.confirm = () => true');
+    await click('.end-session', true);
+    await waitFor('.room-screen > .button');
+    await click('.room-screen > .button', true);
+    await waitFor('.room-modes');
+    await click('[data-mode="survival"]', true);
+    await waitFor('#entry-amount');
+    await click('#entry-amount', true);
+    await call('Input.insertText', { text: '5' });
+    await click('.room-entry .button', true);
+    await waitFor('.room-screen > .button:enabled');
+    await click('.room-screen > .button', true);
+    await waitFor('.selection-box--mines');
+    await click('.selection-box--mines', true);
+    await waitFor('#match-buy-in');
+    await click('#match-buy-in', true);
+    await call('Input.insertText', { text: '5' });
+    await click('.mines-setup .button', true);
+    await waitFor('.mine-cell:enabled');
+    assert.ok(await evaluate('document.querySelector(".mine-earnings").textContent.includes("$25.00")'));
+    await click('.standings-button', true);
+    await waitFor('.standings-dialog[open] .standings-totals');
+    assert.ok(await evaluate('document.querySelector(".standings-totals").textContent.includes("In the pot$25.00")'));
+    await key('Escape', 'Escape', 27);
+    await until('!document.querySelector("dialog[open]")');
+    driveMines = true;
+    await until(`(() => {
+        if (document.querySelector('.room-screen')) return true;
+        document.querySelector('.mine-cell:enabled')?.click();
+        return false;
+    })()`);
+    assert.equal(await evaluate('document.querySelector(".standings li b").textContent'), '$25.00');
+    crypto.randomInt = originalRandomInt;
+    await captureSizes('session-results');
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     assert.ok(await evaluate('parseFloat(getComputedStyle(document.querySelector(".vertical")).animationDuration) <= 0.001'));
     assert.deepEqual(errors, [], 'Browser JavaScript errors');
-    fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ checks: report, keyboardAnswerVerified: true, touchAnswerVerified: true, maxBetTouchVerified: true, reducedMotionVerified: true }, null, 2));
+    fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({
+        checks: report, keyboardAnswerVerified: true, touchAnswerVerified: true, maxBetTouchVerified: true,
+        quickStakeTouchVerified: true, splitBetTouchVerified: true, stickyBetVerified: true, quickMatchVerified: true, minesReplayVerified: true, reducedMotionVerified: true,
+    }, null, 2));
     console.log(`Saved ${report.length} layout checks and screenshots to ${output}`);
 }
 

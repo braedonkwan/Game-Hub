@@ -2,6 +2,7 @@ export const getGameBackgroundTheme = (gameData) => {
   const type = String(gameData?.type || '').toLowerCase();
   const gameId = String(gameData?.gameId || '').toLowerCase();
 
+  if (type.startsWith('mines_')) return 'mines';
   if (gameId === 'colours' || type.startsWith('colours_')) return 'colours';
   if (gameId === 'trivia' || type.startsWith('trivia_')) return 'trivia';
   if (

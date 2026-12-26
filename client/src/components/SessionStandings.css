@@ -1,0 +1,118 @@
+.standings-button, .standings-dialog header button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 12px;
+    background: #110f29;
+    color: var(--accent);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    min-height: 44px;
+    cursor: pointer;
+}
+.standings-button span {
+    display: grid;
+    text-align: left;
+    font-size: .66rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+.standings-button .header-wallet { line-height: 1.3; }
+.standings-dialog {
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: linear-gradient(155deg, #29214c, #100f27 65%);
+    color: var(--ink);
+    width: min(540px, calc(100% - 24px));
+    max-height: 88dvh;
+    overscroll-behavior: contain;
+    box-shadow: 0 20px 70px #050311aa;
+}
+.standings-dialog::backdrop { background: #050413cc; backdrop-filter: blur(5px); }
+body:has(.standings-dialog[open]) { overflow: hidden; }
+.standings-dialog > div { padding: 0 clamp(12px, 4vw, 22px) 20px; }
+.standings-dialog header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 18px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #211d40;
+}
+.standings-dialog header button { width: 44px; font-size: 1.4rem; }
+.standings-dialog h2 { font-size: 1.5rem; margin: 4px 0 0; }
+.standings {
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    min-width: 0;
+    width: 100%;
+    overflow-wrap: anywhere;
+}
+.standings-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 16px; }
+.standings-totals > div {
+    padding: 12px;
+    font-size: .8rem;
+    color: var(--muted);
+    border-radius: 14px;
+    background: #09081e88;
+}
+.standings-totals strong { display: block; font-size: 1.15rem; margin-top: 3px; color: var(--accent); }
+.standings ol { padding: 0; margin: 0; list-style: none; }
+.standing-columns {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 25% 25% 16px;
+    width: 100%;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    text-align: right;
+    font-size: .77rem;
+    color: var(--muted);
+}
+.standing-columns > :first-child { text-align: left; }
+.standings li { border-top: 1px solid #ffffff19; }
+.standings li.standing-self { background: #ffffff0f; border-radius: 10px; }
+button.standing-columns {
+    min-height: 54px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: .89rem;
+    font-weight: 650;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 10px;
+}
+button.standing-columns:is(:hover, :focus-visible) { background: #ffffff0a; }
+.standing-name { display: flex; gap: 8px; align-items: center; }
+.standing-name small { display: block; color: var(--muted); font-weight: 500; margin-top: 2px; }
+.standing-rank { color: var(--accent); min-width: 1em; }
+.standing-toggle { font-size: 1.1rem; color: var(--accent); }
+.standings-net { color: var(--muted); }
+.standings-net[data-sign="1"] { color: #86fbd3; }
+.standings-net[data-sign="-1"] { color: #ffa6bc; }
+.standing-details { background: #07061d80; padding: 12px; border-radius: 10px; margin: 0 4px 8px; }
+.standing-details div { display: flex; justify-content: space-between; gap: 12px; font-size: .83rem; }
+.standing-details div + div { margin-top: 7px; }
+.standing-details dd { margin: 0; }
+.standings p, .room-screen .standings p { color: var(--muted); margin-top: 12px; font-size: .8rem; line-height: 1.5; }
+@media (max-width: 760px) {
+    .app-header-right:has(.standings-button) { gap: 6px; }
+    .app-header-right:has(.standings-button) :is(.header-player, .room-connection) { display: none; }
+    .standings-button { padding: 3px 7px; }
+    .app-header:has(.standings-button) { gap: 6px; }
+}
+@media (max-width: 420px) {
+    .standing-columns, button.standing-columns { padding: 6px 4px; font-size: .74rem; gap: 4px; }
+    .standing-name { gap: 4px; }
+    .standings-button svg { display: none; }
+    .app-header:has(.standings-button) .app-brand { font-size: 1.05rem; gap: 6px; }
+}
+@media (max-width: 350px) {
+    .app-header:has(.standings-button) .brand-mark { display: none; }
+}

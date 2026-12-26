@@ -13,6 +13,7 @@ const OptionCard = ({
   disabled = false,
   onClick,
   gameId,
+  voting,
 }) => (
   <button
     type="button"
@@ -34,8 +35,8 @@ const OptionCard = ({
     {meta ? (
       <span className="selection-meta">
         {Object.entries(meta).map(([key, value]) => (
-          <span key={key} className="selection-pill">
-            {value}
+          <span key={key} className="selection-pill" data-stat={key}>
+            {value}{key === 'players' ? ' players' : ''}
           </span>
         ))}
       </span>
@@ -46,7 +47,7 @@ const OptionCard = ({
       </span>
     ) : null}
     {status ? <span className="selection-status">{status}</span> : null}
-    {gameId ? <span className="game-card-action" aria-hidden="true">{status ? 'Currently unavailable' : 'Let’s play'}<span>{status ? '–' : '↗'}</span></span> : null}
+    {gameId ? <span className="game-card-action" aria-hidden="true">{status ? 'Currently unavailable' : voting ? (selected ? 'Withdraw vote' : 'Vote') : 'Let’s play'}<span>{status ? '–' : '↗'}</span></span> : null}
   </button>
 );
 

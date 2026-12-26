@@ -216,6 +216,15 @@ test('transient reads retry, while failed skip commands are not duplicated', asy
     assert.equal(calls.filter((call) => call.url.endsWith('/next')).length, 1);
 });
 
+test('shuffle explicitly requests the enabled state on the active device', async () => {
+    const { client, calls } = fixture(async () => ({ status: 204 }));
+    await client.enableShuffle();
+    const command = calls.at(-1);
+    assert.equal(command.method, 'put');
+    assert.match(command.url, /\/me\/player\/shuffle$/);
+    assert.deepEqual(command.params, { state: true });
+});
+
 test('missing devices and scopes produce useful errors', async () => {
     const device = fixture(async () => { throw failure(404); });
     await assert.rejects(device.client.playPlaylist('mix'), /No active Spotify device/);

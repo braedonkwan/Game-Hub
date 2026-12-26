@@ -10,7 +10,7 @@ import {
   getGameAvailabilitySummary,
 } from '../utils/gameOptions';
 
-const GameSelectScreen = ({ games, onSelect, players, currentUsername = '' }) => {
+const GameSelectScreen = ({ games, survival, voting = false, onSelect, players = [], currentUsername = '' }) => {
   const [selectedGameId, setSelectedGameId] = useState(null);
   useEffect(() => { setSelectedGameId(null); }, [games]);
   const gameOptions = useMemo(() => buildGameOptions(games), [games]);
@@ -18,15 +18,21 @@ const GameSelectScreen = ({ games, onSelect, players, currentUsername = '' }) =>
     () => getGameAvailabilitySummary(games),
     [games]
   );
-  const hasSelected = selectedGameId !== null;
+  const myVote = players.find(player => player.username?.toLowerCase() === currentUsername.toLowerCase())?.vote;
+  const votes = players.filter(player => player.isConnected && player.vote);
+  const hasSelected = !voting && selectedGameId !== null;
 
   const handleSelect = useCallback((gameId) => {
     if (hasSelected) return;
+    if (voting) {
+      onSelect(myVote === gameId ? undefined : gameId);
+      return;
+    }
     const sent = onSelect(gameId);
     if (sent) {
       setSelectedGameId(gameId);
     }
-  }, [hasSelected, onSelect]);
+  }, [hasSelected, myVote, voting, onSelect]);
   const handleShortcutSelect = useCallback(
     (option) => handleSelect(option.id),
     [handleSelect]
@@ -43,9 +49,11 @@ const GameSelectScreen = ({ games, onSelect, players, currentUsername = '' }) =>
     <Screen containerClassName="game-hub-container" contentClassName="vertical game-hub">
       <div className="hub-header">
         <div>
-          <div className="screen-kicker">THE LOBBY</div>
-          <h1 className="title">What are we playing?</h1>
-          <div className="subtitle">Game leader: pick what everyone will play.</div>
+          <div className="screen-kicker">{survival ? 'LAST PLAYER STANDING' : 'EARN IN MINES'}</div>
+          <h1 className="title">{voting ? 'Vote for a game' : 'What are we playing?'}</h1>
+          {voting ? (
+            <div className="vote-hint">The leader makes the final pick. Select again to withdraw your vote.</div>
+          ) : <div className="subtitle">Pick a game for the room. Guest votes are suggestions.</div>}
         </div>
         {availabilitySummary ? (
           <div className="hub-summary">{availabilitySummary}</div>
@@ -60,7 +68,7 @@ const GameSelectScreen = ({ games, onSelect, players, currentUsername = '' }) =>
           />
         </div>
         <div className="hub-main">
-          {gameOptions.length ? (
+          {gameOptions.length > 0 && !voting ? (
             <ControlHint className="hub-shortcut-hint" keyboard="Press A-D or 1-4 to pick a game." touch="Tap a game to get everyone started." />
           ) : null}
           <div className="grid hub-grid">
@@ -69,7 +77,8 @@ const GameSelectScreen = ({ games, onSelect, players, currentUsername = '' }) =>
             ) : (
               <>
                 {gameOptions.map((game) => {
-                  const isSelected = selectedGameId === game.id;
+                  const isSelected = (voting ? myVote : selectedGameId) === game.id;
+                  const count = votes.filter(player => player.vote === game.id).length;
                   return (
                     <OptionCard
                       key={game.id}
@@ -77,7 +86,8 @@ const GameSelectScreen = ({ games, onSelect, players, currentUsername = '' }) =>
                       title={game.name}
                       description={game.description}
                       eyebrow={game.eyebrow}
-                      meta={game.meta}
+                      voting={voting}
+                      meta={count ? { ...game.meta, votes: count + (count === 1 ? ' vote' : ' votes') + (voting && isSelected ? ' · Yours' : '') } : game.meta}
                       highlights={game.highlights}
                       status={
                         game.available === false ? game.unavailableReason : null

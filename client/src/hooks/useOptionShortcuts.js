@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 const FORM_CONTROL_TAGS = ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'];
 
 const isFormControlFocused = () =>
-  FORM_CONTROL_TAGS.includes(document.activeElement?.tagName);
+  FORM_CONTROL_TAGS.includes(document.activeElement?.tagName) &&
+  !document.activeElement?.classList.contains('standings-button');
 
 const useOptionShortcuts = ({
   disabled = false,
@@ -13,7 +14,7 @@ const useOptionShortcuts = ({
 }) => {
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (disabled || event.repeat || isFormControlFocused()) return;
+      if (disabled || event.repeat || isFormControlFocused() || document.querySelector('dialog[open]')) return;
       const option = findOptionByKey?.(items, event.key);
       if (!option) return;
       event.preventDefault();

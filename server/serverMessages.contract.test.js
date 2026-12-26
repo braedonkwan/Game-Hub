@@ -4,8 +4,10 @@ const { serverEventDefinitions, encodeServerMessage, validateServerMessage } = r
 const { buildGameCatalog } = require('./gameCatalog');
 const { buildSpotifySetupPayload } = require('./spotifySetup');
 const { buildTriviaSetupPayload, buildTriviaPayload, createTriviaState } = require('./trivia');
-const { addRoundMetadata, buildScoreboardPayload } = require('./roundPayload');
+const { addRoundMetadata, buildRoundWaitingPayload, buildScoreboardPayload } = require('./roundPayload');
 const { songSelection } = require('./spotifyGame');
+const { createRoomWallet } = require('./roomWallet');
+const { createMinesController } = require('./minesController');
 const { createColoursController } = require('./coloursController');
 const { initializeColoursGame, selectColoursWinningColour, buildColoursSetupPayload } = require('./colours');
 const { buildPlayerListPayload } = require('./playerRoster');
@@ -17,20 +19,29 @@ async function fixtures() {
     const spotify = await songSelection(tracks, tracks[0]);
     const trivia = createTriviaState({ questions: [{ question: 'Ready?', type: 'boolean',
         correctAnswer: 'Yes', incorrectAnswers: ['No'], category: 'General', difficulty: 'easy' }] });
-    const colourEvents = [];
+    const events = [];
+    const wallet = createRoomWallet();
     const clients = new Map(['constructor', '__proto__'].map((username, id) => [id, {
         id, username, gameleader: id === 0, state: 2,
-        ws: { readyState: 1, send: (frame) => colourEvents.push(JSON.parse(frame)) },
+        ws: { readyState: 1, send: (frame) => events.push(JSON.parse(frame)) },
     }]));
     const game = { activeGameId: 'colours', colours: initializeColoursGame(['constructor', '__proto__'], 10000, () => 0) };
     const controller = createColoursController({ game, clients, isActiveClient: () => true,
+        settleGame: () => true,
         broadcast: (predicate, send) => clients.forEach((client) => { if (predicate(client)) send(client); }),
-        broadcastPlayers() {}, clearRoundTimeout() {}, setRoundTimeout() {},
+        broadcastPlayers() {}, clearRoundTimeout() {}, setRoundTimeout() {}, wallet,
     });
     controller.startColoursRound();
     controller.finishColoursBettingPhase();
     selectColoursWinningColour(game.colours, 'constructor', 'red');
     controller.finalizeColoursRound();
+    const mines = createMinesController({ game: {}, clients, timings: {}, isActiveClient: () => true,
+        settleGame: () => true,
+        broadcast: (predicate, send) => clients.forEach((client) => { if (predicate(client)) send(client); }),
+        broadcastPlayers() {}, clearRoundTimeout() {}, setRoundTimeout() {}, wallet,
+    });
+    mines.setup(clients.get(0));
+    mines.start(clients.get(0));
     return [
         { type: 'state', state: 4 }, { type: 'session', username: 'Host', resumeToken: 'opaque-session' },
         { type: 'username_error', message: 'Name is already in use.' },
@@ -41,10 +52,12 @@ async function fixtures() {
         buildColoursSetupPayload(),
         addRoundMetadata(spotify.payload, roundInfo),
         addRoundMetadata(buildTriviaPayload({ trivia, round: 1, total: 2 }), roundInfo),
+        buildRoundWaitingPayload({ gameId: 'spotify', roundInfo,
+            selection: spotify.payload, answer: spotify.payload.options[0].id }),
         buildScoreboardPayload({ activeGameId: 'trivia', round: 1, roundId: roundInfo.roundId, maxRounds: 2,
             scoreboard: { 0: { username: 'Host', score: 1000 } }, trivia }),
         buildPlayerListPayload(clients, () => true),
-        ...colourEvents,
+        ...events,
     ];
 }
 
@@ -67,6 +80,12 @@ test('every server event produced by the game factories satisfies the browser co
         assert.throws(() => encodeServerMessage(unexpected), TypeError);
     }
     assert.deepEqual([...covered].sort(), Object.keys(serverEventDefinitions).sort());
+});
+
+test('round waiting rejects other players’ answers and correctness flags', async () => {
+    const event = (await fixtures()).find(({ type }) => type === 'round_waiting');
+    assert.equal(validateServerMessage({ ...event, answers: ['Song 0'] }), null);
+    assert.equal(validateServerMessage({ ...event, lockedAnswer: { ...event.lockedAnswer, correct: true } }), null);
 });
 
 test('question schemas reject leaked answer fields, malformed options and missing round IDs', async () => {

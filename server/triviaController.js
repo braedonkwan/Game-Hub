@@ -1,7 +1,16 @@
 const { GAME_STATES } = require('./constants');
 const { applyTriviaSetup } = require('./gameSetup');
+const { selectTriviaQuestions, triviaKey } = require('./trivia');
 
 function createTriviaController({ game, triviaApi, jobs, canSendSetup, startSelectionPhase, updateClientState, resetToSetupWithError }) {
+    const history = new Map();
+    let questionNumber = 0;
+
+    function resetHistory() {
+        history.clear();
+        questionNumber = 0;
+    }
+
     function sendTriviaSetup(client, error) {
         // A setup ID identifies the form session, not a categories refresh.
         const metadata = { setupId: game.setupId, ...(error ? { error } : {}) };
@@ -18,6 +27,9 @@ function createTriviaController({ game, triviaApi, jobs, canSendSetup, startSele
         if (!payload) return false;
         game.correctOptionId = game.trivia.correctOptionId;
         startSelectionPhase(predicate, payload, options);
+        if (game.phase === GAME_STATES.SELECT_ANSWER) {
+            history.set(triviaKey(payload.question), ++questionNumber);
+        }
         return true;
     }
     function startTriviaGame(predicate, options = {}, validated) {
@@ -25,10 +37,14 @@ function createTriviaController({ game, triviaApi, jobs, canSendSetup, startSele
         const rounds = validated?.rounds ?? game.maxRounds;
         const settings = validated || { category: game.trivia.category, difficulty: game.trivia.difficulty, type: game.trivia.type };
         jobs.invalidate();
-        jobs.run('game', (signal) => triviaApi.loadTriviaQuestions(rounds, { ...settings, signal }), (questions) => {
-            if (!questions.length) { resetToSetupWithError('No trivia questions found for that topic and difficulty.'); return; }
+        const extraQuestions = Math.min(history.size, rounds);
+        jobs.run('game', (signal) => triviaApi.loadTriviaQuestions(rounds, { ...settings, signal, extraQuestions }), (candidates) => {
+            const questions = selectTriviaQuestions(candidates, rounds, history);
+            if (!questions.length) {
+                return resetToSetupWithError('No usable trivia questions found. Try fewer rounds or a broader topic or difficulty.');
+            }
             if (validated) applyTriviaSetup(game, validated);
-            game.maxRounds = Math.min(questions.length, rounds);
+            game.maxRounds = questions.length;
             game.trivia.questions = questions;
             game.trivia.index = 0;
             startTriviaRound(predicate, options);
@@ -39,7 +55,7 @@ function createTriviaController({ game, triviaApi, jobs, canSendSetup, startSele
         if (!validated.ok) { sendTriviaSetup(client, validated.error); return; }
         startTriviaGame(predicate, { resetScores: true }, validated);
     }
-    return { setup, sendTriviaSetup, startTriviaRound, startTriviaGame };
+    return { setup, sendTriviaSetup, startTriviaRound, startTriviaGame, resetHistory };
 }
 
 module.exports = { createTriviaController };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatCurrency } from '../utils/colours';
 
 const ScoreboardTable = ({ rows }) => (
   <div
@@ -7,7 +8,7 @@ const ScoreboardTable = ({ rows }) => (
     aria-label="Scoreboard rankings"
     tabIndex="0"
   >
-    <table className="scoreboard-table">
+    <table className={rows.some(row => row.balanceCents !== undefined) ? "scoreboard-table betting-scoreboard" : "scoreboard-table"}>
       <thead>
         <tr>
           <th>Username</th>
@@ -25,40 +26,47 @@ const ScoreboardTable = ({ rows }) => (
             }`}
           >
             <td>
-              <div className="scoreboard-player">
-                <span className="scoreboard-rank">{entry.rank}</span>
-                <span className="scoreboard-name">{entry.username}</span>
-                {entry.isCurrentPlayer ? (
-                  <span className="scoreboard-you">You</span>
-                ) : null}
-              </div>
-              <div className="scoreboard-details">
-                <span
-                  className={`scoreboard-delta${
-                    entry.delta ? ' scoreboard-delta--points' : ''
-                  }`}
-                >
-                  {entry.deltaLabel}
-                </span>
-                {entry.roundOutcomeLabel ? (
+              <div className="scoreboard-entry">
+                <div className="scoreboard-player">
+                  <span className="scoreboard-rank">{entry.rank}</span>
+                  <span className="scoreboard-name">{entry.username}</span>
+                  {entry.isCurrentPlayer ? (
+                    <span className="scoreboard-you">You</span>
+                  ) : null}
+                </div>
+                <div className="scoreboard-details">
                   <span
-                    className={`scoreboard-outcome scoreboard-outcome--${entry.roundOutcomeTone}`}
+                    className={`scoreboard-delta${
+                      (entry.deltaCents ?? entry.delta) ? ' scoreboard-delta--points' : ''
+                    }`}
                   >
-                    {entry.roundOutcomeLabel}
+                    {entry.deltaLabel}
                   </span>
-                ) : null}
-                {entry.answerTimeLabel ? (
-                  <span className="scoreboard-time">{entry.answerTimeLabel}</span>
-                ) : null}
-                {entry.roundBestLabel ? (
-                  <span className="scoreboard-best">{entry.roundBestLabel}</span>
-                ) : null}
-                {entry.streakLabel ? (
-                  <span className="scoreboard-streak">{entry.streakLabel}</span>
-                ) : null}
+                  {entry.roundOutcomeLabel ? (
+                    <span
+                      className={`scoreboard-outcome scoreboard-outcome--${entry.roundOutcomeTone}`}
+                    >
+                      {entry.roundOutcomeLabel}
+                    </span>
+                  ) : null}
+                  {entry.answerTimeLabel ? (
+                    <span className="scoreboard-time">{entry.answerTimeLabel}</span>
+                  ) : null}
+                  {entry.roundBestLabel ? (
+                    <span className="scoreboard-best">{entry.roundBestLabel}</span>
+                  ) : null}
+                  {entry.streakLabel ? (
+                    <span className="scoreboard-streak">{entry.streakLabel}</span>
+                  ) : null}
+                </div>
               </div>
             </td>
-            <td className="scoreboard-score">{entry.score}</td>
+            <td className="scoreboard-score">
+              {entry.score}
+              {entry.payoutCents > 0 && <small className="scoreboard-wallet">Won {formatCurrency(entry.payoutCents)}</small>}
+              {Number.isFinite(entry.balanceCents) &&
+                <small className="scoreboard-wallet">{formatCurrency(entry.balanceCents)} balance</small>}
+            </td>
           </tr>
         ))}
       </tbody>

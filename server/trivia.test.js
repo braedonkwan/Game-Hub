@@ -6,8 +6,29 @@ const {
     buildTriviaSetupPayload,
     createTriviaState,
     loadTriviaQuestions,
+    selectTriviaQuestions,
     validateTriviaSetup,
 } = require('./trivia');
+
+test('trivia excludes repeated prompts and indistinguishable answers', () => {
+    const valid = { question: 'Which planet?', correctAnswer: 'Mars', incorrectAnswers: ['Earth'] };
+    const candidates = [
+        valid,
+        { ...valid, question: ' WHICH   planet? ' },
+        { ...valid, question: 'Another?', incorrectAnswers: [' mars '] },
+        { ...valid, question: 'Blank?', incorrectAnswers: [' '] },
+    ];
+    assert.deepEqual(selectTriviaQuestions(candidates, 4, new Map()), [valid]);
+});
+
+test('trivia fills limited pools with the oldest repeat after fresh questions', () => {
+    const candidates = ['Recent', 'Old', 'New'].map(question => ({
+        question, correctAnswer: 'True', incorrectAnswers: ['False'],
+    }));
+    const history = new Map([['old', 1], ['recent', 2]]);
+    const selected = selectTriviaQuestions(candidates, 2, history);
+    assert.deepEqual(selected.map(item => item.question).sort(), ['New', 'Old']);
+});
 
 test('buildTriviaSetupPayload includes round and answer-time bounds', () => {
     const payload = buildTriviaSetupPayload([{ id: 9, name: 'General' }], {
@@ -114,6 +135,20 @@ test('loadTriviaQuestions requests configured question type', async () => {
     } finally {
         axios.get = originalGet;
     }
+});
+
+test('a small category falls back to the requested count when extra questions run out', async t => {
+    const amounts = [];
+    t.mock.method(axios, 'get', async (url, { params }) => {
+        amounts.push(params.amount);
+        if (params.amount > 1) return { data: { response_code: 1 } };
+        return { data: { response_code: 0, results: [{
+            question: 'Is this a test?', type: 'boolean', correct_answer: 'True', incorrect_answers: ['False'],
+        }] } };
+    });
+    const questions = await loadTriviaQuestions(1, { type: 'boolean', extraQuestions: 1 });
+    assert.deepEqual(amounts, [2, 1]);
+    assert.equal(questions.length, 1);
 });
 
 test('loadTriviaQuestions cleans encoded trivia text', async () => {

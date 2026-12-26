@@ -25,10 +25,19 @@ const GameArtwork = ({ game = 'hub', className = '' }) => (
           <path d="m197 19 3 8 9 3-9 3-3 9-3-9-9-3 9-3 3-8Z" fill="currentColor" />
           <circle cx="28" cy="98" r="5" fill="currentColor" />
         </>
+      ) : game === 'mines' ? (
+        <g transform="rotate(-15 120 80)">
+          <path d="M120 49V35Q120 12 153 26" stroke="currentColor" strokeWidth="7" />
+          <path d="M168 5l4 14 15 5-15 4-4 15-5-15-15-4 15-5Z" fill="currentColor" />
+          <rect x="101" y="36" width="38" height="22" rx="6" fill="currentColor" />
+          <circle cx="120" cy="95" r="50" fill="currentColor" />
+          <path d="M87 89q3-17 20-23" stroke="#fff" strokeWidth="9" strokeLinecap="round" />
+          <path d="M107 116l28-28m-28 0 28 28" stroke="#131539" strokeWidth="10" strokeLinecap="round" />
+        </g>
       ) : game === 'colours' ? (
         <g transform="translate(120 80) rotate(-12) translate(-120 -80)">
-          {['#ff8e85', '#ffba77', '#f3df85', '#b5e48a', '#8bc9f5', '#b9a0ed'].map((color, i) => (
-            <rect key={color} x={53 + (i % 3) * 46} y={34 + Math.floor(i / 3) * 47} width="38" height="38" rx="11" fill={color} />
+          {[1, .8, .6, .6, .8, 1].map((opacity, i) => (
+            <rect key={i} x={53 + (i % 3) * 46} y={34 + Math.floor(i / 3) * 47} width="38" height="38" rx="11" fill="currentColor" opacity={opacity} />
           ))}
           <circle cx="180" cy="111" r="24" className="art-chip" />
           <circle cx="180" cy="111" r="16" stroke="currentColor" strokeWidth="2" strokeDasharray="4 4" />
@@ -36,10 +45,29 @@ const GameArtwork = ({ game = 'hub', className = '' }) => (
         </g>
       ) : (
         <>
-          <rect x="51" y="43" width="138" height="85" rx="28" stroke="currentColor" strokeWidth="5" />
-          <path d="M86 67v34m-17-17h34" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
-          <circle cx="148" cy="75" r="6" fill="currentColor" />
-          <circle cx="164" cy="94" r="6" fill="currentColor" />
+          <defs>
+            <linearGradient id="pad-shell" x2=".35" y2="1">
+              <stop stopColor="#fff" /><stop offset=".55" stopColor="#ddd8ff" /><stop offset="1" stopColor="#9890ff" />
+            </linearGradient>
+          </defs>
+          <ellipse cx="119" cy="84" rx="116" ry="35" transform="rotate(13 119 84)" stroke="#bb92ff" strokeWidth="1.6" />
+          <g transform="rotate(-12 120 80)">
+            <path id="pad-edge" d="M51 65Q57 28 89 34Q121 40 151 34Q184 29 190 66L201 116Q203 146 179 141Q170 140 149 114H91Q72 141 60 141Q34 144 40 113Z" fill="#7255de" stroke="#26164e" strokeWidth="4" />
+            <use href="#pad-edge" y="-9" style={{ filter: 'brightness(1.1)' }} />
+            <path d="M51 56Q57 19 89 25Q121 31 151 25Q184 20 190 57L201 107Q203 137 179 132Q170 131 149 105H91Q72 132 60 132Q34 135 40 104Z" fill="url(#pad-shell)" stroke="#fff" strokeWidth="2" />
+            <circle cx="83" cy="64" r="24" fill="#9188e4" />
+            <path d="M83 50v28M69 64h28" stroke="#23194a" strokeWidth="12" strokeLinecap="round" />
+            <rect x="111" y="45" width="18" height="6" rx="3" fill="#6446c2" />
+            {['#9873ff','#d4c1ff','#7751eb','#b397ff'].map((fill,i) => (
+              <g key={fill} transform={`translate(${[157,171,157,143][i]} ${[49,63,77,63][i]})`}>
+                <circle r="9" cy="2" fill="#322565" /><circle r="8" fill={fill} /><circle r="2" cx="-2" cy="-3" fill="#fff9" />
+              </g>
+            ))}
+            {[106,134].map(x => <g key={x}><circle cx={x} cy="91" r="12" fill="#6c5eb8" /><circle cx={x} cy="88" r="10" fill="#2d225c" /></g>)}
+          </g>
+          <path d="M31 19v22M20 30h22M211 121v16M203 129h16" stroke="#eee6ff" strokeWidth="5" strokeLinecap="round" />
+          <path d="M197 2l4 12 12 4-12 4-4 12-4-12-12-4 12-4Z" fill="#d2bdff" />
+          <circle cx="18" cy="98" r="6" stroke="#ac88ff" strokeWidth="4" />
         </>
       )}
     </svg>

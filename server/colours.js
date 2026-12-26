@@ -1,14 +1,15 @@
 const crypto = require('crypto');
 
 const COLOURS_GAME_ID = 'colours';
-const { COLOUR_NAMES } = require('../shared/protocol.mjs');
-const COLOURS_GROSS_PAYOUT_MULTIPLIER = 6;
-const COLOURS_NET_PAYOUT_LIABILITY_MULTIPLIER =
-    COLOURS_GROSS_PAYOUT_MULTIPLIER - 1;
+const { COLOUR_NAMES, COLOURS_GROSS_PAYOUT_MULTIPLIER } = require('../shared/protocol.mjs');
+const { getColoursBetTotals } = require('../shared/coloursBet.mjs');
 const COLOURS_BET_TIMEOUT_MS = 30000;
 const COLOURS_MIN_BET_SECONDS = 5;
 const COLOURS_DEFAULT_BET_SECONDS = COLOURS_BET_TIMEOUT_MS / 1000;
 const COLOURS_MAX_BET_SECONDS = 120;
+const COLOURS_QUICK_MATCH_MIN_BETS = 1;
+const COLOURS_QUICK_MATCH_DEFAULT_BETS = 10;
+const COLOURS_QUICK_MATCH_MAX_BETS = 50;
 const COLOURS_MIN_STARTING_CASH_CENTS = 100;
 const COLOURS_DEFAULT_STARTING_CASH_CENTS = 10000;
 const COLOURS_MAX_STARTING_CASH_CENTS = 1000000;
@@ -52,7 +53,15 @@ const validateColoursSetup = (cfg) => {
             error: `Betting time must be between ${COLOURS_MIN_BET_SECONDS} and ${COLOURS_MAX_BET_SECONDS} seconds.`,
         };
     }
-    return { ok: true, startingCashCents, betTimeoutMs: betSeconds * 1000 };
+    const betLimit = cfg?.maxRounds ?? null;
+    if (betLimit !== null && (!Number.isInteger(betLimit) ||
+        betLimit < COLOURS_QUICK_MATCH_MIN_BETS || betLimit > COLOURS_QUICK_MATCH_MAX_BETS)) {
+        return {
+            ok: false,
+            error: `Quick Match must have between ${COLOURS_QUICK_MATCH_MIN_BETS} and ${COLOURS_QUICK_MATCH_MAX_BETS} bets.`,
+        };
+    }
+    return { ok: true, startingCashCents, betTimeoutMs: betSeconds * 1000, betLimit };
 };
 
 const buildColoursSetupPayload = (error) => ({
@@ -63,12 +72,16 @@ const buildColoursSetupPayload = (error) => ({
     betSecondsDefault: COLOURS_DEFAULT_BET_SECONDS,
     betSecondsMin: COLOURS_MIN_BET_SECONDS,
     betSecondsMax: COLOURS_MAX_BET_SECONDS,
+    maxRoundsDefault: COLOURS_QUICK_MATCH_DEFAULT_BETS,
+    maxRoundsMin: COLOURS_QUICK_MATCH_MIN_BETS,
+    maxRoundsMax: COLOURS_QUICK_MATCH_MAX_BETS,
     ...(error ? { error } : {}),
 });
 
 const createColoursState = (overrides = {}) => ({
     startingCashCents: COLOURS_DEFAULT_STARTING_CASH_CENTS,
     betTimeoutMs: COLOURS_BET_TIMEOUT_MS,
+    betLimit: null,
     playerOrder: [],
     players: Object.create(null),
     bankerKey: null,
@@ -83,13 +96,12 @@ const createColoursState = (overrides = {}) => ({
     roundStage: 'idle',
     eligibleKeys: [],
     bets: Object.create(null),
-    perColourMaxCents: 0,
-    totalMaxCents: 0,
     roundStartedAt: 0,
     betDeadlineAt: 0,
     openingBalances: {},
     lastDeltas: {},
     winningColour: null,
+    betResult: null,
     skipped: false,
     ...overrides,
 });
@@ -100,17 +112,21 @@ const initializeColoursGame = (
     usernames,
     startingCashCents,
     chooseIndex = randomIndex,
-    betTimeoutMs = COLOURS_BET_TIMEOUT_MS
+    betTimeoutMs = COLOURS_BET_TIMEOUT_MS,
+    betLimit = null,
+    getBalance = () => startingCashCents
 ) => {
     const names = Array.isArray(usernames) ? usernames : [];
-    const state = createColoursState({ startingCashCents, betTimeoutMs });
+    const state = createColoursState({ startingCashCents, betTimeoutMs, betLimit });
     names.forEach((username) => {
         const key = playerKey(username);
         if (!key || state.players[key]) return;
+        const balanceCents = getBalance(username);
+        if (balanceCents <= 0) return;
         state.playerOrder.push(key);
         state.players[key] = {
             username: String(username).trim(),
-            balanceCents: startingCashCents,
+            balanceCents,
             eliminated: false,
         };
     });
@@ -154,20 +170,6 @@ const getNextColoursBettorKey = (state) => {
     return null;
 };
 
-const getColoursLimits = (state) => {
-    const bankerBalanceCents = state.players[state.bankerKey]?.balanceCents ?? 0;
-    const bettorKey = state.bettorKey || getNextColoursBettorKey(state);
-    if (!bettorKey) {
-        return { perColourMaxCents: 0, totalMaxCents: 0 };
-    }
-    return {
-        perColourMaxCents: Math.floor(
-            bankerBalanceCents / COLOURS_NET_PAYOUT_LIABILITY_MULTIPLIER
-        ),
-        totalMaxCents: bankerBalanceCents,
-    };
-};
-
 const prepareColoursRound = (state, now = Date.now()) => {
     state.round += 1;
     state.bets = Object.create(null);
@@ -178,13 +180,15 @@ const prepareColoursRound = (state, now = Date.now()) => {
     state.roundBettorKey = state.bettorKey;
     state.roundBettorUsername = state.players[state.bettorKey]?.username || '';
     state.eligibleKeys = state.bettorKey ? [state.bettorKey] : [];
-    const limits = getColoursLimits(state);
-    state.perColourMaxCents = limits.perColourMaxCents;
-    state.totalMaxCents = limits.totalMaxCents;
+    const bankerBalance = state.players[state.bankerKey]?.balanceCents ?? 0;
+    const bettorBalance = state.players[state.bettorKey]?.balanceCents ?? 0;
+    // One cent on each affordable colour gives the smallest possible exposure.
+    const minimumLoss = COLOURS_GROSS_PAYOUT_MULTIPLIER - Math.min(COLOUR_NAMES.length, bettorBalance);
     state.roundStartedAt = now;
-    state.skipped = limits.perColourMaxCents === 0;
+    state.skipped = !bettorBalance || !bankerBalance || bankerBalance < minimumLoss;
     state.betDeadlineAt = state.skipped ? 0 : now + state.betTimeoutMs;
     state.winningColour = null;
+    state.betResult = null;
     state.openingBalances = Object.fromEntries(
         state.playerOrder.map((key) => [key, state.players[key]?.balanceCents ?? 0])
     );
@@ -229,20 +233,20 @@ const normalizeBets = (bets) => {
 const submitColoursBet = (state, username, bets) => {
     const key = playerKey(username);
     const player = state.players[key];
-    if (!player || !state.eligibleKeys.includes(key) || state.bets[key]) {
+    const banker = state.players[state.bankerKey];
+    if (!player || !banker || state.skipped || !state.eligibleKeys.includes(key) || state.bets[key]) {
         return { ok: false, error: 'You cannot bet in this round.' };
     }
     const normalized = normalizeBets(bets);
     if (!normalized) {
         return { ok: false, error: 'Enter valid amounts with no more than two decimal places.' };
     }
-    if (Object.values(normalized).some((amount) => amount > state.perColourMaxCents)) {
-        return { ok: false, error: 'A colour bet exceeds the per-colour maximum.' };
+    const { totalCents, bankerLossCents } = getColoursBetTotals(Object.values(normalized));
+    if (totalCents > player.balanceCents) {
+        return { ok: false, error: 'Your total bet exceeds your balance.' };
     }
-    const totalCents = Object.values(normalized).reduce((sum, amount) => sum + amount, 0);
-    const playerTotalMax = Math.min(state.totalMaxCents, player.balanceCents);
-    if (totalCents > playerTotalMax) {
-        return { ok: false, error: 'Your total bet exceeds the allowed maximum.' };
+    if (bankerLossCents > banker.balanceCents) {
+        return { ok: false, error: 'The banker cannot cover this bet. Lower the largest stake or spread it across more colours.' };
     }
     state.bets[key] = normalized;
     return { ok: true, totalCents };
@@ -252,7 +256,7 @@ const haveAllEligiblePlayersBet = (state) =>
     state.eligibleKeys.every((key) => Boolean(state.bets[key]));
 
 const settleColoursRound = (state, chooseIndex = randomIndex) => {
-    if (state.skipped) return state;
+    if (state.skipped || state.roundStage === 'settled') return state;
     if (!COLOUR_NAMES.includes(state.winningColour)) {
         const selectedIndex = chooseIndex(COLOUR_NAMES.length);
         if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= COLOUR_NAMES.length) {
@@ -263,7 +267,8 @@ const settleColoursRound = (state, chooseIndex = randomIndex) => {
     const banker = state.players[state.bankerKey];
     state.eligibleKeys.forEach((key) => {
         const player = state.players[key];
-        const bets = state.bets[key] || Object.fromEntries(COLOUR_NAMES.map((colour) => [colour, 0]));
+        const bets = state.bets[key];
+        if (!bets) return;
         const totalStake = Object.values(bets).reduce((sum, amount) => sum + amount, 0);
         player.balanceCents -= totalStake;
         banker.balanceCents += totalStake;
@@ -271,6 +276,12 @@ const settleColoursRound = (state, chooseIndex = randomIndex) => {
             bets[state.winningColour] * COLOURS_GROSS_PAYOUT_MULTIPLIER;
         banker.balanceCents -= payout;
         player.balanceCents += payout;
+        state.betResult = {
+            stakes: COLOUR_NAMES.filter((colour) => bets[colour] > 0)
+                .map((colour) => ({ colour, amountCents: bets[colour] })),
+            totalCents: totalStake,
+            payoutCents: payout,
+        };
     });
     state.playerOrder.forEach((key) => {
         const player = state.players[key];
@@ -371,13 +382,15 @@ const getColoursWinner = (state) => {
     return activeKeys.length === 1 ? state.players[activeKeys[0]] : null;
 };
 
+const isColoursMatchOver = (state) =>
+    (state.betLimit !== null && state.round >= state.betLimit) || getActivePlayerKeys(state).length <= 1;
+
 module.exports = {
     COLOURS_BET_TIMEOUT_MS,
     COLOURS_DEFAULT_STARTING_CASH_CENTS,
     COLOURS_DEFAULT_BET_SECONDS,
     COLOURS_GAME_ID,
     COLOURS_GROSS_PAYOUT_MULTIPLIER,
-    COLOURS_NET_PAYOUT_LIABILITY_MULTIPLIER,
     COLOURS_MAX_STARTING_CASH_CENTS,
     COLOURS_MAX_BET_SECONDS,
     COLOURS_MIN_STARTING_CASH_CENTS,
@@ -389,7 +402,6 @@ module.exports = {
     createColoursState,
     formatCents,
     getActivePlayerKeys,
-    getColoursLimits,
     getColoursMinimumStartingCashCents,
     getColoursNextTurn,
     getColoursWinner,
@@ -397,6 +409,7 @@ module.exports = {
     getNextColoursBettorKey,
     haveAllEligiblePlayersBet,
     initializeColoursGame,
+    isColoursMatchOver,
     parseCurrencyToCents,
     playerKey,
     prepareColoursRound,

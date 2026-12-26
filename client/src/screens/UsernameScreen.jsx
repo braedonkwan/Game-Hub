@@ -50,17 +50,16 @@ const UsernameScreen = ({ onSubmit, isConnected, error }) => {
   return (
     <Screen containerClassName="welcome-container" contentClassName="welcome-layout">
       <section className="welcome-intro">
-        <div className="screen-kicker"><span className="status-dot" /> YOUR PEOPLE. YOUR GAME NIGHT.</div>
-        <h1>A little competition.<br /><span>A lot of good company.</span></h1>
-        <p>Bring your people together. Pick a game, settle a friendly rivalry, and make it a night.</p>
-        <div className="welcome-games" aria-label="Music, trivia, and colours games">
-          <div><GameArtwork game="spotify" /><span>Find your rhythm</span></div>
-          <div><GameArtwork game="trivia" /><span>Trust your instincts</span></div>
-          <div><GameArtwork game="colours" /><span>Play your colours</span></div>
+        <GameArtwork game="hub" />
+        <h1>Game night<br /><span>starts here.</span></h1>
+        <div className="welcome-games" aria-label="Music, trivia, colours and mines games">
+          <div><GameArtwork game="spotify" /><span>Guess the Song</span></div>
+          <div><GameArtwork game="trivia" /><span>Trivia Challenge</span></div>
+          <div><GameArtwork game="colours" /><span>Colours</span></div>
+          <div><GameArtwork game="mines" /><span>Mines</span></div>
         </div>
       </section>
       <form className="vertical welcome-form fade-in" onSubmit={handleSubmit} autoComplete="off">
-        <span className="form-step">YOUR SEAT IS WAITING</span>
         <h2 className="title">Enter your name</h2>
         <div className="subtitle">Pick a name and jump into the lobby.</div>
         {error ? <div className="error-text">{error}</div> : null}

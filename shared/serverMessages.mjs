@@ -1,4 +1,4 @@
-import { GAME_STATES, COLOUR_NAMES, object, token, number, integer, gameId, username, colour, matches } from './protocol.mjs';
+import { GAME_STATES, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, colour, matches } from './protocol.mjs';
 
 /** @typedef {(value: unknown) => boolean} Validator */
 /** @param {unknown} value @returns {value is string} */
@@ -43,6 +43,8 @@ const uniqueOptions = (validate) => /** @type {(value: unknown) => value is T[]}
     ((value) => validate(value) && new Set(value.map((entry) => entry.id)).size === value.length);
 /** @param {unknown} value @returns {value is 'spotify'} */
 const spotify = (value) => value === 'spotify';
+/** @param {unknown} value @returns {value is 'spotify' | 'trivia'} */
+const guessingGame = (value) => spotify(value) || value === 'trivia';
 /** @param {unknown} value @returns {value is 'colours'} */
 const coloursGame = (value) => value === 'colours';
 /** @param {unknown} value @returns {value is 'multiple' | 'boolean'} */
@@ -61,12 +63,23 @@ const colourPlayer = shape({ username, balanceCents: count }, {
 const outcome = shape({ answered: boolean, correct: boolean }, { answerTimeMs: number });
 const score = shape({ username, score: number }, {
     streak: count, delta: number, roundOutcome: outcome, balanceCents: count,
-    deltaCents: integer, eliminated: boolean, isBanker: boolean,
+    deltaCents: integer, potCents: count, payoutCents: count, eliminated: boolean, isBanker: boolean,
 });
+const minesBalance = shape({ username, balanceCents: count, winningsCents: count }, {});
 const roundResult = shape({ answer: text }, { detail: text });
-const player = shape({ id: count, username: text, isLeader: boolean, isConnected: boolean, state, status: text }, {});
-const roundTiming = { roundId: token, round: count, total: count,
-    roundStartedAt: number, answerDeadlineAt: number, serverSentAt: number, maxScore: number };
+const colourStake = shape({ colour, amountCents: count }, {});
+const colourBetResult = shape({ stakes: list(colourStake), totalCents: count, payoutCents: count }, {});
+const player = shape({ id: count, username: text, isLeader: boolean, isConnected: boolean, state, status: text }, {
+    balanceCents: count, entryCents: count, spectating: boolean, vote: gameId, scoreboardReady: nullable(boolean),
+});
+const gameChanges = shape({}, { spotify: integer, trivia: integer, mines: integer, colours: integer });
+const standing = shape({ username, balanceCents: count, openingCents: count, committedCents: count, byGame: gameChanges }, {});
+const room = shape({ mode: nullable(roomMode), running: boolean }, {
+    setupName: text, table: list(standing), standings: list(standing), winner: nullable(username), summary: text,
+});
+const roundClock = { roundId: token, round: count, total: count,
+    roundStartedAt: number, answerDeadlineAt: number, serverSentAt: number };
+const roundTiming = { ...roundClock, maxScore: number };
 const setupBounds = { maxRoundsDefault: count, maxRoundsMin: count, maxRoundsMax: count,
     guessSecondsDefault: count, guessSecondsMin: count, guessSecondsMax: count };
 
@@ -83,29 +96,38 @@ export const serverEventDefinitions = Object.freeze({
         state, error: text, ...setupBounds, difficulties: list(namedOption), types: list(namedOption),
         defaultCategory: text, defaultDifficulty: text, defaultType: questionType,
     } },
+    mines_setup: { required: { state, turnSeconds: count }, optional: { error: text } },
+    mines_round: { required: {
+        state, roundId: token, round: count, size: count, players: list(username), out: list(username),
+        current: nullable(username), safe: list(count), hit: nullable(count), winner: nullable(username),
+        lastPlayer: nullable(username), automatic: boolean, deadlineAt: number, serverSentAt: number,
+        balances: list(minesBalance), lastLossCents: count, potCents: count,
+    }, optional: { error: text } },
     colours_setup: { required: {
         startingCashDefault: text, startingCashMin: text, startingCashMax: text,
         betSecondsDefault: count, betSecondsMin: count, betSecondsMax: count,
-    }, optional: { state, error: text } },
+    }, optional: { state, error: text, useRoomBalance: boolean, maxRoundsDefault: count, maxRoundsMin: count, maxRoundsMax: count } },
     spotify_question: { required: {
         ...roundTiming, gameId: spotify, options: uniqueOptions(list(spotifyOption, 4)),
-    }, optional: { state, error: text } },
+    }, optional: { state, error: text, potCents: count } },
     trivia_question: { required: {
         ...roundTiming, question: text, questionType, options: uniqueOptions(list(triviaOption, 2)),
-    }, optional: { state, error: text, category: text, difficulty: text } },
+    }, optional: { state, error: text, category: text, difficulty: text, potCents: count } },
+    round_waiting: { required: { ...roundClock, gameId: guessingGame },
+        optional: { state, lockedAnswer: roundResult, potCents: count } },
     colours_round: { required: {
         gameId: coloursGame, roundId: token, round: count,
         banker: nullable(colourPlayer), bettor: nullable(colourPlayer), colours,
         players: list(colourPlayer), role, canBet: boolean, canChooseColour: boolean, phase,
-        balanceCents: nullable(count), perColourMaxCents: count, totalMaxCents: count,
+        balanceCents: nullable(count),
         roundStartedAt: number, betDeadlineAt: number, serverSentAt: number,
         submittedCount: count, eligibleCount: count,
-    }, optional: { state, error: text } },
+    }, optional: { state, error: text, total: count } },
     scoreboard: { required: { scores: dictionary(score), gameId, roundId: token, round: count, total: nullable(count) },
         optional: { state, roundResult: nullable(roundResult), banker: text, bettor: text,
-            nextBanker: nullable(text), nextBettor: nullable(text), bankerRotates: boolean,
-            winningColour: nullable(colour), skipped: boolean } },
-    player_list: { required: { players: list(player) }, optional: {} },
+            nextBanker: nullable(text), nextBettor: nullable(text), bankerRotates: boolean, error: text,
+            winningColour: nullable(colour), skipped: boolean, betResult: nullable(colourBetResult) } },
+    player_list: { required: { players: list(player) }, optional: { room } },
 });
 
 /** @param {unknown} value @returns {import('./types.js').ServerMessage | null} */

@@ -10,6 +10,7 @@ const resetRoundState = (game, clearRoundTimeout = () => {}) => {
     game.roundId = null;
     game.correctOptionId = null;
     game.currentTrack = null;
+    game.spotifyAdvanceError = '';
     game.trivia.correctOptionId = null;
     game.answerDeadlineAt = 0;
     game.trivia.correctAnswer = '';
@@ -26,6 +27,7 @@ const resetActiveGameData = (game, clearRoundTimeout = () => {}) => {
     game.playlist = [];
     game.selections = null;
     game.trivia = createTriviaState();
+    game.mines = null;
     game.colours = createColoursState();
 };
 

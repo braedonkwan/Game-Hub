@@ -19,8 +19,7 @@ const NumberField = ({ label, id, value, min, max, unit, onChange }) => {
   return (
     <>
       <label className="muted-label" htmlFor={inputId}>
-        {label} ({min}-{max}
-        {suffix})
+        {label} <span>({min}-{max}{suffix})</span>
       </label>
       <input
         id={inputId}

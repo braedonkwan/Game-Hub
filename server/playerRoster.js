@@ -15,7 +15,7 @@ const getPlayerStatusLabel = (client, isActiveClient) => {
     return getPlayerStateLabel(client.state);
 };
 
-const buildPlayerListPayload = (clients, isActiveClient) => ({
+const buildPlayerListPayload = (clients, isActiveClient, wallet) => ({
     type: 'player_list',
     players: [...clients.values()]
         .filter((client) => isActiveClient(client) || client.username)
@@ -26,6 +26,7 @@ const buildPlayerListPayload = (clients, isActiveClient) => ({
             isConnected: isActiveClient(client),
             state: client.state,
             status: getPlayerStatusLabel(client, isActiveClient),
+            ...(wallet && client.username ? { balanceCents: wallet.balance(client.username) } : {}),
         })),
 });
 

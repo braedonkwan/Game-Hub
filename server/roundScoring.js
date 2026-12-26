@@ -1,6 +1,7 @@
 const { SPOTIFY_GAME_ID, TRIVIA_GAME_ID } = require('./gameCatalog');
 const { calculateRoundScore } = require('./scoring');
 const { selectionKey } = require('./spotifyGame');
+const { playerKey } = require('./colours');
 
 const cloneScoreboard = (scoreboard) =>
     Object.fromEntries(
@@ -26,9 +27,8 @@ const scoreRound = ({
     triviaAnswer,
     currentTrack,
     correctOptionId,
-    clients,
+    submissions,
     scoreboard,
-    waitingState,
 }) => {
     const nextScoreboard = cloneScoreboard(scoreboard);
     const deltas = Object.fromEntries(
@@ -42,30 +42,27 @@ const scoreRound = ({
     );
     const spotifyAnswerKey = currentTrack ? selectionKey(currentTrack) : '';
 
-    clients.forEach((client, id) => {
-        if (
-            client.state !== waitingState ||
-            !client.answer ||
-            !nextScoreboard[id]
-        ) {
-            return;
-        }
+    // Accepted answers belong to the round and can outlive their socket.
+    Object.entries(nextScoreboard).forEach(([id, row]) => {
+        const submission = submissions.get(playerKey(row.username));
+        if (!submission?.optionId) return;
+        const { optionId, answerTime } = submission;
         outcomes[id] = {
             answered: true,
-            answerTimeMs: getAnswerTimeMs(client),
+            answerTimeMs: getAnswerTimeMs(submission),
             correct: false,
         };
-        const isCorrect = correctOptionId ? client.answer === correctOptionId :
+        const isCorrect = correctOptionId ? optionId === correctOptionId :
             (activeGameId === TRIVIA_GAME_ID &&
                 triviaAnswer &&
-                client.answer === triviaAnswer) ||
+                optionId === triviaAnswer) ||
             (activeGameId === SPOTIFY_GAME_ID &&
                 spotifyAnswerKey &&
-                selectionKey(client.answer) === spotifyAnswerKey);
+                selectionKey(optionId) === spotifyAnswerKey);
         if (!isCorrect) {
             return;
         }
-        const points = calculateRoundScore(client.answerTime);
+        const points = calculateRoundScore(answerTime);
         nextScoreboard[id].score += points;
         deltas[id] = points;
         outcomes[id].correct = true;

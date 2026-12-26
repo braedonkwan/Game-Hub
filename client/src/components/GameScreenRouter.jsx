@@ -1,6 +1,9 @@
 import React from 'react';
+import RoomScreen from '../screens/RoomScreen';
+import { MinesSetup, MinesRound } from '../screens/MinesScreen';
 import GameSelectScreen from '../screens/GameSelectScreen';
 import PlayAgainScreen from '../screens/PlayAgainScreen';
+import RoundWaitingScreen from '../screens/RoundWaitingScreen';
 import ScoreboardScreen from '../screens/ScoreboardScreen';
 import SelectionScreen from '../screens/SelectionScreen';
 import SetupScreen from '../screens/SetupScreen';
@@ -16,7 +19,7 @@ import ColoursWinnerScreen from '../screens/ColoursWinnerScreen';
 import { GAME_STATES } from '../utils/gameState';
 
 const GameScreenRouter = ({
-  gameState,
+  gameState, room = {},
   gameData,
   isConnected,
   players,
@@ -37,6 +40,27 @@ const GameScreenRouter = ({
     scoreboardData,
   } = screenData;
 
+  const currentPlayer = players?.find(player => player.username.toLowerCase() === currentUsername?.toLowerCase());
+
+  const survival = room.mode === 'survival';
+  if (gameState === GAME_STATES.LOBBY || gameState === GAME_STATES.SESSION_OVER) {
+    return <RoomScreen room={room} players={players} me={currentPlayer} actions={actions}
+      connected={isConnected} finished={gameState === GAME_STATES.SESSION_OVER} />;
+  }
+
+  if (gameState === GAME_STATES.SETUP && gameData?.type === 'mines_setup') {
+    return <MinesSetup survival={survival} onNewGame={actions.newGame} data={gameData} players={players} onStart={actions.startGame} />;
+  }
+  if ([GAME_STATES.SELECT_ANSWER, GAME_STATES.WAITING, GAME_STATES.GAME_OVER].includes(gameState) &&
+      gameData?.type === 'mines_round') {
+    const isLeader = currentPlayer?.isLeader;
+    return <MinesRound data={gameData} username={currentUsername} onPick={actions.sendMinesPick}
+      canPick={isConnected && gameState === GAME_STATES.SELECT_ANSWER}
+      replayActions={isLeader && isConnected ? {
+        onPlayAgain: actions.playAgain, onSetupGame: actions.setupGame, onNewGame: actions.newGame,
+      } : null} />;
+  }
+
   switch (gameState) {
     case GAME_STATES.SET_USERNAME:
       return (
@@ -47,9 +71,13 @@ const GameScreenRouter = ({
         />
       );
     case GAME_STATES.READY:
+      if (gameData?.type === 'game_list') {
+        return <GameSelectScreen voting survival={survival} games={listData} players={players}
+          currentUsername={currentUsername} onSelect={actions.voteGame} />;
+      }
       return (
         <WaitingScreen
-          message="Waiting for game leader to start the game..."
+          message={room.setupName ? 'The leader is setting up ' + room.setupName + '.' : 'Waiting for the game leader…'}
           players={players}
           currentUsername={currentUsername}
         />
@@ -57,6 +85,7 @@ const GameScreenRouter = ({
     case GAME_STATES.SELECT_GAME:
       return (
         <GameSelectScreen
+          survival={survival}
           games={listData}
           onSelect={actions.selectGame}
           players={players}
@@ -65,15 +94,17 @@ const GameScreenRouter = ({
       );
     case GAME_STATES.SETUP:
       return isColoursSetup ? (
-        <ColoursSetupScreen
+        <ColoursSetupScreen survival={survival}
           config={gameData}
           onStart={actions.startGame}
+          onNewGame={actions.newGame}
           players={players}
         />
       ) : isTriviaSetup ? (
-        <TriviaSetupScreen config={gameData} onStart={actions.startGame} />
+        <TriviaSetupScreen survival={survival} players={players} onNewGame={actions.newGame} config={gameData} onStart={actions.startGame} />
       ) : (
-        <SetupScreen
+        <SetupScreen survival={survival}
+          players={players} onNewGame={actions.newGame}
           playlists={listData}
           config={playlistSetupConfig}
           onStart={actions.startGame}
@@ -84,11 +115,14 @@ const GameScreenRouter = ({
       return isColoursRound ? (
         <ColoursRoundScreen
           data={gameData}
+            currentUsername={currentUsername}
           onBet={actions.sendColoursBet}
           onChooseColour={actions.sendColoursChoice}
         />
       ) : isTriviaQuestion ? (
         <TriviaQuestionScreen
+          key={gameData.roundId}
+          potCents={gameData.potCents}
           category={gameData.category}
           difficulty={gameData.difficulty}
           question={gameData.question}
@@ -104,15 +138,18 @@ const GameScreenRouter = ({
           onAnswer={actions.sendTriviaAnswer}
         />
       ) : (
-        <SelectionScreen selections={gameData} onGuess={actions.sendGuess} />
+        <SelectionScreen key={gameData?.roundId} selections={gameData} onGuess={actions.sendGuess} />
       );
     case GAME_STATES.WAITING:
       return isColoursRound ? (
         <ColoursRoundScreen
           data={gameData}
+            currentUsername={currentUsername}
           onBet={actions.sendColoursBet}
           onChooseColour={actions.sendColoursChoice}
         />
+      ) : gameData?.type === 'round_waiting' ? (
+        <RoundWaitingScreen data={gameData} players={players} currentUsername={currentUsername} />
       ) : (
         <WaitingScreen
           message="Waiting for other players to guess..."
@@ -123,13 +160,17 @@ const GameScreenRouter = ({
     case GAME_STATES.SCOREBOARD:
       return scoreboardPayload?.gameId === 'colours' ? (
         <ColoursScoreboardScreen
+          players={players}
           payload={scoreboardPayload}
           currentUsername={currentUsername}
           onReady={actions.sendReady}
         />
       ) : (
         <ScoreboardScreen
+          players={players}
+          gameId={scoreboardPayload?.gameId}
           scoreboard={scoreboardData}
+          error={scoreboardPayload?.error}
           round={scoreboardPayload?.round}
           total={scoreboardPayload?.total}
           roundResult={scoreboardPayload?.roundResult}

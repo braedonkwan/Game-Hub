@@ -1,10 +1,12 @@
 import React from 'react';
+import { formatCurrency } from '../utils/colours';
 import { buildPlayerListView, getPlayerListSummary } from '../utils/playerList';
 
 const PlayerList = ({
   players,
   className = '',
   currentUsername = '',
+  isLocked,
   title = 'Players',
   emptyText = 'Waiting for players to join...',
 }) => {
@@ -28,6 +30,7 @@ const PlayerList = ({
                 }${player.isOffline ? ' player-chip--offline' : ''}`}
               >
                 <span className="player-avatar" aria-hidden="true">{player.displayName.slice(0, 1).toUpperCase()}</span>
+                {isLocked?.(player) ? <span className="player-check" aria-hidden="true">✓</span> : null}
                 <span className="player-name">{player.displayName}</span>
                 {player.isCurrentPlayer ? (
                   <span className="player-current">You</span>
@@ -35,8 +38,12 @@ const PlayerList = ({
                 {player.isLeader ? (
                   <span className="player-leader">Leader</span>
                 ) : null}
-                {player.status ? (
-                  <span className="player-status">{player.status}</span>
+                {player.status || Number.isFinite(player.balanceCents) ? (
+                  <span className="player-status">
+                    {player.status}
+                    {Number.isFinite(player.balanceCents) &&
+                      <strong className="player-wallet">{formatCurrency(player.balanceCents)}</strong>}
+                  </span>
                 ) : null}
               </div>
             );

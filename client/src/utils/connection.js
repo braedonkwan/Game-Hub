@@ -115,6 +115,7 @@ export const deriveStateFromPayload = (payload) => {
   if (isTriviaQuestionPayload(payload) || isSelectionPayload(payload)) {
     return GAME_STATES.SELECT_ANSWER;
   }
+  if (payload?.type === 'round_waiting') return GAME_STATES.WAITING;
   if (isColoursRoundPayload(payload)) {
     return payload.canBet || payload.canChooseColour
       ? GAME_STATES.SELECT_ANSWER

@@ -4,6 +4,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "standings": "node scripts/standings.js",
     "test": "node --test server/*.test.js",
     "check:responsive": "node scripts/check-responsive.js",
     "get-token": "node get-refresh-token.js",

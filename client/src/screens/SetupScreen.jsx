@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import BuyIn, { useBuyIn } from '../components/BuyIn';
 import NumberField from '../components/NumberField';
 import Screen from '../components/Screen';
+import GameArtwork from '../components/GameArtwork';
 import SetupSelect from '../components/SetupSelect';
 import SetupSummary from '../components/SetupSummary';
 import useSingleSendAction from '../hooks/useSingleSendAction';
 import { parseSetupNumber } from '../utils/setupNumber';
 import { buildSetupSummary } from '../utils/setupSummary';
 
-const SetupScreen = ({ playlists, config, onStart, error }) => {
+const SetupScreen = ({ playlists, config, survival, players, onNewGame, onStart, error }) => {
+  const bet = useBuyIn(players, survival);
   const defaultRounds = config?.maxRoundsDefault ?? 5;
   const minRounds = config?.maxRoundsMin ?? 1;
   const maxRounds = config?.maxRoundsMax ?? 50;
@@ -47,7 +50,7 @@ const SetupScreen = ({ playlists, config, onStart, error }) => {
     minGuessSeconds,
     maxGuessSeconds
   );
-  const canSubmit =
+  const canSubmit = bet.valid &&
     Boolean(parsedRounds && parsedGuessSeconds && selectedPlaylist) &&
     hasPlaylists &&
     !isLocked;
@@ -66,6 +69,7 @@ const SetupScreen = ({ playlists, config, onStart, error }) => {
       return;
     }
     run(onStart, {
+      ...(bet.cents ? { buyInCents: bet.cents } : {}),
       maxRounds: parsedRounds,
       playlistId: selectedPlaylist,
       guessSeconds: parsedGuessSeconds,
@@ -73,7 +77,8 @@ const SetupScreen = ({ playlists, config, onStart, error }) => {
   };
 
   return (
-    <Screen>
+    <Screen containerClassName="game-setup">
+      <GameArtwork game="spotify" />
       <div className="title">Set up the game</div>
       <div className="subtitle">Choose your playlist and the number of rounds.</div>
       {error ? <div className="error-text">{error}</div> : null}
@@ -81,21 +86,24 @@ const SetupScreen = ({ playlists, config, onStart, error }) => {
         <div className="error-text">No playlists are available yet.</div>
       ) : null}
       <SetupSummary text={setupSummary} />
-      <NumberField
-        label="Number of Rounds"
-        value={rounds}
-        min={minRounds}
-        max={maxRounds}
-        onChange={setRounds}
-      />
-      <NumberField
-        label="Guess Time"
-        value={guessSeconds}
-        min={minGuessSeconds}
-        max={maxGuessSeconds}
-        unit="seconds"
-        onChange={setGuessSeconds}
-      />
+      <BuyIn bet={bet} />
+      <div className="setup-numbers">
+        <NumberField
+          label="Number of Rounds"
+          value={rounds}
+          min={minRounds}
+          max={maxRounds}
+          onChange={setRounds}
+        />
+        <NumberField
+          label="Guess Time"
+          value={guessSeconds}
+          min={minGuessSeconds}
+          max={maxGuessSeconds}
+          unit="seconds"
+          onChange={setGuessSeconds}
+        />
+      </div>
       <SetupSelect
         label="Select Playlist"
         value={selectedPlaylist}
@@ -110,6 +118,7 @@ const SetupScreen = ({ playlists, config, onStart, error }) => {
         disabled={!canSubmit}
         className="button"
       />
+      {onNewGame && <button className="button button-small" disabled={isLocked} onClick={onNewGame}>Back to games</button>}
     </Screen>
   );
 };

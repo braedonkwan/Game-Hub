@@ -207,13 +207,23 @@ function createSpotifyClient({
         return tracks;
     }
 
+    async function enableShuffle({ signal } = {}) {
+        await spotifyRequest({
+            method: 'put', url: `${API}/me/player/shuffle`, params: { state: true }, signal,
+        }, 'player');
+    }
+
     async function playPlaylist(playlistId, { signal } = {}) {
         await spotifyRequest({ method: 'put', url: `${API}/me/player/play`, signal, data: { context_uri: `spotify:playlist:${playlistId}` } }, 'player');
     }
 
+    async function getCurrentlyPlaying({ signal } = {}) {
+        const response = await spotifyRequest({ method: 'get', url: `${API}/me/player/currently-playing`, signal }, 'player');
+        return response.data || null;
+    }
+
     async function getCurrentTrack() {
-        const response = await spotifyRequest({ method: 'get', url: `${API}/me/player/currently-playing` }, 'player');
-        const track = response.data?.item;
+        const track = (await getCurrentlyPlaying())?.item;
         return track?.id && track.name && track.artists?.length && (!track.type || track.type === 'track') ? track : null;
     }
 
@@ -227,7 +237,7 @@ function createSpotifyClient({
     }
 
     return { refreshAccessToken, isSpotifyReady, getSpotifyUnavailableReason, getUserPlaylists, loadPlaylist, playPlaylist, getCurrentTrack, getPlaybackState, nextTrack,
-        cancelPendingRequests: () => requestAbort.abort() };
+        enableShuffle, getCurrentlyPlaying, cancelPendingRequests: () => requestAbort.abort() };
 }
 
 module.exports = { createSpotifyClient };

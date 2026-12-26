@@ -2,7 +2,7 @@ const { GAME_STATES } = require('./constants');
 const { buildSpotifySetupPayload, validateSpotifySetup } = require('./spotifySetup');
 const { applySpotifySetup } = require('./gameSetup');
 const { songSelection } = require('./spotifyGame');
-const { requireActiveDevice, waitForPlayback } = require('./playbackConfirmation');
+const { getPlaybackIssue, requireActiveDevice, waitForPlayback } = require('./playbackConfirmation');
 
 function createSpotifyController({ game, spotify, jobs, canSendSetup, startSelectionPhase, updateClientState, resetToSetupWithError, playbackTimeoutMs }) {
     let playlists = [];
@@ -33,13 +33,25 @@ function createSpotifyController({ game, spotify, jobs, canSendSetup, startSelec
         if (options.round !== undefined) game.rounds = options.round;
         startSelectionPhase(predicate, round.payload, options);
     }
+    async function ensureShuffle(state, signal) {
+        if (state.shuffle_state === true) return;
+        try {
+            await spotify.enableShuffle({ signal });
+        } catch (error) {
+            signal.throwIfAborted();
+            throw new Error(`Could not enable Spotify shuffle. ${error.message}`);
+        }
+        signal.throwIfAborted();
+    }
+
     const confirm = (playlistId, tracks, previousTrackId, signal) => waitForPlayback({
-        readPlayback: () => spotify.getPlaybackState({ signal }), playlistId,
+        readPlayback: () => spotify.getPlaybackState({ signal }), playlistId, requireShuffle: true,
+        readCurrentlyPlaying: spotify.getCurrentlyPlaying && (() => spotify.getCurrentlyPlaying({ signal })),
         trackIds: new Set(tracks.map((track) => track.id)), previousTrackId,
         signal, timeoutMs: playbackTimeoutMs,
     });
 
-    function advanceTrackAndStart(predicate, options = {}) {
+    function advanceTrackAndStart(predicate, { onFailure = resetToSetupWithError, ...options } = {}) {
         if (jobs.has('game')) return;
         const tracks = [...game.playlist];
         const playlistId = game.playlistId;
@@ -49,12 +61,20 @@ function createSpotifyController({ game, spotify, jobs, canSendSetup, startSelec
             const before = await spotify.getPlaybackState({ signal });
             signal.throwIfAborted();
             requireActiveDevice(before);
+            await ensureShuffle(before, signal);
+            if (game.spotifyAdvanceError) {
+                const trackIds = new Set(tracks.map(track => track.id));
+                if (!getPlaybackIssue(before, `spotify:playlist:${playlistId}`, trackIds, lastTrackId)) {
+                    const track = before.shuffle_state === true ? before.item : await confirm(playlistId, tracks, lastTrackId, signal);
+                    return prepareRound(tracks, track, signal);
+                }
+            }
             await spotify.nextTrack({ signal });
             signal.throwIfAborted();
             const track = await confirm(playlistId, tracks, before.item?.id || lastTrackId, signal);
             return prepareRound(tracks, track, signal);
         }, (round) => commitRound(round, predicate, options), {
-            fail: (error) => resetToSetupWithError(error.message || 'Unable to advance the Spotify round.'),
+            fail: (error) => onFailure(error.message || 'Unable to advance the Spotify round.'),
         });
     }
 
@@ -69,6 +89,7 @@ function createSpotifyController({ game, spotify, jobs, canSendSetup, startSelec
             requireActiveDevice(state);
             const tracks = await spotify.loadPlaylist(validated.playlistId, { signal });
             signal.throwIfAborted();
+            await ensureShuffle(state, signal);
             await spotify.playPlaylist(validated.playlistId, { signal });
             signal.throwIfAborted();
             const track = await confirm(validated.playlistId, tracks, undefined, signal);

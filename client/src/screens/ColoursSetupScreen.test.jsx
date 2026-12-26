@@ -42,6 +42,19 @@ describe('ColoursSetupScreen', () => {
     expect(screen.getByRole('button', { name: 'Start Colours' }).disabled).toBe(true);
   });
 
+  test('submits a Quick Match only with an in-range bet limit', () => {
+    const onStart = vi.fn(() => true);
+    render(<ColoursSetupScreen config={config} players={players} onStart={onStart} />);
+    fireEvent.change(screen.getByLabelText('Match mode'), { target: { value: 'quick' } });
+    const betLimit = screen.getByLabelText('Bet limit (1-50)');
+    expect(betLimit).toHaveValue('10');
+    fireEvent.change(betLimit, { target: { value: '51' } });
+    expect(screen.getByRole('button', { name: 'Start Colours' })).toBeDisabled();
+    fireEvent.change(betLimit, { target: { value: '6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start Colours' }));
+    expect(onStart).toHaveBeenCalledWith({ startingCash: '100.00', betSeconds: 30, maxRounds: 6 });
+  });
+
   test('rejects values outside the configured range', () => {
     render(<ColoursSetupScreen config={config} players={players} onStart={vi.fn()} />);
     const input = screen.getByLabelText(
