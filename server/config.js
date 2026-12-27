@@ -1,5 +1,6 @@
 const SPOTIFY_ENV_KEYS = ['CLIENT_ID', 'CLIENT_SECRET', 'REFRESH_TOKEN'];
 const DEFAULT_PORT = 8888;
+const { readServerLimits } = require('./wsLimits');
 
 const getMissingSpotifyEnv = (env) =>
     SPOTIFY_ENV_KEYS.filter((key) => !env[key]);
@@ -33,6 +34,7 @@ module.exports = {
     SPOTIFY_CONFIGURED,
     SPOTIFY_DISABLED,
     MISSING_SPOTIFY_ENV,
+    SERVER_LIMITS: readServerLimits(env),
     getMissingSpotifyEnv,
     isTruthyEnv,
 };

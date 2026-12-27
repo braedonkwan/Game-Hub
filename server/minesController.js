@@ -3,7 +3,7 @@ const { MINES_REWARD_CENTS } = require('../shared/protocol.mjs');
 const { createMatchPot } = require('./matchPot');
 const { GAME_STATES } = require('./constants');
 const { shuffleArray } = require('./utils');
-const { updateClientState } = require('./wsTransport');
+const { updateClientState: defaultUpdateClientState } = require('./wsTransport');
 
 const { SETUP, READY, SELECT_ANSWER, WAITING, GAME_OVER } = GAME_STATES;
 const SIZE = 4;
@@ -11,7 +11,8 @@ const CELLS = SIZE ** 2;
 const sameName = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 
 function createMinesController({ game, clients, isActiveClient, broadcast, broadcastPlayers,
-    clearRoundTimeout, setRoundTimeout, timings, wallet, session, settleGame, checkSessionWinner }) {
+    clearRoundTimeout, setRoundTimeout, timings, wallet, session, settleGame, checkSessionWinner,
+    updateClientState = defaultUpdateClientState }) {
     const turnMs = timings.minesTurnMs ?? 20000;
     const participating = (client) => isActiveClient(client) && client.username;
     const setup = (client, error) => updateClientState(client, SETUP, {

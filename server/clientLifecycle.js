@@ -1,5 +1,7 @@
+// @ts-check
 const { GAME_STATES } = require('./constants');
 
+/** @param {{id: number, ws: import('ws'), state?: import('../shared/types.js').GameState}} options @returns {import('./types.js').ClientRecord} */
 const createClientRecord = ({ id, ws, state = GAME_STATES.SET_USERNAME }) => ({
     id,
     ws,
@@ -13,6 +15,7 @@ const createClientRecord = ({ id, ws, state = GAME_STATES.SET_USERNAME }) => ({
     reconnectCleanup: null,
 });
 
+/** @param {import('./types.js').ClientRecord} client @param {(timer: ReturnType<typeof setTimeout>) => void} [clearTimeoutFn] */
 const cancelReconnectCleanup = (client, clearTimeoutFn = clearTimeout) => {
     if (!client?.reconnectCleanup) {
         return false;
@@ -22,6 +25,7 @@ const cancelReconnectCleanup = (client, clearTimeoutFn = clearTimeout) => {
     return true;
 };
 
+/** @param {import('./types.js').ClientRecord} client @param {number} [now] */
 const markClientDisconnected = (client, now = Date.now()) => {
     if (!client) {
         return null;
@@ -30,6 +34,7 @@ const markClientDisconnected = (client, now = Date.now()) => {
     return client.disconnectedAt;
 };
 
+/** @param {{clients: Map<number, import('./types.js').ClientRecord>, clientID: number, client: import('./types.js').ClientRecord, scoreboard?: import('./types.js').RoomState['scoreboard']}} options */
 const removeDisconnectedClient = ({ clients, clientID, client, scoreboard }) => {
     if (!clients || clients.get(clientID) !== client) {
         return { removed: false, roomEmpty: false };

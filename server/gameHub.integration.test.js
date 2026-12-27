@@ -44,7 +44,7 @@ async function room(t, { manualLobby = false, ...options } = {}) {
     let started = manualLobby;
     return { hub, port, connect: async (name, token) => {
         const client = await peer(port, name, token);
-        if (!started) {
+        if (name !== undefined && !started) {
             started = true;
             await client.wait(m => m.state === GAME_STATES.LOBBY);
             client.send({ type: 'choose_mode', mode: 'earn' });
@@ -74,6 +74,7 @@ async function peer(port, name, token, expectedReply = 'session') {
     });
     await once(socket, 'open');
     const send = (message) => socket.send(JSON.stringify(message));
+    if (name === undefined) return { socket, send, wait };
     send({ type: 'set_username', username: name, resumeToken: token || '' });
     const session = await wait((message) => message.type === 'session' || message.type === 'username_error');
     assert.equal(session.type, expectedReply);
@@ -88,6 +89,88 @@ async function startSpotify(host, maxRounds = 2, buyInCents = 0) {
 }
 const answer = (peer, round, option = round.options[0]) => peer.send({ type: 'answer', roundId: round.roundId, optionId: option.id });
 const ready = (peer, round) => peer.send({ type: 'ready', roundId: round.roundId });
+
+test('malformed frames consume the rate limit before parsing', async (t) => {
+    const { connect } = await room(t, { config: { port: 0, host: '127.0.0.1', spotifyConfigured: false,
+        limits: { messageBurst: 3, messagesPerSecond: 1 } } });
+    const guest = await connect();
+    const closed = once(guest.socket, 'close');
+    for (let index = 0; index < 4; index++) guest.socket.send('{');
+    const [code, reason] = await closed;
+    assert.equal(code, 1008);
+    assert.match(reason.toString(), /rate limit/);
+});
+
+test('player capacity rejects new names while permitting an authenticated reconnect', async (t) => {
+    const { connect } = await room(t, { config: { port: 0, host: '127.0.0.1', spotifyConfigured: false,
+        limits: { maxPlayers: 1, maxConnections: 3 } } });
+    const original = await connect('Host');
+    const guest = await connect();
+    guest.send({ type: 'set_username', username: 'Guest', resumeToken: '' });
+    const error = await guest.wait((message) => message.type === 'username_error');
+    assert.match(error.message, /room is full/i);
+    const resumed = await connect('Host', original.session.resumeToken);
+    assert.equal(resumed.session.username, 'Host');
+    await resumed.wait((message) => message.type === 'game_list');
+});
+
+test('the connection cap rejects extra upgrades before adding a room client', async (t) => {
+    const { connect, port } = await room(t, { config: { port: 0, host: '127.0.0.1', spotifyConfigured: false,
+        limits: { maxPlayers: 1, maxConnections: 1 } } });
+    await connect('Host');
+    const extra = new WebSocket(`ws://127.0.0.1:${port}`);
+    await assert.rejects(once(extra, 'open'), /503/);
+    const health = await (await fetch(`http://127.0.0.1:${port}/health`)).json();
+    assert.equal(health.room.clientCount, 1);
+});
+
+test('a failed Trivia start preserves the actionable error and allows retry in the same form', async (t) => {
+    const { TriviaError } = require('./triviaErrors');
+    let attempts = 0;
+    const { connect } = await room(t, { triviaApi: {
+        ...trivia, getTriviaSetupPayload: async () => trivia.buildTriviaSetupPayload(),
+        loadTriviaQuestions: async () => {
+            if (++attempts === 1) throw new TriviaError('rate_limited', 'Trivia is temporarily rate limited. Wait 5 seconds, then try again.', 5000);
+            return [{ question: 'Retry worked?', correctAnswer: 'Yes', incorrectAnswers: ['No'], type: 'boolean' }];
+        },
+    } });
+    const host = await connect('Host');
+    await host.wait((message) => message.type === 'game_list');
+    host.send({ type: 'select_game', gameId: 'trivia' });
+    const setup = await host.wait((message) => message.type === 'trivia_setup');
+    const start = { type: 'start_game', settings: { maxRounds: 1, type: 'boolean' } };
+    host.send(start);
+    const rejection = await host.wait((message) => message.type === 'trivia_setup' && message.error);
+    assert.match(rejection.error, /rate limited/);
+    assert.equal(rejection.setupId, setup.setupId);
+    host.send(start);
+    await host.wait((message) => message.type === 'trivia_question');
+    assert.equal(attempts, 2);
+});
+
+test('the song game runs through an injected music provider without Spotify playback calls', async (t) => {
+    const calls = [];
+    let index = 0;
+    const musicProvider = {
+        isReady: () => true, getUnavailableReason: () => '',
+        getPlaylists: async () => [{ name: 'Licensed test audio', playlistID: playlistId }],
+        startPlaylist: async (_id, { signal }) => { signal.throwIfAborted(); calls.push('start'); return { tracks, track: tracks[index = 0] }; },
+        advance: async ({ signal }) => { signal.throwIfAborted(); calls.push('advance'); return tracks[++index]; },
+    };
+    const unexpected = async () => { throw new Error('Unexpected Spotify access'); };
+    const { connect } = await room(t, { musicProvider, spotify: mockSpotify({
+        getUserPlaylists: unexpected, loadPlaylist: unexpected, getPlaybackState: unexpected,
+        playPlaylist: unexpected, nextTrack: unexpected, refreshAccessToken: unexpected,
+    }) });
+    const host = await connect('Host');
+    const first = await startSpotify(host);
+    answer(host, first);
+    await host.wait((message) => message.type === 'scoreboard');
+    ready(host, first);
+    const second = await host.wait((message) => message.type === 'spotify_question');
+    assert.equal(second.round, 2);
+    assert.deepEqual(calls, ['start', 'advance']);
+});
 
 test('an authenticated handoff cancels pending startup and the resumed leader can retry immediately', async (t) => {
     let finishOldLoad;

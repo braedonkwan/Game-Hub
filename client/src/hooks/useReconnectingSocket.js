@@ -1,3 +1,4 @@
+// @ts-check
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CONNECT_TIMEOUT_MS,
@@ -10,8 +11,9 @@ import {
   isSocketConnecting,
   isSocketOpen,
   parseSocketMessage,
-} from '../utils/connection';
+} from '../utils/connection.js';
 
+/** @param {import('react').MutableRefObject<ReturnType<typeof setTimeout> | null>} timerRef */
 const clearTimer = (timerRef) => {
   if (timerRef.current) {
     clearTimeout(timerRef.current);
@@ -19,6 +21,7 @@ const clearTimer = (timerRef) => {
   }
 };
 
+/** @template T @param {T} value */
 const useLatest = (value) => {
   const ref = useRef(value);
   useEffect(() => {
@@ -27,16 +30,17 @@ const useLatest = (value) => {
   return ref;
 };
 
+/** @param {string} url @param {import('../types.js').SocketCallbacks} [callbacks] */
 const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
   const [isConnected, setIsConnected] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState(
-    getInitialConnectionStatus(url)
+    /** @type {import('../types.js').ConnectionStatus} */ (getInitialConnectionStatus(url))
   );
   const [reconnectDelayMs, setReconnectDelayMs] = useState(0);
   const [connectVersion, setConnectVersion] = useState(0);
-  const socketRef = useRef(null);
-  const connectTimeoutRef = useRef(null);
-  const reconnectTimeoutRef = useRef(null);
+  const socketRef = useRef(/** @type {WebSocket | null} */ (null));
+  const connectTimeoutRef = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
+  const reconnectTimeoutRef = useRef(/** @type {ReturnType<typeof setTimeout> | null} */ (null));
   const reconnectDelayRef = useRef(INITIAL_RECONNECT_DELAY);
   const shouldReconnectRef = useRef(true);
   const socketIdRef = useRef(0);
@@ -44,9 +48,10 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
   const onOpenRef = useLatest(onOpen);
 
   const send = useCallback(
+    /** @param {string} payload */
     (payload) => {
       const socket = socketRef.current;
-      if (!isSocketOpen(socket)) {
+      if (!socket || !isSocketOpen(socket)) {
         setConnectionStatus(getInitialConnectionStatus(url));
         return false;
       }

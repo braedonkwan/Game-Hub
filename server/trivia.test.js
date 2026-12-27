@@ -7,6 +7,7 @@ const {
     createTriviaState,
     loadTriviaQuestions,
     selectTriviaQuestions,
+    getTriviaSetupPayload,
     validateTriviaSetup,
 } = require('./trivia');
 
@@ -49,6 +50,52 @@ test('buildTriviaSetupPayload includes round and answer-time bounds', () => {
     assert.equal(payload.defaultType, 'multiple');
     assert.deepEqual(payload.categories, [{ id: 9, name: 'General' }]);
     assert.equal(payload.setupId, 12);
+});
+
+test('Trivia preserves distinct API, network, and timeout failures with actionable messages', async () => {
+    const originalGet = axios.get;
+    try {
+        const cases = [
+            [async () => ({ data: { response_code: 1 } }), 'no_results', /fewer questions/],
+            [async () => ({ data: { response_code: 2 } }), 'invalid_settings', /Change your/],
+            [async () => ({ data: { response_code: 5 } }), 'rate_limited', /Wait 5 seconds/],
+            [async () => { throw Object.assign(new Error('secret service details'), { code: 'ETIMEDOUT' }); }, 'timeout', /try again/i],
+            [async () => { throw new Error('secret service details'); }, 'network', /internet connection/],
+            [async () => { throw { response: { status: 503 } }; }, 'service', /unavailable/],
+            [async () => ({ data: { response_code: 0, results: [{}] } }), 'invalid_response', /invalid question/],
+        ];
+        for (const [response, code, message] of cases) {
+            axios.get = response;
+            await assert.rejects(loadTriviaQuestions(1), (error) => {
+                assert.equal(error.code, code);
+                assert.match(error.message, message);
+                assert.doesNotMatch(error.message, /secret service details/);
+                return true;
+            });
+        }
+        axios.get = async () => { throw { response: { status: 429, headers: { 'retry-after': '12' } } }; };
+        await assert.rejects(loadTriviaQuestions(1), (error) => error.code === 'rate_limited' && error.retryAfterMs === 12000);
+    } finally { axios.get = originalGet; }
+});
+
+test('a cancelled categories request cannot poison the next leader request', async () => {
+    const originalGet = axios.get;
+    const controller = new AbortController();
+    let requests = 0;
+    axios.get = (_url, { signal }) => {
+        requests++;
+        if (requests > 1) return Promise.resolve({ data: { trivia_categories: [{ id: 9, name: 'General' }] } });
+        return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('cancelled'), { code: 'ERR_CANCELED' })), { once: true }));
+    };
+    try {
+        const first = getTriviaSetupPayload({ signal: controller.signal });
+        const rejected = assert.rejects(first, /cancelled/);
+        controller.abort();
+        const second = await getTriviaSetupPayload();
+        await rejected;
+        assert.equal(requests, 2);
+        assert.deepEqual(second.categories, [{ id: 9, name: 'General' }]);
+    } finally { axios.get = originalGet; }
 });
 
 test('validateTriviaSetup accepts category, difficulty, type, and answer time', () => {

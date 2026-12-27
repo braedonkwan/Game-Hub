@@ -5,6 +5,7 @@ const {
     sendJson,
     sendState,
     updateClientState,
+    createWsTransport,
 } = require('./wsTransport');
 
 const createSocket = (readyState = WebSocket.OPEN) => ({
@@ -45,4 +46,18 @@ test('state and data travel together in one validated JSON event', () => {
     assert.deepEqual(client.ws.sent.map(JSON.parse), [{ type: 'game_list', games: [], state: 9 }]);
     assert.throws(() => sendJson(client.ws, { type: 'unknown' }), /Invalid server event/);
     assert.throws(() => sendState(client.ws, 999), /Invalid server event/);
+});
+
+test('slow clients are terminated before queued output exceeds the configured byte limit', () => {
+    const transport = createWsTransport({ maxBufferedBytes: 100 });
+    const ws = { ...createSocket(), bufferedAmount: 90, terminate() { this.terminated = true; } };
+    assert.equal(transport.sendState(ws, 4), false);
+    assert.equal(ws.terminated, true);
+    assert.deepEqual(ws.sent, []);
+});
+
+test('send failures terminate the failed socket', () => {
+    const ws = { ...createSocket(), terminate() { this.terminated = true; }, send(_value, callback) { callback(new Error('Write failed')); } };
+    sendState(ws, 4);
+    assert.equal(ws.terminated, true);
 });

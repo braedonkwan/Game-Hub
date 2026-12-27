@@ -9,9 +9,9 @@ const {
     HOST,
     SPOTIFY_CONFIGURED,
     SPOTIFY_DISABLED,
+    SERVER_LIMITS,
 } = require('./config');
-const { applyAnswerSubmission } = require('./answerSubmission');
-const { advanceColoursTurn, createColoursState, haveAllEligiblePlayersBet, isColoursMatchOver, playerKey, removeColoursPlayer } = require('./colours');
+const { playerKey } = require('./colours');
 const {
     cancelReconnectCleanup,
     createClientRecord,
@@ -30,7 +30,6 @@ const {
     CONNECTION_HEARTBEAT_MS,
     CONNECTION_RECONNECT_GRACE_MS,
     GAME_OVER_DISPLAY_MS,
-    ROUND_ANSWER_TIMEOUT_MS,
 } = require('./constants');
 
 const {
@@ -47,10 +46,6 @@ const {
     resetRoundState: resetRoundStateState,
 } = require('./gameLifecycle');
 const { buildHealthPayload } = require('./health');
-const {
-    canAdvancePastState,
-    isDeadlineExpired,
-} = require('./phaseCoordinator');
 const { scoreRound } = require('./roundScoring');
 const {
     addRoundMetadata,
@@ -71,12 +66,12 @@ const {
     canStartNewGame,
     isPostGameClient,
 } = require('./playAgainFlow');
-const { createTriviaState } = require('./trivia');
+const { createRoomState } = require('./roomState');
+const { createGameModes } = require('./gameModes');
 const { normalizeUsername } = require('./utils');
 const {
     isOpen,
-    sendJson,
-    updateClientState,
+    createWsTransport,
 } = require('./wsTransport');
 const {
     attachSocketHeartbeat,
@@ -104,13 +99,18 @@ const { createRoomSession } = require('./roomSession');
 const { createRoomWallet } = require('./roomWallet');
 const { createMinesController } = require('./minesController');
 const { createColoursController } = require('./coloursController');
+const { resolveServerLimits, createMessageLimiter } = require('./wsLimits');
 
-function createGameHubServer({ config = {}, spotify = require('./spotify'), triviaApi = require('./trivia'), timings = {}, wallet = createRoomWallet(), saveSession } = {}) {
-    const { refreshAccessToken, isSpotifyReady, getSpotifyUnavailableReason } = spotify;
+function createGameHubServer({ config = {}, spotify = require('./spotify'), musicProvider, triviaApi = require('./trivia'), timings = {}, wallet = createRoomWallet(), saveSession } = {}) {
+    const { refreshAccessToken } = spotify;
+    const isSpotifyReady = musicProvider ? () => musicProvider.isReady() : spotify.isSpotifyReady;
+    const getSpotifyUnavailableReason = musicProvider ? () => musicProvider.getUnavailableReason() : spotify.getSpotifyUnavailableReason;
     const port = config.port ?? PORT;
     const host = config.host ?? HOST;
     const spotifyConfigured = config.spotifyConfigured ?? SPOTIFY_CONFIGURED;
     const spotifyDisabled = config.spotifyDisabled ?? SPOTIFY_DISABLED;
+    const limits = resolveServerLimits({ ...SERVER_LIMITS, ...config.limits });
+    const { sendJson, updateClientState } = createWsTransport(limits);
     let closing = false;
     let refreshInterval;
     let closeInFlight;
@@ -131,7 +131,15 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
     // express + websocket setup
     const app = express();
     const server = http.createServer(app);
-    const wss = new WebSocket.Server({ server, perMessageDeflate: false, maxPayload: MAX_MESSAGE_BYTES });
+    const wss = new WebSocket.Server({ noServer: true, perMessageDeflate: false, maxPayload: MAX_MESSAGE_BYTES });
+    wss.on('error', error => console.error('[ws]', error.message));
+    server.on('upgrade', (request, socket, head) => {
+        if (closing || wss.clients.size >= limits.maxConnections) {
+            socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+            return;
+        }
+        wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
+    });
     app.get('/health', (_req, res) => {
         res.json(
             buildHealthPayload({
@@ -160,24 +168,7 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
     let buyInCents = 0;
     const submissions = new Map();
     let clientIDCounter = 0;
-    const game = {
-        activeGameId: null,
-        setupId: randomUUID(),
-        playlist: [],
-        selections: null,
-        spotifyAdvanceError: '',
-        scoreboard: {},
-        rounds: 1,
-        maxRounds: 0,
-        startTime: 0,
-        answerDeadlineAt: 0,
-        answerTimeoutMs: ROUND_ANSWER_TIMEOUT_MS,
-        phase: LOBBY,
-        trivia: createTriviaState(),
-        colours: createColoursState(),
-        lastRoundDeltas: null,
-        lastRoundOutcomes: null,
-    };
+    const game = createRoomState();
 
     const isActiveClient = (client) => !!client && isOpen(client.ws);
     const buildGameListPayload = () => ({
@@ -201,32 +192,13 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
         });
     const canSendSetup = (client, gameId) => clients.get(client.id) === client
         && isActiveClient(client) && client.gameleader && game.activeGameId === gameId && game.phase === SETUP;
-    const spotifyController = createSpotifyController({ game, spotify, jobs, canSendSetup, startSelectionPhase, updateClientState, resetToSetupWithError, playbackTimeoutMs: timings.playbackTimeoutMs });
-    const { sendPlaylistList, loadPlaylistsForClient, advanceTrackAndStart } = spotifyController;
+    const spotifyController = createSpotifyController({ game, spotify, musicProvider, jobs, canSendSetup, startSelectionPhase, updateClientState, resetToSetupWithError, playbackTimeoutMs: timings.playbackTimeoutMs });
     const triviaController = createTriviaController({ game, triviaApi, jobs, canSendSetup, startSelectionPhase, updateClientState, resetToSetupWithError });
-    const { sendTriviaSetup, startTriviaRound, startTriviaGame } = triviaController;
-    const coloursController = createColoursController({ game, clients, isActiveClient, broadcast, broadcastPlayers, clearRoundTimeout, setRoundTimeout, wallet, settleGame, checkSessionWinner });
-    const { getColoursPlayer, sendColoursSetup, sendColoursRoundState, broadcastColoursRoundState, sendColoursScoreboardState, showColoursScoreboard, startColoursRound, finishColoursBettingPhase, finalizeColoursRound } = coloursController;
+    const coloursController = createColoursController({ game, clients, isActiveClient, broadcast, broadcastPlayers,
+        clearRoundTimeout, setRoundTimeout, wallet, settleGame, checkSessionWinner, updateClientState });
+    const { getColoursPlayer, finalizeColoursRound } = coloursController;
     const mines = createMinesController({ game, clients, isActiveClient, broadcast, broadcastPlayers,
-        clearRoundTimeout, setRoundTimeout, timings, wallet, session, settleGame, checkSessionWinner });
-    const GAME_HANDLERS = {
-        [MINES_GAME_ID]: mines,
-        [SPOTIFY_GAME_ID]: {
-            setup: async (client) => {
-                await loadPlaylistsForClient(client);
-            },
-        },
-        [TRIVIA_GAME_ID]: {
-            setup: async (client) => {
-                await sendTriviaSetup(client);
-            },
-        },
-        [COLOURS_GAME_ID]: {
-            setup: async (client) => {
-                sendColoursSetup(client);
-            },
-        },
-    };
+        clearRoundTimeout, setRoundTimeout, timings, wallet, session, settleGame, checkSessionWinner, updateClientState });
     function buildPlayerListPayload() {
         const roster = createPlayerListPayload(clients, isActiveClient, wallet);
         if (game.phase === SELECT_GAME) {
@@ -369,6 +341,15 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
         .map(c => c.username);
     const buyInError = 'A paid match needs two or more players and everyone must afford the buy-in. Lower it or earn money in Mines.';
 
+    const modes = createGameModes({
+        game, clients, spotify: spotifyController, trivia: triviaController, colours: coloursController, mines,
+        isActiveClient, isConnectedParticipant, updateClientState, sendJson, sendScoreboardState,
+        getCurrentSelectionPayload, finalizeCurrentRound, advanceFromScoreboard, finishGame,
+        returnRoomToGameSelect, broadcastPlayers, canEnterQuiz: name => Boolean(pot?.eligible(name)),
+        sendRoundWaitingState, submissions, restoreSpotifyScoreboard,
+    });
+    const activeMode = () => modes[game.activeGameId];
+
     function startSelectionPhase(predicate, payload, { resetScores = false } = {}) {
         if (closing) return;
         jobs.invalidate();
@@ -450,19 +431,8 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
             return;
         }
         if (game.phase === SETUP) {
-            if (game.activeGameId === SPOTIFY_GAME_ID) {
-                await loadPlaylistsForClient(nextLeader);
-                return;
-            }
-            if (game.activeGameId === TRIVIA_GAME_ID) {
-                await sendTriviaSetup(nextLeader);
-                return;
-            }
-            if (game.activeGameId === MINES_GAME_ID) return mines.setup(nextLeader);
-            if (game.activeGameId === COLOURS_GAME_ID) {
-                sendColoursSetup(nextLeader);
-                return;
-            }
+            await activeMode()?.sendSetup(nextLeader);
+            return;
         }
         if (game.phase === PLAY_AGAIN) {
             updateClientState(nextLeader, PLAY_AGAIN);
@@ -493,9 +463,6 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
                 }
                 finalizeColoursRound();
             }
-            const removedColoursBanker =
-                game.activeGameId === COLOURS_GAME_ID &&
-                game.colours.bankerKey === playerKey(client.username);
             const result = removeDisconnectedClient({
                 clients,
                 clientID,
@@ -518,42 +485,7 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
                 await returnRoomToGameSelect();
                 return;
             }
-            if (game.activeGameId === MINES_GAME_ID && game.phase === SELECT_ANSWER) {
-                const survivors = new Set(game.mines.players.map(playerKey));
-                if (game.mines.pot && survivors.has(playerKey(client.username)) &&
-                    ![...clients.values()].some(c => isActiveClient(c) && survivors.has(playerKey(c.username)))) {
-                    // Cleanup order must never choose a paid winner when everyone leaves.
-                    await returnRoomToGameSelect();
-                    return;
-                }
-                mines.remove(client.username);
-            }
-            if (
-                game.activeGameId === COLOURS_GAME_ID &&
-                [SELECT_ANSWER, SCOREBOARD].includes(game.phase) &&
-                removeColoursPlayer(game.colours, client.username)
-            ) {
-                if (!game.colours.playerOrder.length) return returnRoomToGameSelect();
-                if (removedColoursBanker) {
-                    game.colours.bankerAdvancedForRemoval = true;
-                }
-                if (game.phase === SELECT_ANSWER) {
-                    if (removedColoursBanker || game.colours.skipped) {
-                        showColoursScoreboard();
-                    } else if (
-                        game.colours.roundStage === 'betting' &&
-                        haveAllEligiblePlayersBet(game.colours)
-                    ) {
-                        finishColoursBettingPhase();
-                    } else {
-                        broadcastColoursRoundState();
-                    }
-                } else if (game.phase === SCOREBOARD) {
-                    await advanceFromScoreboard().catch((err) => {
-                        console.error('[ERROR] Failed to advance Colours after removal.', err?.message || err);
-                    });
-                }
-            }
+            await activeMode()?.onRemove(client);
             broadcastPlayers();
             if (!hasActiveLeader()) {
                 await promoteNextLeader().catch((err) => {
@@ -565,16 +497,6 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
             }
         };
         client.reconnectCleanup = scheduleTask(cleanup, timings.reconnectGraceMs ?? CONNECTION_RECONNECT_GRACE_MS);
-    };
-
-    const ensureScoreboardEntry = (client) => {
-        const clientId = client?.id;
-        if (clientId === undefined || clientId === null) {
-            return;
-        }
-        if (!game.scoreboard[clientId]) {
-            game.scoreboard[clientId] = { username: client.username, score: 0 };
-        }
     };
 
     const syncClientState = async (client) => {
@@ -590,65 +512,14 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
             sendGameList(client);
             return;
         }
-        if (game.activeGameId === MINES_GAME_ID && [SELECT_ANSWER, GAME_OVER].includes(game.phase)) {
-            return mines.send(client);
-        }
         if (game.phase === SETUP) {
-            if (client.gameleader) {
-                if (game.activeGameId === MINES_GAME_ID) return mines.setup(client);
-                if (game.activeGameId === SPOTIFY_GAME_ID) {
-                    await loadPlaylistsForClient(client);
-                    return;
-                }
-                if (game.activeGameId === TRIVIA_GAME_ID) {
-                    await sendTriviaSetup(client);
-                    return;
-                }
-                if (game.activeGameId === COLOURS_GAME_ID) {
-                    sendColoursSetup(client);
-                    return;
-                }
-            }
-            updateClientState(client, READY);
+            if (client.gameleader) await activeMode()?.sendSetup(client);
+            else updateClientState(client, READY);
             return;
         }
-        if (game.phase === SELECT_ANSWER) {
-            if (game.activeGameId === COLOURS_GAME_ID) {
-                sendColoursRoundState(client);
-                return;
-            }
-            const payload = getCurrentSelectionPayload();
-            if (payload) {
-                if (!pot.eligible(client.username)) return sendRoundWaitingState(client, payload);
-                ensureScoreboardEntry(client);
-                const submission = submissions.get(playerKey(client.username));
-                if (submission) {
-                    client.answer = submission.optionId;
-                    client.answerTime = submission.answerTime;
-                    sendRoundWaitingState(client, payload);
-                } else {
-                    updateClientState(client, SELECT_ANSWER, payload);
-                }
-                return;
-            }
-            updateClientState(client, READY);
-            return;
-        }
-        if (game.phase === SCOREBOARD) {
-            if (game.activeGameId === COLOURS_GAME_ID) {
-                sendColoursScoreboardState(client, SCOREBOARD);
-            } else {
-                sendScoreboardState(client, SCOREBOARD);
-            }
-            // Keep the scoreboard visible while restoring a previously accepted Ready.
-            if (client.readyRoundId === game.roundId || jobs.has('game')) client.state = WAITING;
-            return;
-        }
-        if (game.phase === GAME_OVER) {
-            if (game.activeGameId === COLOURS_GAME_ID) {
-                sendColoursScoreboardState(client, GAME_OVER);
-            } else {
-                sendScoreboardState(client, GAME_OVER);
+        if (activeMode()?.sync(client)) {
+            if (game.phase === SCOREBOARD && (client.readyRoundId === game.roundId || jobs.has('game'))) {
+                client.state = WAITING;
             }
             return;
         }
@@ -720,77 +591,30 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
 
     async function advanceFromScoreboard() {
         if (game.phase !== SCOREBOARD || scoreboardTransitionInProgress || jobs.has('game')) return false;
-        if (!canAdvancePastState(clients, SCOREBOARD, isConnectedParticipant)) return false;
+        const mode = activeMode();
+        if (!mode?.canAdvance()) return false;
 
         scoreboardTransitionInProgress = true;
         try {
-            if (game.activeGameId === COLOURS_GAME_ID) {
-                if (isColoursMatchOver(game.colours)) {
-                    game.phase = GAME_OVER;
-                    broadcast(
-                        (client) => isActiveClient(client) && client.username,
-                        (client) => sendColoursScoreboardState(client, GAME_OVER)
-                    );
-                    setRoundTimeout(() => {
-                    if (game.phase !== GAME_OVER) return;
-                    game.phase = PLAY_AGAIN;
-                    broadcast(
-                        (client) => isActiveClient(client) && client.gameleader,
-                        (client) => updateClientState(client, PLAY_AGAIN)
-                    );
-
-                    }, timings.gameOverDisplayMs ?? GAME_OVER_DISPLAY_MS);
-                    return true;
-                }
-                if (game.colours.bankerAdvancedForRemoval) {
-                    game.colours.bankerAdvancedForRemoval = false;
-                } else {
-                    advanceColoursTurn(game.colours);
-                }
-                startColoursRound();
-                return true;
-            }
-            // Spectators see the scores but need not confirm before the next round.
-            broadcast(c => isActiveClient(c) && c.state === SCOREBOARD && !isConnectedParticipant(c), c => { c.state = WAITING; });
-            if (game.rounds >= game.maxRounds) {
-                game.phase = GAME_OVER;
-                broadcast(
-                    (client) => isActiveClient(client) && client.state === WAITING,
-                    (client) => {
-                        sendScoreboardState(client, GAME_OVER);
-                    }
-                );
-                setRoundTimeout(() => {
-                if (game.phase !== GAME_OVER) return;
-                game.phase = PLAY_AGAIN;
-                broadcast(
-                    (client) =>
-                        isActiveClient(client) &&
-                        client.state === GAME_OVER &&
-                        client.gameleader,
-                    (client) => {
-                        updateClientState(client, PLAY_AGAIN);
-                    }
-                );
-
-                }, timings.gameOverDisplayMs ?? GAME_OVER_DISPLAY_MS);
-                return true;
-            }
-
-            if (game.activeGameId === TRIVIA_GAME_ID) {
-                game.rounds += 1;
-                game.trivia.index = game.rounds - 1;
-                await startTriviaRound((client) => client.state === WAITING);
-                return true;
-            }
-            advanceTrackAndStart(
-                (client) => client.state === WAITING || client.state === SCOREBOARD,
-                { round: game.rounds + 1, onFailure: restoreSpotifyScoreboard }
-            );
+            await mode.advance();
             return true;
+        } catch (error) {
+            await resetToSetupWithError(error.message || 'Unable to advance the game.');
+            return false;
         } finally {
             scoreboardTransitionInProgress = false;
         }
+    }
+
+    function finishGame(eligible, sendScoreboard) {
+        game.phase = GAME_OVER;
+        broadcast(eligible, (client) => sendScoreboard(client, GAME_OVER));
+        setRoundTimeout(() => {
+            if (game.phase !== GAME_OVER) return;
+            game.phase = PLAY_AGAIN;
+            broadcast((client) => isActiveClient(client) && client.gameleader && client.state === GAME_OVER,
+                (client) => updateClientState(client, PLAY_AGAIN));
+        }, timings.gameOverDisplayMs ?? GAME_OVER_DISPLAY_MS);
     }
 
     function resetRoundState() {
@@ -841,19 +665,8 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
         if (!leader) {
             return;
         }
-        if (game.activeGameId === SPOTIFY_GAME_ID) {
-            await loadPlaylistsForClient(leader, errorMessage);
-            return;
-        }
-        if (game.activeGameId === TRIVIA_GAME_ID) {
-            await sendTriviaSetup(leader, errorMessage);
-            return;
-        }
-        if (game.activeGameId === COLOURS_GAME_ID) {
-            sendColoursSetup(leader, errorMessage);
-            return;
-        }
-        updateClientState(leader, READY);
+        if (activeMode()) await activeMode().sendSetup(leader, errorMessage);
+        else updateClientState(leader, READY);
     }
 
     async function handleSetUsername(client, message) {
@@ -892,8 +705,11 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
             if (!isValidResumeToken(reservation.resumeToken, resumeToken)) {
                 return sendUsernameError(client, 'That name is reserved for this session. Rejoin from the original tab or choose another name.');
             }
-            transferPlayerScore(reservation.id, client.id, trimmed, game);
         }
+        if (!existingEntry && [...clients.values()].filter(entry => entry.username).length >= limits.maxPlayers) {
+            return sendUsernameError(client, `The room is full (${limits.maxPlayers} players). Please try again when a place is available.`);
+        }
+        if (!existingEntry && reservation) transferPlayerScore(reservation.id, client.id, trimmed, game);
         client.username = trimmed;
         session.join(trimmed);
         client.resumeToken = createResumeToken();
@@ -903,20 +719,8 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
         sendSession(client);
         await syncClientState(client);
         broadcastPlayers();
-        if (game.phase === SELECT_ANSWER) {
-            if (game.activeGameId === COLOURS_GAME_ID) {
-                if (
-                    game.colours.roundStage === 'betting' &&
-                    haveAllEligiblePlayersBet(game.colours)
-                ) {
-                    finishColoursBettingPhase();
-                }
-            } else if (game.activeGameId !== MINES_GAME_ID && canAdvancePastState(clients, SELECT_ANSWER, isConnectedParticipant)) {
-                finalizeCurrentRound();
-            }
-        } else if (game.phase === SCOREBOARD) {
-            await advanceFromScoreboard();
-        }
+        if (game.phase === SCOREBOARD) await advanceFromScoreboard();
+        else activeMode()?.onJoin(client);
     }
 
     async function handleGameSelect(client, cfg) {
@@ -939,20 +743,15 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
         game.activeGameId = selectedGame.id;
         game.phase = SETUP;
         broadcast(c => isActiveClient(c) && c.username && !c.gameleader, c => updateClientState(c, READY));
-        const handler = GAME_HANDLERS[game.activeGameId];
-        if (handler?.setup) {
-            await handler.setup(client);
-            broadcastPlayers();
-            return;
-        }
-        updateClientState(client, READY);
+        await activeMode().sendSetup(client);
+        broadcastPlayers();
     }
 
     async function handleSetup(client, cfg) {
         if (!client.gameleader) {
             return;
         }
-        if (!GAME_HANDLERS[game.activeGameId]) {
+        if (!activeMode()) {
             return;
         }
         if (!cfg) {
@@ -968,47 +767,7 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
             return resetToSetupWithError('Choose a positive buy-in in Last Player Standing.');
         }
         if (!canBuyIn(wallet, matchPlayers(predicate), buyInCents)) return resetToSetupWithError(buyInError);
-        if (game.activeGameId === SPOTIFY_GAME_ID) await spotifyController.setup(client, cfg, predicate);
-        else if (game.activeGameId === TRIVIA_GAME_ID) await triviaController.setup(client, cfg, predicate);
-        else if (game.activeGameId === MINES_GAME_ID) mines.start(client, cfg.buyInCents);
-        else coloursController.setupColoursGame(client, cfg);
-    }
-
-    function handleSelectAnswer(client, payload, receivedAt) {
-        if (!payload) {
-            return;
-        }
-        if (game.activeGameId === MINES_GAME_ID) return;
-        if (game.activeGameId === COLOURS_GAME_ID) { coloursController.handleColoursAnswer(client, payload, receivedAt); return; }
-        const answeredAt = receivedAt;
-        if (isDeadlineExpired(game.answerDeadlineAt, answeredAt)) {
-            finalizeCurrentRound();
-            return;
-        }
-        const key = playerKey(client.username);
-        const selection = getCurrentSelectionPayload();
-        const accepted = applyAnswerSubmission({
-            activeGameId: game.activeGameId,
-            answeredAt,
-            client,
-            payload,
-            startedAt: game.startTime,
-            waitingState: WAITING,
-            roundId: game.roundId,
-            options: selection?.options,
-        });
-        if (!accepted) {
-            sendJson(client.ws, { type: 'protocol_error', message: 'This option is not available in the current round.' });
-            return;
-        }
-        submissions.set(key, { optionId: client.answer, answerTime: client.answerTime });
-        sendRoundWaitingState(client, selection);
-
-        if (canAdvancePastState(clients, SELECT_ANSWER, isConnectedParticipant)) {
-            finalizeCurrentRound();
-        } else {
-            broadcastPlayers();
-        }
+        await activeMode().setup(client, cfg, predicate);
     }
 
     async function handleScoreboard(client) {
@@ -1031,18 +790,7 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
                     updateClientState(c, READY);
                 }
             });
-            if (game.activeGameId === MINES_GAME_ID) return mines.setup(client);
-            if (game.activeGameId === SPOTIFY_GAME_ID) {
-                await loadPlaylistsForClient(client);
-                return;
-            }
-            if (game.activeGameId === TRIVIA_GAME_ID) {
-                await sendTriviaSetup(client);
-                return;
-            }
-            if (game.activeGameId === COLOURS_GAME_ID) {
-                sendColoursSetup(client);
-            }
+            await activeMode()?.sendSetup(client);
             return;
         }
         if (message.type === 'play_again') {
@@ -1050,20 +798,10 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
             const replay = entry => isPostGameClient(entry) || entry.state === READY;
             if (!canBuyIn(wallet, matchPlayers(replay), buyInCents)) return resetToSetupWithError(buyInError);
             resetRoundState();
-            if (game.activeGameId === MINES_GAME_ID) return mines.start(client, game.mines?.buyInCents);
-            if (game.activeGameId === COLOURS_GAME_ID) return coloursController.startMatch(client, game.colours);
-            if (game.activeGameId === TRIVIA_GAME_ID) {
-                game.rounds = 1;
-                startTriviaGame(
-                    replay,
-                    { resetScores: true }
-                );
-                return;
-            }
             try {
-                await advanceTrackAndStart(replay, { resetScores: true });
+                await activeMode()?.replay(client, replay);
             } catch (error) {
-                await resetToSetupWithError(error.message || 'Unable to restart the Spotify game.');
+                await resetToSetupWithError(error.message || 'Unable to restart the game.');
             }
             return;
         }
@@ -1093,11 +831,14 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
         });
 
         let pendingMessages = 0;
+        const allowMessage = createMessageLimiter(limits);
         ws.on('message', (raw, binary) => {
+            if (!isOpen(ws)) return;
+            if (!allowMessage()) { ws.close(1008, 'Message rate limit exceeded'); return; }
             const receivedAt = Date.now();
             const message = parseClientMessage(raw, binary);
             if (!message) { sendJson(ws, { type: 'protocol_error', message: 'Invalid game message.' }); return; }
-            if (++pendingMessages > 32) { ws.close(1008, 'Too many pending messages'); return; }
+            if (++pendingMessages > limits.maxPendingMessages) { ws.close(1008, 'Too many pending messages'); return; }
             enqueueRoom(async () => {
                 const client = clients.get(clientID);
                 if (!client || client.ws !== ws) return;
@@ -1128,9 +869,9 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
                         break;
                     case SELECT_ANSWER:
                         if (game.activeGameId === MINES_GAME_ID && message.type === 'mines_pick') {
-                            mines.answer(client, message, receivedAt);
+                            activeMode()?.handleAnswer(client, message, receivedAt);
                         } else if (['answer', 'colours_bet', 'colours_choice'].includes(message.type)) {
-                            handleSelectAnswer(client, message, receivedAt);
+                            activeMode()?.handleAnswer(client, message, receivedAt);
                         } else reject();
                         break;
                     case SCOREBOARD: if (message.type === 'ready') await handleScoreboard(client); else reject(); break;
@@ -1168,24 +909,10 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
             } else {
                 broadcastPlayers();
             }
-            if (game.phase === SELECT_ANSWER) {
-                if (game.activeGameId === COLOURS_GAME_ID) {
-                    if (
-                        game.colours.roundStage === 'betting' &&
-                        haveAllEligiblePlayersBet(game.colours)
-                    ) {
-                        finishColoursBettingPhase();
-                    }
-                } else if (game.activeGameId !== MINES_GAME_ID && canAdvancePastState(clients, SELECT_ANSWER, isConnectedParticipant)) {
-                    finalizeCurrentRound();
-                }
-            } else if (game.phase === SCOREBOARD) {
-                await advanceFromScoreboard().catch((err) => {
-                    console.error(
-                        '[ERROR] Failed to advance after a scoreboard disconnect.',
-                        err?.message || err
-                    );
-                });
+            if (game.phase === SCOREBOARD) {
+                await advanceFromScoreboard();
+            } else {
+                activeMode()?.onDisconnect(disconnectedClient);
             }
             if (wasLeader || !hasActiveLeader()) {
                 await promoteNextLeader().catch((err) => {
@@ -1219,18 +946,17 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), triv
                 reject(err);
             };
             const handleListening = () => {
-                wss.off('error', handleError);
-                wss.on('error', error => console.error('[server]', error.message));
+                server.off('error', handleError);
+                server.on('error', error => console.error('[server]', error.message));
                 console.log(`[server] Listening on http://${host}:${server.address().port}`);
                 resolve();
             };
-            // ws forwards HTTP listen errors before later HTTP listeners can handle them.
-            wss.once('error', handleError);
+            server.once('error', handleError);
             server.once('listening', handleListening);
             server.listen(port, host);
         });
 
-        if (!spotifyConfigured || closing) {
+        if (!spotifyConfigured || musicProvider || closing) {
             return;
         }
         refreshSpotifyAvailability();

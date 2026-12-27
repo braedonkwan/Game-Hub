@@ -1,12 +1,7 @@
+// @ts-check
 import { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  GAME_STATES,
-  isPlayerListPayload,
-  isSessionPayload,
-  isUsernameErrorPayload,
-  parseStateMessage,
-} from '../utils/gameState';
-import { deriveStateFromPayload } from '../utils/connection';
+import { GAME_STATES } from '../utils/gameState.js';
+import { deriveStateFromPayload } from '../utils/connection.js';
 import {
   buildModeMessage, buildEntryMessage, START_SESSION, END_SESSION, OPEN_LOBBY,
   NEW_GAME_MESSAGE,
@@ -21,24 +16,31 @@ import {
   buildColoursBetMessage,
   buildColoursChoiceMessage,
   buildUsernameMessage,
-} from '../utils/clientMessages';
+} from '../utils/clientMessages.js';
 import {
   clearStoredSession,
   loadStoredSession,
   saveStoredSession,
-} from '../utils/session';
-import useReconnectingSocket from './useReconnectingSocket';
+} from '../utils/session.js';
+import useReconnectingSocket from './useReconnectingSocket.js';
 
+/** @typedef {import('../../../shared/types.js').ClientMessage} ClientMessage */
+/** @typedef {Extract<import('../../../shared/types.js').ServerMessage, {type: 'player_list'}>['room']} Room */
+
+/** @type {Set<import('../../../shared/types.js').GameState>} */
+const statesWithoutGameData = new Set([GAME_STATES.SET_USERNAME, GAME_STATES.READY, GAME_STATES.LOBBY, GAME_STATES.SESSION_OVER]);
+
+/** @param {string} url */
 const useGameConnection = (url) => {
-  const initialSessionRef = useRef(undefined);
+  const initialSessionRef = useRef(/** @type {import('../types.js').SavedSession | null | undefined} */ (undefined));
   if (initialSessionRef.current === undefined) {
     initialSessionRef.current = loadStoredSession();
   }
 
-  const [gameState, setGameState] = useState(GAME_STATES.SET_USERNAME);
-  const [gameData, setGameData] = useState(null);
-  const [room, setRoom] = useState({});
-  const [players, setPlayers] = useState([]);
+  const [gameState, setGameState] = useState(/** @type {import('../../../shared/types.js').GameState} */ (GAME_STATES.SET_USERNAME));
+  const [gameData, setGameData] = useState(/** @type {import('../types.js').GameData | null} */ (null));
+  const [players, setPlayers] = useState(/** @type {Extract<import('../../../shared/types.js').ServerMessage, {type: 'player_list'}>['players']} */ ([]));
+  const [room, setRoom] = useState(/** @type {NonNullable<Room>} */ ({ mode: null, running: false }));
   const [currentUsername, setCurrentUsername] = useState(
     initialSessionRef.current?.username || ''
   );
@@ -46,12 +48,11 @@ const useGameConnection = (url) => {
   const roundIdRef = useRef('');
   const resumeTokenRef = useRef(initialSessionRef.current?.resumeToken || '');
 
-  const handleMessage = useCallback((message) => {
+  const handleMessage = useCallback(/** @param {import('../../../shared/types.js').ServerMessage} message */ (message) => {
     if (message.type === 'state') {
-      const state = parseStateMessage(message);
-      if (state === null) return;
+      const state = message.state;
       setGameState(state);
-      if ([GAME_STATES.SET_USERNAME, GAME_STATES.READY, GAME_STATES.LOBBY, GAME_STATES.SESSION_OVER].includes(state)) setGameData(null);
+      if (statesWithoutGameData.has(state)) setGameData(null);
       return;
     }
 
@@ -60,24 +61,24 @@ const useGameConnection = (url) => {
         ...current, error: message.message,
         // A rejected lobby action is a new snapshot, even if its catalog did
         // not change. This releases the pending selection on every rejection.
-        ...(Array.isArray(current.games) ? { games: [...current.games] } : {}),
+        ...('games' in current ? { games: [...current.games] } : {}),
       } : current);
       return;
     }
-    if (message.roundId) roundIdRef.current = message.roundId;
-    if (isSessionPayload(message)) {
+    if ('roundId' in message) roundIdRef.current = message.roundId;
+    if (message.type === 'session') {
       lastUsernameRef.current = message.username;
       resumeTokenRef.current = message.resumeToken;
       setCurrentUsername(message.username);
       saveStoredSession(message);
       return;
     }
-    if (isPlayerListPayload(message)) {
+    if (message.type === 'player_list') {
       setPlayers(message.players);
       if (message.room) setRoom(message.room);
       return;
     }
-    if (isUsernameErrorPayload(message)) {
+    if (message.type === 'username_error') {
       lastUsernameRef.current = '';
       resumeTokenRef.current = '';
       setCurrentUsername('');
@@ -92,7 +93,7 @@ const useGameConnection = (url) => {
     if (state !== null) setGameState(state);
   }, []);
 
-  const handleOpen = useCallback((socket) => {
+  const handleOpen = useCallback(/** @param {WebSocket} socket */ (socket) => {
     if (lastUsernameRef.current) {
       socket.send(
         buildUsernameMessage({
@@ -115,6 +116,7 @@ const useGameConnection = (url) => {
   });
 
   const sendUsername = useCallback(
+    /** @param {string} username */
     (username) => {
       const previousUsername = lastUsernameRef.current;
       if (
@@ -135,10 +137,12 @@ const useGameConnection = (url) => {
   );
 
   const startGame = useCallback(
+    /** @param {import('../../../shared/types.js').GameSettings} setup */
     (setup) => send(buildStartGameMessage(setup)),
     [send]
   );
   const selectGame = useCallback(
+    /** @param {Extract<ClientMessage, {type: 'select_game'}>['gameId']} gameId */
     (gameId) => send(buildGameSelectMessage(gameId)),
     [send]
   );
@@ -148,6 +152,7 @@ const useGameConnection = (url) => {
   const newGame = useCallback(() => send(NEW_GAME_MESSAGE), [send]);
 
   const submitAnswer = useCallback(
+    /** @param {string} message */
     (message) => {
       const sent = send(message);
       return sent;
@@ -155,30 +160,38 @@ const useGameConnection = (url) => {
     [send]
   );
   const sendGuess = useCallback(
+    /** @param {{id: string}} selection */
     (selection) => submitAnswer(buildGuessMessage(selection, roundIdRef.current)),
     [submitAnswer]
   );
   const sendMinesPick = useCallback(
+    /** @param {number} index @param {string} roundId */
     (index, roundId) => send(buildMinesPickMessage(index, roundId)),
     [send]
   );
   const sendTriviaAnswer = useCallback(
+    /** @param {string} answer */
     (answer) => submitAnswer(buildTriviaAnswerMessage(answer, roundIdRef.current)),
     [submitAnswer]
   );
   const sendColoursBet = useCallback(
+    /** @param {Partial<Record<import('../../../shared/types.js').Colour, string | number>>} bets */
     (bets) => send(buildColoursBetMessage(bets, roundIdRef.current)),
     [send]
   );
   const sendColoursChoice = useCallback(
+    /** @param {import('../../../shared/types.js').Colour} colour */
     (colour) => send(buildColoursChoiceMessage(colour, roundIdRef.current)),
     [send]
   );
 
   const actions = useMemo(
     () => ({
+      /** @param {Extract<ClientMessage, {type: 'vote_game'}>['gameId']} gameId */
       voteGame: gameId => send(buildVoteMessage(gameId)),
+      /** @param {Extract<ClientMessage, {type: 'choose_mode'}>['mode']} mode */
       chooseMode: mode => send(buildModeMessage(mode)),
+      /** @param {number} cents */
       setEntry: cents => send(buildEntryMessage(cents)),
       startSession: () => send(START_SESSION),
       endSession: () => send(END_SESSION),

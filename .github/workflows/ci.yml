@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node 24 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      SPOTIFY_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+      - run: npm ci
+      - run: npm --prefix client ci
+      - name: Type checks
+        run: npm run typecheck
+      - name: Server and setup tests
+        run: npm test
+      - name: Client tests
+        run: npm --prefix client test
+      - name: Production build
+        run: npm run build
+      - name: Desktop and mobile browser checks
+        if: runner.os == 'Linux'
+        run: npm run check:responsive
+      - name: Browser report and screenshots
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: responsive-report
+          path: artifacts/responsive/
+          if-no-files-found: ignore
+          retention-days: 14
