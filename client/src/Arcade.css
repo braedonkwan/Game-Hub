@@ -195,6 +195,7 @@
 
 .game-setup .vertical { max-width: 680px; gap: 13px; }
 .game-setup .game-artwork { height: 82px; width: 160px; }
+.game-setup .trivia-credits a { color: inherit; text-decoration: underline; }
 .game-setup .setup-summary, .app-shell .question-meta span {
     color: var(--accent);
     border-color: color-mix(in srgb, var(--accent) 25%, transparent);
@@ -642,8 +643,8 @@
 
 /* Two rows keep the complete catalog visible beside the room roster. */
 @media (min-width: 1100px) {
-    .theme-hub .hub-grid:has(> :nth-child(10)) {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+    .theme-hub .hub-grid:has(> :nth-child(12)) {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 10px;
     }
     .theme-hub .hub-grid .selection-box--game {
@@ -670,4 +671,6 @@
 .theme-hub .selection-box--liars_dice { --game-accent: #ffd084; --art-colour: #9a5339; }
 .theme-hub .selection-box--crash { --game-accent: #6cf4cf; --art-colour: #11625b; }
 .theme-hub .selection-box--rps_royale { --game-accent: #ff9ab8; --art-colour: #823562; }
+.theme-hub .selection-box--memory_royale { --game-accent: #cab5ff; --art-colour: #50368c; }
+.theme-hub .selection-box--colour_rush { --game-accent: #76f2d3; --art-colour: #145568; }
 .theme-hub .selection-box--in_between { --game-accent: #84dbff; --art-colour: #254997; }

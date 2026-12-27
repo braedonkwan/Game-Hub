@@ -53,12 +53,46 @@ test('In Between uses strict boundaries, ace low, double losses on posts and aut
     assert.deepEqual(m.players.map(p => p.score), [-6,0,0]);
 });
 
-test('Crash rejects early cash-outs and records the server multiplier', () => {
+test('Crash rejects early exits and ties server receipts in the same tenth', () => {
     const m = match('crash');
     const cash = { move: 'cash_out' };
     assert.equal(move(m, m.players[0], cash, -1), 'invalid');
     move(m, m.players[0], cash, 0);
     move(m, m.players[1], cash, 6000);
-    assert.deepEqual(m.players.map(p => p.score), [100,271,0]);
+    move(m, m.players[2], cash, 6099);
+    assert.deepEqual(m.players.map(p => p.score), [1,61,61]);
     assert.equal(expire(m), 'finish');
+});
+
+test('Crash displays the cumulative probability across the full flight', () => {
+    const { crashRisk } = require('../shared/crash.mjs');
+    assert.equal(crashRisk(0), 0);
+    assert.equal(crashRisk(1500), 0);
+    assert.equal(crashRisk(2000), 0);
+    assert.equal(crashRisk(8500), 0.5);
+    assert.equal(crashRisk(10000), 8 / 13);
+    assert.equal(crashRisk(15000), 1);
+    assert.equal(crashRisk(16000), 1);
+});
+
+test('Colour Rush rewards faster correct picks and gives zero on timeout', () => {
+    const m = createMatch('colour_rush', ['A','B','C'], 1, 'word');
+    beginRound(m);
+    m.ink = 'green';
+    m.word = 'blue';
+    move(m, m.players[0], { move: 'blue' }, 500);
+    move(m, m.players[1], { move: 'blue' }, 2000);
+    assert.equal(expire(m), 'finish');
+    assert.deepEqual(m.players.map(p => p.score), [900, 600, 0]);
+});
+
+test('Numeric memory rejects letters and keeps survivors tied if all time out', () => {
+    const m = createMatch('memory_royale', ['A','B'], 5, 'numbers');
+    beginRound(m);
+    assert.match(m.sequence, /^[0-9]{3}$/);
+    assert.equal(move(m, m.players[0], { move: m.sequence }), 'invalid');
+    m.memorizing = false;
+    assert.equal(move(m, m.players[0], { move: 'ABC' }), 'invalid');
+    assert.equal(expire(m), 'finish');
+    assert.deepEqual(m.players.map(p => p.score), [0, 0]);
 });

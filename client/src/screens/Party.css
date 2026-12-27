@@ -42,7 +42,8 @@
     width: 100%; padding-inline: 5px; min-width: 0; font-size: 1rem; white-space: normal;
 }
 .party-bid button:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.party-bid select {
+.party-rounds { width: 160px; }
+.party-rounds select, .party-bid select {
     display: block; width: 100%; min-height: 46px; margin-top: 5px; border: 1px solid var(--line);
     border-radius: 10px; text-align: center; background: var(--panel); color: white; font: inherit; font-size: 18px;
 }
@@ -56,6 +57,34 @@
 }
 .party-flight svg { width: 100%; display: block; }
 .party-flight strong { position: absolute; left: 6%; top: 8%; font-size: clamp(22px, 6vw, 38px); font-variant-numeric: tabular-nums; }
+.party-flight small { display: block; font-size: clamp(12px, 3vw, 16px); color: var(--muted); }
 @media (max-width: 400px) {
     .rps_royale .party-actions:has(> :nth-child(3)) button { font-size: .9rem; }
 }
+
+.party.colour_rush { --accent: #76f2d3; }
+.party .party-mode { width: min(100%, 280px); }
+.memory-sequence, .party-recall input {
+    display: block; margin: 10px auto; text-align: center;
+    font: bold clamp(24px, 7vw, 38px)/1.3 monospace; letter-spacing: .1em;
+}
+.party-recall { width: 100%; }
+.party-recall input {
+    width: 100%; background: #0a0921; border: 2px solid var(--accent);
+    color: white; border-radius: 12px; padding: 10px; font-size: 24px;
+}
+.rush-red { --ink: #ff717e; }
+.rush-blue { --ink: #65acff; }
+.rush-green { --ink: #51e59e; }
+.rush-yellow { --ink: #ffda58; }
+.rush-word {
+    font: 900 clamp(42px, 11vw, 72px)/1.35 system-ui; color: var(--ink);
+    text-transform: uppercase; background: #0a0921; width: 100%; border-radius: 16px;
+}
+.party .party-actions .rush-pick {
+    background: var(--ink); border: 0; border-radius: 14px; color: #101128;
+    min-height: 68px; font: 800 1.2rem system-ui; text-transform: capitalize;
+    cursor: pointer; touch-action: manipulation;
+}
+.rush-pick:enabled:active { transform: scale(.96); }
+.party .rush-pick:disabled { opacity: .6; cursor: default; }

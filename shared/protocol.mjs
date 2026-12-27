@@ -7,6 +7,8 @@ export const GAME_STATES = Object.freeze({
 });
 export const COLOUR_NAMES = Object.freeze(['red', 'orange', 'yellow', 'green', 'blue', 'purple']);
 export const ROOM_STARTING_BALANCE_CENTS = 0;
+export const DEFAULT_GAP_ROUNDS = 5;
+export const MAX_GAP_ROUNDS = 20;
 export const MINES_REWARD_CENTS = 500;
 export const COLOURS_GROSS_PAYOUT_MULTIPLIER = 6;
 
@@ -18,7 +20,7 @@ const token = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.t
 const number = (value) => typeof value === 'number' && Number.isFinite(value);
 /** @param {unknown} value @returns {value is number} */
 const integer = (value) => number(value) && Number.isInteger(value);
-/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat' | 'liars_dice' | 'crash' | 'rps_royale' | 'in_between'} */
+/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat' | 'liars_dice' | 'crash' | 'rps_royale' | 'in_between' | 'memory_royale' | 'colour_rush'} */
 const gameId = (value) => value === 'spotify' || value === 'trivia' || value === 'colours' || value === 'mines' || value === 'blackjack' || value === 'baccarat' || partyGame(value);
 /** @param {unknown} value @returns {value is string} */
 const username = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 24;
@@ -43,9 +45,14 @@ const bets = (value) => object(value) && Object.entries(value).every(([key, amou
 /** @param {unknown} value @returns {value is 'earn' | 'survival'} */
 export const roomMode = value => value === 'earn' || value === 'survival';
 
+export const RUSH_COLOURS = Object.freeze(['red', 'blue', 'green', 'yellow']);
+export const RUSH_MS = 5000;
+/** @param {unknown} value @returns {value is 'numbers' | 'alphanumeric' | 'ink' | 'word'} */
+export const partyMode = value => value === 'numbers' || value === 'alphanumeric' || value === 'ink' || value === 'word';
+
 export const setupFields = Object.freeze({
     decks: integer, shuffleEvery: integer, buyInCents: integer, maxRounds: integer, playlistId, guessSeconds: integer, category, difficulty,
-    type: questionType, betSeconds: integer,
+    partyMode, type: questionType, betSeconds: integer,
 });
 /** @typedef {(value: unknown) => boolean} Validator */
 /** @param {unknown} value @param {Record<string, Validator>} required @param {Record<string, Validator>} [optional] */
@@ -63,11 +70,12 @@ const move = value => value === 'hit' || value === 'stand';
 /** @param {unknown} value @returns {value is 'draw' | 'stand'} */
 const baccaratMove = value => value === 'draw' || value === 'stand';
 
-/** @param {unknown} value @returns {value is 'liars_dice' | 'crash' | 'rps_royale' | 'in_between'} */
-export const partyGame = value => value === 'liars_dice' || value === 'crash' || value === 'rps_royale' || value === 'in_between';
-/** @param {unknown} value @returns {value is 'challenge' | 'cash_out' | 'rock' | 'paper' | 'scissors' | 'pass' | 'bet1' | 'bet2' | 'bet3'} */
+/** @param {unknown} value @returns {value is 'liars_dice' | 'crash' | 'rps_royale' | 'in_between' | 'memory_royale' | 'colour_rush'} */
+export const partyGame = value => value === 'liars_dice' || value === 'crash' || value === 'rps_royale' || value === 'in_between' || value === 'memory_royale' || value === 'colour_rush';
+/** @param {unknown} value @returns {value is string} */
 const partyMove = value => typeof value === 'string' &&
-    ['challenge', 'cash_out', 'rock', 'paper', 'scissors', 'pass', 'bet1', 'bet2', 'bet3'].includes(value);
+    (/^[A-Z0-9]{3,22}$/.test(value) || RUSH_COLOURS.includes(value) ||
+    ['challenge', 'cash_out', 'rock', 'paper', 'scissors', 'pass', 'bet1', 'bet2', 'bet3'].includes(value));
 /** @param {unknown} value @returns {value is number} */
 const face = value => integer(value) && value >= 1 && value <= 6;
 /** @param {unknown} value @returns {value is number} */

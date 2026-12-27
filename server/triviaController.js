@@ -20,7 +20,9 @@ function createTriviaController({ game, triviaApi, jobs, canSendSetup, startSele
             (signal) => triviaApi.getTriviaSetupPayload({ signal, ...metadata }),
             send,
             { guard: () => canSendSetup(client, 'trivia'),
-                fail: (failure) => send(triviaApi.buildTriviaSetupPayload([], { error: error || failure.message })) });
+                fail: () => send(triviaApi.buildTriviaSetupPayload([], {
+                    error: error || 'Some categories are unavailable. General Knowledge also works offline.',
+                })) });
     }
     function startTriviaRound(predicate, options) {
         const payload = triviaApi.buildTriviaPayload({ trivia: game.trivia, round: game.rounds, total: game.maxRounds });
@@ -38,7 +40,7 @@ function createTriviaController({ game, triviaApi, jobs, canSendSetup, startSele
         const settings = validated || { category: game.trivia.category, difficulty: game.trivia.difficulty, type: game.trivia.type };
         jobs.invalidate();
         const extraQuestions = Math.min(history.size, rounds);
-        jobs.run('game', (signal) => triviaApi.loadTriviaQuestions(rounds, { ...settings, signal, extraQuestions }), (candidates) => {
+        jobs.run('game', (signal) => triviaApi.loadTriviaQuestions(rounds, { ...settings, signal, extraQuestions }, history), (candidates) => {
             const questions = selectTriviaQuestions(candidates, rounds, history);
             if (!questions.length) {
                 return resetToSetupWithError('No usable trivia questions found. Try fewer rounds or a broader topic or difficulty.');

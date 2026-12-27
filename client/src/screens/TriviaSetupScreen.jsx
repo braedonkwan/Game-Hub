@@ -150,6 +150,12 @@ const TriviaSetupScreen = ({ config, survival, players, onNewGame, onStart }) =>
         className="button"
       />
       {onNewGame && <button className="button button-small" disabled={isLocked} onClick={onNewGame}>Back to games</button>}
+      <small className="trivia-credits">
+        Questions from <a href="https://opentdb.com/" target="_blank" rel="noreferrer">OpenTDB</a>
+        {' '}(<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA</a>)
+        {' '}and <a href="https://the-trivia-api.com/" target="_blank" rel="noreferrer">The Trivia API</a>
+        {' '}(<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noreferrer">CC BY-NC</a>).
+      </small>
     </Screen>
   );
 };

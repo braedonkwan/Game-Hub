@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { createShoe } = require('./cardShoe');
-const { multiplier } = require('../shared/crash.mjs');
+const { DEFAULT_GAP_ROUNDS, RUSH_COLOURS, RUSH_MS } = require('../shared/protocol.mjs');
+const { exitScore } = require('../shared/crash.mjs');
 
 const throws = ['rock', 'paper', 'scissors'];
 const beats = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
@@ -34,13 +35,13 @@ function resolveThrows(players) {
     return win + ' beats ' + beats[win] + '.';
 }
 
-function createMatch(id, names) {
+function createMatch(id, names, maxRounds = DEFAULT_GAP_ROUNDS, partyMode) {
     const dice = id === 'liars_dice';
     const players = names.map(username => ({
         username, score: dice ? 5 : Number(id === 'rps_royale'), active: true,
         choice: null, result: '', dice: [],
     }));
-    const match = { id, players, round: 0, bid: null, current: dice ? players[0] : null,
+    const match = { id, players, maxRounds, partyMode, round: 0, bid: null, current: dice ? players[0] : null,
         cards: [], message: '', revealing: false };
     return match;
 }
@@ -55,6 +56,15 @@ function beginRound(m) {
         if (!p.active) { p.dice = []; p.result = 'Out'; continue; }
         p.result = '';
         if (m.id === 'liars_dice') p.dice = Array.from({ length: p.score }, () => 1 + crypto.randomInt(6));
+    }
+    if (m.id === 'memory_royale') {
+        const alphabet = m.partyMode === 'numbers' ? '0123456789' : '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        m.sequence = Array.from({ length: m.round + 2 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
+        m.memorizing = true;
+    }
+    if (m.id === 'colour_rush') {
+        m.word = RUSH_COLOURS[crypto.randomInt(4)];
+        m.ink = RUSH_COLOURS[crypto.randomInt(4)];
     }
     if (m.id === 'in_between') m.cards = dealGap();
 }
@@ -88,6 +98,27 @@ function diceTurn(m, command) {
 
 function resolveChoices(m) {
     const live = m.players.filter(p => p.active);
+    if (m.id === 'memory_royale') {
+        for (const p of live) {
+            p.active = p.choice === m.sequence;
+            if (p.active) p.score++;
+            p.result = p.active ? 'Correct' : p.choice ? 'Missed' : 'Time up';
+        }
+        const left = live.filter(p => p.active).length;
+        m.message = 'Sequence: ' + m.sequence + (left === 0 ? '. Remaining players tied.' : '');
+        return left <= 1 || m.round === 20 ? 'finish' : 'reveal';
+    }
+    if (m.id === 'colour_rush') {
+        const target = m[m.partyMode];
+        m.message = (m.partyMode === 'ink' ? 'Ink' : 'Word') + ' was ' + target + '.';
+        for (const p of live) {
+            const points = p.choice === target ? Math.max(1, Math.ceil((RUSH_MS - p.elapsed) / 5)) : 0;
+            p.score += points;
+            p.result = points ? '+' + points + ' in ' + (p.elapsed / 1000).toFixed(2) + 's' :
+                p.choice ? 'Picked ' + p.choice : 'Time up';
+        }
+        return m.round === m.maxRounds ? 'finish' : 'reveal';
+    }
     if (m.id === 'rps_royale') {
         for (const p of live) {
             p.choice ??= throws[crypto.randomInt(3)];
@@ -106,7 +137,7 @@ function resolveChoices(m) {
         p.score += delta;
         p.result = stake ? (delta > 0 ? '+' : '') + delta + ' pts' : 'Pass';
     }
-    return m.round === 5 ? 'finish' : 'reveal';
+    return m.round === m.maxRounds ? 'finish' : 'reveal';
 }
 
 function move(m, player, command, elapsed) {
@@ -114,7 +145,13 @@ function move(m, player, command, elapsed) {
     const choice = command.move;
     if (m.id === 'crash') {
         if (choice !== 'cash_out' || elapsed < 0) return 'invalid';
-        player.score = multiplier(elapsed);
+        player.score = exitScore(elapsed);
+    } else if (m.id === 'memory_royale') {
+        if (m.memorizing || choice?.length !== m.sequence.length ||
+            !(m.partyMode === 'numbers' ? /^[0-9]+$/ : /^[A-Z0-9]+$/).test(choice)) return 'invalid';
+    } else if (m.id === 'colour_rush') {
+        if (!RUSH_COLOURS.includes(choice) || elapsed < 0 || elapsed >= RUSH_MS) return 'invalid';
+        player.elapsed = elapsed;
     } else if (m.id === 'rps_royale' ? !throws.includes(choice) :
         !['pass', 'bet1', 'bet2', 'bet3'].includes(choice)) return 'invalid';
     player.choice = choice;

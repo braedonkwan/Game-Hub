@@ -42,6 +42,19 @@ const GameArtwork = ({ game = 'hub', className = '' }) => (
         <g fontSize="61" fontFamily="Segoe UI Emoji, sans-serif" fill="#ffcc77" textAnchor="middle">
           <text x="57" y="105">✊</text><text x="120" y="75">✋</text><text x="183" y="105">✌️</text>
         </g>
+      ) : game === 'memory_royale' ? (
+        <g transform="rotate(-8 120 80)" textAnchor="middle" fontSize="46" fontWeight="900">
+          {['7','A','?'].map((symbol,i) => <g key={symbol} transform={'translate(' + (14 + i*73) + ' 36)'}>
+            <rect width="65" height="88" rx="14" fill={i === 2 ? '#ffc776' : '#e5dbff'} />
+            <text x="32" y="60" fill="#392460">{symbol}</text>
+          </g>)}
+        </g>
+      ) : game === 'colour_rush' ? (
+        <g transform="rotate(10 120 80)">
+          {['#ff717e','#65acff','#51e59e','#ffda58'].map((fill,i) =>
+            <rect key={fill} x={51 + i%2*73} y={11 + Math.floor(i/2)*73} width="65" height="65" rx="17" fill={fill} />)}
+          <path d="M113 68l14 62 12-18 23 22 11-12-22-21 20-9Z" fill="white" stroke="#172449" strokeWidth="5" strokeLinejoin="round"/>
+        </g>
       ) : game === 'in_between' ? (
         <g textAnchor="middle" fontSize="46" fontWeight="bold">
           {['2','?','K'].map((rank, i) => <g key={rank} transform={'translate(' + (7 + i * 77) + ' ' + (i === 1 ? 15 : 37) + ')'}>

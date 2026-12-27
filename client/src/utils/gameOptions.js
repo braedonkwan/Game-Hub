@@ -1,18 +1,14 @@
-import {
-  findAnswerOptionByKey,
-  getOptionLabel,
-  getOptionShortcutKeys,
-} from './answerOptions';
+import { findAnswerOptionByKey } from './answerOptions';
 
 export const buildGameOptions = (games) =>
   (Array.isArray(games) ? games : []).map((game, index) => {
-    const label = index < 10 ? String.fromCharCode(65 + index) : getOptionLabel(index);
+    const label = String.fromCharCode(65 + index);
     return {
       ...game,
       label,
       eyebrow: game.tag ? `${label} - ${game.tag}` : label,
       isAvailable: game.available !== false,
-      shortcutKeys: index < 10 ? [label.toLowerCase(), String((index + 1) % 10)] : getOptionShortcutKeys(index),
+      shortcutKeys: index < 10 ? [label.toLowerCase(), String((index + 1) % 10)] : [label.toLowerCase()],
     };
   });
 

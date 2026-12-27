@@ -3,6 +3,20 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { decodeHtml, shuffleArray } = require('./utils');
 const { randomUUID } = require('node:crypto');
 const { TriviaError, parseRetryAfter, triviaRateLimitError } = require('./triviaErrors');
+const generalKnowledge = require('./generalKnowledge.json');
+const { additionalRequests, fallbackCategories } = require('./triviaSources');
+
+const GENERAL = { id: 9, name: 'General Knowledge' };
+// Each row is a prompt followed by either a truth value or the correct choice and three distractors.
+const localQuestions = Object.entries(generalKnowledge).flatMap(([difficulty, rows]) =>
+    rows.map(([question, answer, ...others]) => {
+        const boolean = typeof answer === 'boolean';
+        return {
+            category: GENERAL.name, difficulty, question, type: boolean ? 'boolean' : 'multiple',
+            correctAnswer: boolean ? (answer ? 'True' : 'False') : answer,
+            incorrectAnswers: boolean ? [answer ? 'False' : 'True'] : others,
+        };
+    }));
 
 const TRIVIA_MIN_ROUNDS = 1;
 const TRIVIA_MAX_ROUNDS = 20;
@@ -119,7 +133,8 @@ const buildTriviaSetupPayload = (categories = [], overrides = {}) => {
         guessSecondsDefault: TRIVIA_DEFAULT_GUESS_SECONDS,
         guessSecondsMin: TRIVIA_MIN_GUESS_SECONDS,
         guessSecondsMax: TRIVIA_MAX_GUESS_SECONDS,
-        categories,
+        categories: !categories.length ? fallbackCategories :
+            categories.some(entry => entry.id === GENERAL.id) ? categories : [GENERAL, ...categories],
         difficulties: TRIVIA_DIFFICULTIES,
         types: TRIVIA_TYPES,
         defaultCategory: TRIVIA_DEFAULT_CATEGORY,
@@ -228,14 +243,16 @@ const buildTriviaPayload = ({ trivia, round, total }) => {
     return trivia.currentPayload;
 };
 
-const triviaKey = text => text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+const answerKey = text => text.normalize('NFC').trim().replace(/\s+/g, ' ')
+    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').toLowerCase();
+const triviaKey = text => answerKey(text).replace(/\s*[?.!]+$/, '');
 
 function selectTriviaQuestions(candidates, rounds, history) {
     const unique = new Map();
     for (const candidate of candidates) {
         const key = triviaKey(candidate.question);
         if (!key || unique.has(key)) continue;
-        const answers = [candidate.correctAnswer, ...candidate.incorrectAnswers].map(triviaKey);
+        const answers = [candidate.correctAnswer, ...candidate.incorrectAnswers].map(answerKey);
         if (answers.length < 2 || answers.includes('') || new Set(answers).size !== answers.length) continue;
         unique.set(key, candidate);
     }
@@ -245,7 +262,34 @@ function selectTriviaQuestions(candidates, rounds, history) {
     return shuffleArray(keys.slice(0, rounds).map(key => unique.get(key)));
 }
 
-async function loadTriviaQuestions(amount, { category, difficulty, type, signal, extraQuestions = 0 } = {}) {
+async function loadTriviaQuestions(amount, settings = {}, history = new Map()) {
+    const category = normalizeTriviaCategory(settings.category);
+    const type = normalizeTriviaType(settings.type);
+    const difficulty = normalizeTriviaDifficulty(settings.difficulty);
+    const { signal, extraQuestions = 0 } = settings;
+    signal?.throwIfAborted();
+    const limit = Math.min(50, amount + extraQuestions);
+    const results = await Promise.allSettled([
+        fetchTriviaQuestions(amount, settings),
+        ...additionalRequests({ category, difficulty, type, limit, signal }),
+    ]);
+    signal?.throwIfAborted();
+    const remote = results.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+    if (category !== null && category !== GENERAL.id) {
+        if (!remote.length && results[0].status === 'rejected') throw results[0].reason;
+        return remote;
+    }
+    const local = localQuestions.filter(q => q.type === type && (!difficulty || difficulty === q.difficulty));
+    if (!remote.length) return local;
+    // Sample roughly one local batch for General Knowledge, less for Any Category.
+    const fresh = selectTriviaQuestions(remote, remote.length, history)
+        .filter(q => !history.has(triviaKey(q.question)));
+    const sampleSize = Math.max(amount - fresh.length, Math.ceil(limit / (category === null ? 4 : 1)));
+    const seen = new Set(fresh.map(q => triviaKey(q.question)));
+    return [...remote, ...selectTriviaQuestions(local.filter(q => !seen.has(triviaKey(q.question))), sampleSize, history)];
+}
+
+async function fetchTriviaQuestions(amount, { category, difficulty, type, signal, extraQuestions = 0 } = {}) {
     const count = Math.min(Math.max(amount, TRIVIA_MIN_ROUNDS), TRIVIA_MAX_ROUNDS);
     const normalizedCategory = normalizeTriviaCategory(category);
     const normalizedDifficulty = normalizeTriviaDifficulty(difficulty);
@@ -301,8 +345,10 @@ module.exports = {
     buildTriviaPayload,
     createTriviaState,
     getTriviaSetupPayload,
+    fetchTriviaQuestions,
     loadTriviaQuestions,
     selectTriviaQuestions,
+    triviaKey: triviaKey,
     triviaKey,
     normalizeTriviaCategory,
     normalizeTriviaDifficulty,

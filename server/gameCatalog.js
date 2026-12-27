@@ -10,11 +10,15 @@ const PARTY_GAMES = [
     { id: 'liars_dice', name: "Liar's Dice", tag: 'Bluff', badge: 'LD',
         description: 'Raise the bid or call a bluff. Keep your last die.' },
     { id: 'crash', name: 'Crash', tag: 'Timing', badge: 'X',
-        description: 'Cash out before the crash. Highest safe multiplier wins.' },
+        description: 'Cash out before the crash. Last safe exit wins.' },
     { id: 'rps_royale', name: 'Rock Paper Scissors Royale', tag: 'Survival', badge: 'RPS',
         description: 'Lock in your throw and survive the knockout rounds.' },
     { id: 'in_between', name: 'In Between', tag: 'Cards', badge: 'IB',
-        description: 'Bet on the middle card. Build the highest score in five deals.' },
+        description: 'Bet on the middle card. Highest total wins the pot.' },
+    { id: 'memory_royale', name: 'Memory Royale', tag: 'Recall', badge: 'MR',
+        description: 'Recall a longer sequence each round. Last player standing wins.' },
+    { id: 'colour_rush', name: 'Colour Rush', tag: 'Speed', badge: 'CR',
+        description: 'Match the ink or read the word. Faster picks score more.' },
 ];
 
 const GAME_CATALOG = [

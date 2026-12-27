@@ -32,3 +32,38 @@ test.each([
   fireEvent.click(screen.getByRole('button', { name: label }));
   expect(partyMove).toHaveBeenCalledWith(choice, 'turn');
 });
+
+test('In Between defaults to five rounds and sends the chosen pot length', () => {
+  const startGame = vi.fn();
+  render(<PartySetup data={{ gameId: 'in_between' }} players={players} actions={{ startGame }} />);
+  const rounds = screen.getByLabelText('Rounds per pot');
+  expect(rounds.value).toBe('5');
+  fireEvent.change(rounds, { target: { value: '8' } });
+  fireEvent.click(screen.getByText('Start game'));
+  expect(startGame).toHaveBeenCalledWith({ buyInCents: 0, maxRounds: 8 });
+});
+
+test('Crash shows the cumulative probability at ten seconds', () => {
+  render(<PartyRound data={{ ...data, gameId: 'crash', serverSentAt: 10100 }} canMove username="Alex" actions={{}} />);
+  expect(screen.getByText('Cumulative crash chance')).toBeTruthy();
+  expect(screen.getByText('61.5%')).toBeTruthy();
+});
+
+test('Memory Royale preserves leading zeros and normalizes letters', () => {
+  const partyMove = vi.fn();
+  render(<PartyRound data={{ ...data, gameId: 'memory_royale', partyMode: 'alphanumeric' }}
+    canMove username="Alex" actions={{ partyMove }} />);
+  fireEvent.change(screen.getByLabelText('Recall 3 characters'), { target: { value: '0a7' } });
+  fireEvent.click(screen.getByText('Lock in'));
+  expect(partyMove).toHaveBeenCalledWith('0A7', 'turn');
+});
+
+test('Colour Rush shows the ink and sends the clicked colour', () => {
+  const partyMove = vi.fn();
+  render(<PartyRound data={{ ...data, gameId: 'colour_rush', partyMode: 'ink', word: 'blue', ink: 'red' }}
+    canMove username="Alex" actions={{ partyMove }} />);
+  expect(screen.getByLabelText('blue in red').classList.contains('rush-red')).toBe(true);
+  expect(screen.getAllByRole('button')).toHaveLength(4);
+  fireEvent.click(screen.getByRole('button', { name: /red/i }));
+  expect(partyMove).toHaveBeenCalledWith('red', 'turn');
+});

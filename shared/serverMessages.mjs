@@ -1,4 +1,4 @@
-import { GAME_STATES, partyGame, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, colour, matches } from './protocol.mjs';
+import { GAME_STATES, partyGame, partyMode, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, colour, matches } from './protocol.mjs';
 
 /** @typedef {(value: unknown) => boolean} Validator */
 /** @param {unknown} value @returns {value is string} */
@@ -82,7 +82,7 @@ const colourBetResult = shape({ stakes: list(colourStake), totalCents: count, pa
 const player = shape({ id: count, username: text, isLeader: boolean, isConnected: boolean, state, status: text }, {
     balanceCents: count, entryCents: count, spectating: boolean, vote: gameId, scoreboardReady: nullable(boolean),
 });
-const gameChanges = shape({}, { liars_dice: integer, crash: integer, rps_royale: integer, in_between: integer, spotify: integer, trivia: integer, blackjack: integer, baccarat: integer, mines: integer, colours: integer });
+const gameChanges = shape({}, { liars_dice: integer, crash: integer, rps_royale: integer, in_between: integer, memory_royale: integer, colour_rush: integer, spotify: integer, trivia: integer, blackjack: integer, baccarat: integer, mines: integer, colours: integer });
 const standing = shape({ username, balanceCents: count, openingCents: count, committedCents: count, byGame: gameChanges }, {});
 const room = shape({ mode: nullable(roomMode), running: boolean }, {
     setupName: text, table: list(standing), standings: list(standing), winner: nullable(username), summary: text,
@@ -111,7 +111,7 @@ export const serverEventDefinitions = Object.freeze({
         state, gameId: partyGame, roundId: token, round: count, potCents: count, players: list(partyPlayer, 2),
         current: nullable(username), bid: nullable(diceBid), cards: list(text), message: text,
         revealing: boolean, startedAt: number, deadlineAt: number, serverSentAt: number,
-    }, optional: { error: text } },
+    }, optional: { error: text, maxRounds: count, partyMode, sequence: token, ink: colour, word: colour } },
     blackjack_setup: { required: { state }, optional: { error: text } },
     blackjack_round: cardRound,
     baccarat_setup: { required: { state }, optional: { error: text } },

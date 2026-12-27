@@ -204,7 +204,7 @@ test('Blackjack keeps the hole card private, settles the pot and shuffles on sch
     assert.deepEqual(third.hands[0].cards, first.hands[0].cards);
 });
 
-async function startParty(t, gameId, timings = {}) {
+async function startParty(t, gameId, timings = {}, settings = {}) {
     const wallet = fundedWallet(['Host', 'Guest'], 1000);
     const { connect } = await room(t, { wallet, timings: { partyRevealMs: 10, ...timings } });
     const host = await connect('Host');
@@ -212,7 +212,7 @@ async function startParty(t, gameId, timings = {}) {
     const guest = await connect('Guest');
     host.send({ type: 'select_game', gameId });
     await host.wait(m => m.type === 'party_setup' && m.gameId === gameId);
-    host.send({ type: 'start_game', settings: { buyInCents: 100 } });
+    host.send({ type: 'start_game', settings: { buyInCents: 100, ...settings } });
     const snapshot = m => m.type === 'party_round' && m.gameId === gameId;
     const first = await host.wait(snapshot);
     const play = (peer, turn, move) => peer.send({ type: 'party_move', roundId: turn.roundId, move });
@@ -268,6 +268,18 @@ test('Royale conceals throws through reconnect, settles once and supports replay
     await guest.wait(m => m.type === 'protocol_error');
 });
 
+test('In Between settles a one-round pot and replays with the same limit', async t => {
+    const { host, guest, snapshot, first, play } = await startParty(t, 'in_between', {}, { maxRounds: 1 });
+    assert.equal(first.maxRounds, 1);
+    play(host, first, 'pass');
+    play(guest, first, 'pass');
+    const final = await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
+    assert.deepEqual(final.players.map(p => p.payoutCents), [100, 100]);
+    host.send({ type: 'play_again' });
+    const replay = await host.wait(m => snapshot(m) && m.roundId !== first.roundId && m.state === GAME_STATES.SELECT_ANSWER);
+    assert.equal(replay.maxRounds, 1);
+});
+
 test('In Between conceals the deal and stakes, then splits a five-deal tie', async t => {
     const { host, guest, wallet, snapshot, first, play } = await startParty(t, 'in_between');
     let turn = first;
@@ -284,6 +296,21 @@ test('In Between conceals the deal and stakes, then splits a five-deal tie', asy
         else assert.deepEqual(reveal.players.map(p => p.payoutCents), [100, 100]);
     }
     assert.equal(wallet.balance('Host'), 1000);
+});
+
+test('Crash keeps safe exits private when a spectator joins', async t => {
+    const { host, connect, snapshot, first, play } = await startParty(t, 'crash',
+        { crashCountdownMs: 0, crashFlightMs: 5000 });
+    play(host, first, 'cash_out');
+    await host.wait(m => snapshot(m) && m.players[0].locked);
+    const observer = await connect('Observer');
+    const flight = await observer.wait(snapshot);
+    assert.equal(flight.players[0].score, 0);
+    assert.equal(flight.players[0].locked, false);
+    const roster = await observer.wait(m => m.type === 'player_list');
+    const [hostPlayer, guestPlayer] = roster.players;
+    assert.equal(hostPlayer.status, guestPlayer.status);
+    assert.equal(hostPlayer.state, guestPlayer.state);
 });
 
 test('Crash hides the cutoff, pays a safe exit and refunds a missed flight', async t => {
@@ -1576,3 +1603,42 @@ test('guest votes are advisory, survive a handoff and clear between selections',
     await resumed.wait(m => m.type === 'game_list');
     await resumed.wait(m => vote(undefined)(m) && !m.room.setupName);
 });
+
+test('Memory Royale hides the sequence, grows it and eliminates a miss', async t => {
+    const { host, guest, snapshot, first, play } = await startParty(t, 'memory_royale',
+        { memoryPreviewMs: 80 }, { partyMode: 'alphanumeric' });
+    assert.match(first.sequence, /^[0-9A-Z]{3}$/);
+    assert.equal(first.state, GAME_STATES.WAITING);
+    const recall = await host.wait(m => snapshot(m) && m.state === GAME_STATES.SELECT_ANSWER);
+    assert.equal(recall.sequence, undefined);
+    play(host, recall, first.sequence);
+    const pending = await guest.wait(m => snapshot(m) && m.players[0].locked);
+    assert.equal(pending.players[0].result, '');
+    play(guest, recall, first.sequence);
+    const next = await host.wait(m => snapshot(m) && m.round === 2);
+    assert.equal(next.sequence.length, 4);
+    const second = await host.wait(m => snapshot(m) && m.state === GAME_STATES.SELECT_ANSWER);
+    play(host, second, next.sequence);
+    play(guest, second, next.sequence === '0000' ? '1111' : '0000');
+    const final = await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
+    assert.equal(final.players[0].payoutCents, 200);
+    assert.equal(final.players[1].active, false);
+});
+
+for (const partyMode of ['ink', 'word']) {
+    test('Colour Rush scores ' + partyMode + ' and keeps settings on replay', async t => {
+        const { host, guest, snapshot, first, play } = await startParty(t, 'colour_rush', {},
+            { partyMode, maxRounds: 1 });
+        const answer = first[partyMode];
+        play(host, first, answer);
+        play(guest, first, answer === 'red' ? 'green' : 'red');
+        const final = await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
+        assert.ok(final.players[0].score > 0 && final.players[0].score <= 1000);
+        assert.equal(final.players[1].score, 0);
+        assert.equal(final.players[0].payoutCents, 200);
+        host.send({ type: 'play_again' });
+        const replay = await host.wait(snapshot);
+        assert.equal(replay.partyMode, partyMode);
+        assert.equal(replay.maxRounds, 1);
+    });
+}

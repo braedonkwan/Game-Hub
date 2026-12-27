@@ -69,7 +69,7 @@ const GameSelectScreen = ({ games, survival, voting = false, onSelect, players =
         </div>
         <div className="hub-main">
           {gameOptions.length > 0 && !voting ? (
-            <ControlHint className="hub-shortcut-hint" keyboard={gameOptions.length === 10 ? 'Press A–J or 1–9 and 0 to pick a game.' : `Press A-D or 1-${Math.max(4, gameOptions.length)} to pick a game.`} touch="Tap a game to get everyone started." />
+            <ControlHint className="hub-shortcut-hint" keyboard={gameOptions.length >= 10 ? 'Press A-' + gameOptions.at(-1).label + ' or use 1-9 and 0 for the first ten games.' : `Press A-D or 1-${Math.max(4, gameOptions.length)} to pick a game.`} touch="Tap a game to get everyone started." />
           ) : null}
           <div className="grid hub-grid">
             {gameOptions.length === 0 ? (

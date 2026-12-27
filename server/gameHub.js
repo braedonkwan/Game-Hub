@@ -203,6 +203,14 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
         clearRoundTimeout, setRoundTimeout, timings, wallet, session, settleGame, checkSessionWinner, updateClientState });
     function buildPlayerListPayload() {
         const roster = createPlayerListPayload(clients, isActiveClient, wallet);
+        // Roster refreshes (including reconnects) must not reveal private exits.
+        if (game.activeGameId === 'crash' && game.phase === SELECT_ANSWER) {
+            for (const player of roster.players) {
+                if (!player.username || !activeMode().hasPlayer(player.username)) continue;
+                player.state = SELECT_ANSWER;
+                if (player.isConnected) player.status = 'In flight';
+            }
+        }
         if (game.phase === SELECT_GAME) {
             for (const player of roster.players) {
                 const vote = clients.get(player.id)?.vote;

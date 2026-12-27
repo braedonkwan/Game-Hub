@@ -96,7 +96,7 @@ export interface GameModeContext {
     colours: ReturnType<typeof import('./coloursController.js').createColoursController>;
     blackjack: GameController;
     baccarat: GameController;
-    partyModes: Record<'liars_dice' | 'crash' | 'rps_royale' | 'in_between', GameController>;
+    partyModes: Record<'liars_dice' | 'crash' | 'rps_royale' | 'in_between' | 'memory_royale' | 'colour_rush', GameController>;
     mines: ReturnType<typeof import('./minesController.js').createMinesController>;
     isActiveClient: ClientPredicate;
     isConnectedParticipant: ClientPredicate;
