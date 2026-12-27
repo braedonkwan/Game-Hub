@@ -40,8 +40,6 @@ test('applyResumeHandoff transfers reconnecting player state and closes old sock
     const existingClient = {
         id: 4,
         state: 5,
-        answer: { name: 'Song' },
-        answerTime: 1234,
         gameleader: true,
         ws: {
             close: (...args) => closeCalls.push(args),
@@ -50,8 +48,6 @@ test('applyResumeHandoff transfers reconnecting player state and closes old sock
     const newClient = {
         id: 9,
         state: 1,
-        answer: null,
-        answerTime: 0,
         gameleader: false,
     };
     const clients = new Map([
@@ -78,8 +74,6 @@ test('applyResumeHandoff transfers reconnecting player state and closes old sock
     assert.equal(existingClient.gameleader, false);
     assert.equal(newClient.gameleader, true);
     assert.equal(newClient.state, 5);
-    assert.deepEqual(newClient.answer, { name: 'Song' });
-    assert.equal(newClient.answerTime, 1234);
     assert.deepEqual(scoreboard, {
         9: { username: 'Ada', score: 500, streak: 2 },
     });
@@ -92,8 +86,6 @@ test('applyResumeHandoff leaves score and socket alone when absent', () => {
     const existingClient = {
         id: 4,
         state: 5,
-        answer: 'answer',
-        answerTime: 20,
         gameleader: false,
         ws: { close: () => assert.fail('socket should not close') },
     };
@@ -118,7 +110,5 @@ test('applyResumeHandoff leaves score and socket alone when absent', () => {
     assert.deepEqual(scoreboard, {});
     assert.equal(newClient.gameleader, false);
     assert.equal(newClient.state, 5);
-    assert.equal(newClient.answer, 'answer');
-    assert.equal(newClient.answerTime, 20);
     assert.equal(clients.has(4), false);
 });

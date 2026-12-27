@@ -26,6 +26,7 @@ export function MinesSetup({ data, players, survival, onStart, onNewGame }) {
         <li>Hit the mine and you lose this board’s earnings. Everyone else banks theirs and moves to a fresh board.</li>
         </>}
         <li>Each board starts with a shuffled turn order. Take turns in that order until someone hits the mine.</li>
+        <li>Pass once per match to skip your turn without opening a square. Your pass carries across boards.</li>
         <li>After {data.turnSeconds} seconds, a random square opens for you.</li>
       </ol>
       {survival && <BuyIn bet={bet} mines />}
@@ -49,9 +50,9 @@ function Gem() {
   );
 }
 
-export function MinesRound({ data, username, canPick, onPick, replayActions }) {
+export function MinesRound({ data, username, canPick, onPick, onPass, replayActions }) {
   const { roundId, round, size, current, safe, hit, winner, players, out,
-    lastPlayer, automatic, serverSentAt, deadlineAt, balances, potCents, lastLossCents, error } = data;
+    lastPlayer, automatic, passed, serverSentAt, deadlineAt, balances, potCents, lastLossCents, error } = data;
   const [pending, setPending] = useState(null);
   const clock = useServerClock({ serverSentAt, deadlineAt, snapshotId: roundId, enabled: !winner });
   const seconds = Math.ceil(getRemainingMs({ serverSentAt, deadlineAt, ...clock }) / 1000);
@@ -62,10 +63,11 @@ export function MinesRound({ data, username, canPick, onPick, replayActions }) {
     : mineHit ? lastPlayer + ' is out!'
     : canPick ? 'Pick a square' : current + '\u2019s turn';
   const last = mineHit ? hit : safe.at(-1);
-  const result = lastPlayer
+  const result = passed ? lastPlayer + ' passed.' : lastPlayer
     ? lastPlayer + (automatic ? ' auto-picked ' : ' picked ') + (last + 1) + (mineHit ? ' \u00b7 Mine!' : ' \u00b7 Safe')
     : 'One hidden mine. Last player wins.';
-  const pendingCash = balances.find(player => isMe(player.username))?.winningsCents ?? 0;
+  const self = balances.find(player => isMe(player.username));
+  const pendingCash = self?.winningsCents ?? 0;
   const locked = !canPick || !current || pending === data || !seconds;
 
   return (
@@ -80,7 +82,7 @@ export function MinesRound({ data, username, canPick, onPick, replayActions }) {
         <h1 className="title">{prompt}</h1>
         <div>
           {result}
-          {!potCents && lastPlayer && (!mineHit || lastLossCents > 0) &&
+          {!potCents && !passed && lastPlayer && (!mineHit || lastLossCents > 0) &&
             <strong className="mine-change"> {formatCurrency(mineHit ? -lastLossCents : MINES_REWARD_CENTS, { signed: true })}</strong>}
         </div>
       </div>
@@ -89,6 +91,12 @@ export function MinesRound({ data, username, canPick, onPick, replayActions }) {
         <span>Safe pick <b>+{formatCurrency(MINES_REWARD_CENTS)}</b></span>
         <span>At risk <b>{formatCurrency(pendingCash)}</b></span>
         </>}
+        {!winner && players.some(isMe) && (
+          <button type="button" className="mine-pass" disabled={locked || self?.passUsed}
+            onClick={() => { if (onPass(roundId)) setPending(data); }}>
+            {self?.passUsed ? 'Pass used' : 'Pass (1)'}
+          </button>
+        )}
       </div>
       {error && <div className="error-text" role="alert">{error}</div>}
       <div className="mine-grid" role="group" aria-label="Minefield" key={round}>
@@ -119,12 +127,13 @@ export function MinesRound({ data, username, canPick, onPick, replayActions }) {
       <section className="mine-order">
         <strong>Turn order and balances</strong>
         <ol>
-          {balances.map(({ username: name, balanceCents, winningsCents }) => (
+          {balances.map(({ username: name, balanceCents, winningsCents, passUsed }) => (
             <li key={name} aria-current={current === name ? 'step' : undefined}>
               <span>
                 {name}{isMe(name) && ' (you)'}
                 {current === name && ' \u00b7 Picking'}
                 {current && players[1] === name && ' \u00b7 Up next'}
+                {passUsed && !winner && !out.includes(name) && ' · Passed'}
                 {out.includes(name) && ' \u00b7 Out'}
                 {winner === name && ' \u00b7 Winner'}
               </span>

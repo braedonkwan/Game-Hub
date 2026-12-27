@@ -1,15 +1,5 @@
 import { validateServerMessage } from '../../../shared/serverMessages.mjs';
-import {
-  GAME_STATES,
-  isGameListPayload,
-  isColoursRoundPayload,
-  isColoursSetupPayload,
-  isPlaylistPayload,
-  isScoreboardPayload,
-  isSelectionPayload,
-  isTriviaQuestionPayload,
-  isTriviaSetupPayload,
-} from './gameState.js';
+import { GAME_STATES } from './gameState.js';
 
 export const CONNECT_TIMEOUT_MS = 20000;
 export const INITIAL_RECONNECT_DELAY = 1000;
@@ -103,24 +93,19 @@ export const parseSocketMessage = (data) => {
   }
 };
 
-export const deriveStateFromPayload = (payload) => {
-  if (isGameListPayload(payload)) return GAME_STATES.SELECT_GAME;
-  if (
-    isTriviaSetupPayload(payload) ||
-    isColoursSetupPayload(payload) ||
-    isPlaylistPayload(payload)
-  ) {
-    return GAME_STATES.SETUP;
+// parseSocketMessage has already validated the event and its fields.
+export const deriveStateFromPayload = payload => {
+  switch (payload?.type) {
+    case 'game_list': return GAME_STATES.SELECT_GAME;
+    case 'trivia_setup':
+    case 'colours_setup':
+    case 'playlist_list': return GAME_STATES.SETUP;
+    case 'trivia_question':
+    case 'spotify_question': return GAME_STATES.SELECT_ANSWER;
+    case 'round_waiting': return GAME_STATES.WAITING;
+    case 'colours_round':
+      return payload.canBet || payload.canChooseColour ? GAME_STATES.SELECT_ANSWER : GAME_STATES.WAITING;
+    case 'scoreboard': return GAME_STATES.SCOREBOARD;
+    default: return null;
   }
-  if (isTriviaQuestionPayload(payload) || isSelectionPayload(payload)) {
-    return GAME_STATES.SELECT_ANSWER;
-  }
-  if (payload?.type === 'round_waiting') return GAME_STATES.WAITING;
-  if (isColoursRoundPayload(payload)) {
-    return payload.canBet || payload.canChooseColour
-      ? GAME_STATES.SELECT_ANSWER
-      : GAME_STATES.WAITING;
-  }
-  if (isScoreboardPayload(payload)) return GAME_STATES.SCOREBOARD;
-  return null;
 };

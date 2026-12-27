@@ -8,8 +8,6 @@ const createClientRecord = ({ id, ws, state = GAME_STATES.SET_USERNAME }) => ({
     state,
     username: '',
     resumeToken: '',
-    answer: null,
-    answerTime: 0,
     gameleader: false,
     disconnectedAt: null,
     reconnectCleanup: null,

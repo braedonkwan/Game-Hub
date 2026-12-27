@@ -3,8 +3,7 @@ const { shuffleArray } = require('./utils');
 
 const cleanTrackName = (name) => name.replace(/\s(?:\(feat\..*|\(with.*)/i, '');
 
-const selectionKey = (selection) =>
-    `${selection?.name || ''}::${selection?.artists || ''}`;
+const selectionKey = ({ name, artists }) => JSON.stringify([name, artists]);
 
 const toSelection = (track) => ({
     name: cleanTrackName(track.name),
@@ -16,31 +15,32 @@ async function songSelection(playlist, current) {
         throw new Error('No track currently playing. Start Spotify playback and try again.');
     }
 
-    const seen = new Set([selectionKey(toSelection(current))]);
+    const currentTrack = toSelection(current);
+    const seen = new Set([selectionKey(currentTrack)]);
     const decoys = [];
-    playlist.forEach((track) => {
-        if (!track?.id || seen.has(selectionKey(toSelection(track)))) {
-            return;
-        }
-        seen.add(selectionKey(toSelection(track)));
-        decoys.push(track);
-    });
+    for (const track of playlist) {
+        if (!track?.id || track.id === current.id) continue;
+        const selection = toSelection(track);
+        const key = selectionKey(selection);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        decoys.push(selection);
+    }
 
     if (decoys.length < 3) {
         throw new Error('Playlist must have at least 4 unique tracks.');
     }
 
-    const answer = { id: randomUUID(), ...toSelection(current) };
+    const answer = { id: randomUUID(), ...currentTrack };
     const options = shuffleArray([answer, ...shuffleArray(decoys).slice(0, 3)
-        .map((track) => ({ id: randomUUID(), ...toSelection(track) }))]);
+        .map(selection => ({ id: randomUUID(), ...selection }))]);
     return {
         payload: { type: 'spotify_question', gameId: 'spotify', options },
         correctOptionId: answer.id,
-        currentTrack: toSelection(current),
+        currentTrack,
     };
 }
 
 module.exports = {
-    selectionKey,
     songSelection,
 };

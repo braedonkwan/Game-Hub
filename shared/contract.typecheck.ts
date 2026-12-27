@@ -2,7 +2,7 @@ import type { ClientMessage, GameSettings, ServerMessage } from './types.js';
 import { encodeCommand } from './protocol.mjs';
 
 const answer: ClientMessage = { type: 'answer', roundId: 'round', optionId: 'opaque' };
-const settings: GameSettings = { maxRounds: 5, startingCash: '10.50', type: 'multiple' };
+const settings: GameSettings = { maxRounds: 5, type: 'multiple' };
 encodeCommand('answer', answer);
 encodeCommand('start_game', { settings });
 encodeCommand('colours_choice', { roundId: 'round', colour: 'red' });

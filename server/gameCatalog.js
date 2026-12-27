@@ -6,6 +6,17 @@ const BACCARAT_GAME_ID = 'baccarat';
 const BLACKJACK_GAME_ID = 'blackjack';
 const MINES_GAME_ID = 'mines';
 
+const PARTY_GAMES = [
+    { id: 'liars_dice', name: "Liar's Dice", tag: 'Bluff', badge: 'LD',
+        description: 'Raise the bid or call a bluff. Keep your last die.' },
+    { id: 'crash', name: 'Crash', tag: 'Timing', badge: 'X',
+        description: 'Cash out before the crash. Highest safe multiplier wins.' },
+    { id: 'rps_royale', name: 'Rock Paper Scissors Royale', tag: 'Survival', badge: 'RPS',
+        description: 'Lock in your throw and survive the knockout rounds.' },
+    { id: 'in_between', name: 'In Between', tag: 'Cards', badge: 'IB',
+        description: 'Bet on the middle card. Build the highest score in five deals.' },
+];
+
 const GAME_CATALOG = [
     {
         id: SPOTIFY_GAME_ID,
@@ -74,6 +85,9 @@ const GAME_CATALOG = [
         meta: { players: '2-8', rounds: 'Host deals', time: '20s per move', difficulty: 'Easy' },
         highlights: ['Private first card', 'Shared pot'],
     },
+    ...PARTY_GAMES.map(game => ({
+        ...game, type: 'game', meta: { players: '2-8', difficulty: 'Easy' }, highlights: [],
+    })),
 ];
 
 const cloneGameCatalogEntry = (game) => ({
@@ -100,7 +114,7 @@ const buildGameCatalog = ({
 module.exports = {
     buildGameCatalog,
     COLOURS_GAME_ID,
-    GAME_CATALOG,
+    GAME_CATALOG, PARTY_GAMES,
     BACCARAT_GAME_ID,
     BLACKJACK_GAME_ID,
     MINES_GAME_ID,

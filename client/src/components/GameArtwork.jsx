@@ -25,6 +25,30 @@ const GameArtwork = ({ game = 'hub', className = '' }) => (
           <path d="m197 19 3 8 9 3-9 3-3 9-3-9-9-3 9-3 3-8Z" fill="currentColor" />
           <circle cx="28" cy="98" r="5" fill="currentColor" />
         </>
+      ) : game === 'liars_dice' ? (
+        <g transform="rotate(-14 120 80)">
+          <rect x="48" y="14" width="126" height="126" rx="25" fill="#ffc76b" />
+          <rect x="58" y="24" width="126" height="126" rx="25" fill="#fff3cc" />
+          {[[88,54],[154,54],[121,87],[88,120],[154,120]].map(([x,y]) =>
+            <circle key={x + '-' + y} cx={x} cy={y} r="12" fill="#492764" />)}
+        </g>
+      ) : game === 'crash' ? (
+        <g strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 134Q122 130 174 37" stroke="#6ffad4" strokeWidth="13"/>
+          <path d="M147 42L186 18L180 65Z" fill="#6ffad4" />
+          <path d="M183 80L193 115L205 98L219 138" stroke="#ff7790" strokeWidth="9"/>
+        </g>
+      ) : game === 'rps_royale' ? (
+        <g fontSize="61" fontFamily="Segoe UI Emoji, sans-serif" fill="#ffcc77" textAnchor="middle">
+          <text x="57" y="105">✊</text><text x="120" y="75">✋</text><text x="183" y="105">✌️</text>
+        </g>
+      ) : game === 'in_between' ? (
+        <g textAnchor="middle" fontSize="46" fontWeight="bold">
+          {['2','?','K'].map((rank, i) => <g key={rank} transform={'translate(' + (7 + i * 77) + ' ' + (i === 1 ? 15 : 37) + ')'}>
+            <rect width="70" height="103" rx="10" fill={i === 1 ? '#9874fa' : '#fff8eb'} />
+            <text x="35" y="67" fill={['#b53050','#fff','#25234d'][i]}>{rank}</text>
+          </g>)}
+        </g>
       ) : game === 'baccarat' ? (
         <g transform="rotate(-12 120 80)">
           <circle cx="120" cy="80" r="68" fill="#722047" stroke="#f8cb7f" strokeWidth="5" />

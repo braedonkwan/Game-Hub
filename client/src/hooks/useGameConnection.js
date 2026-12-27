@@ -10,7 +10,7 @@ import {
   SETUP_GAME_MESSAGE,
   buildVoteMessage, buildGameSelectMessage,
   buildGuessMessage,
-  buildBaccaratMove, buildBlackjackMove, buildMinesPickMessage,
+  buildPartyMove, buildDiceBid, buildBaccaratMove, buildBlackjackMove, buildMinesPickMessage, buildMinesPassMessage,
   buildStartGameMessage,
   buildTriviaAnswerMessage,
   buildColoursBetMessage,
@@ -151,18 +151,10 @@ const useGameConnection = (url) => {
   const setupGame = useCallback(() => send(SETUP_GAME_MESSAGE), [send]);
   const newGame = useCallback(() => send(NEW_GAME_MESSAGE), [send]);
 
-  const submitAnswer = useCallback(
-    /** @param {string} message */
-    (message) => {
-      const sent = send(message);
-      return sent;
-    },
-    [send]
-  );
   const sendGuess = useCallback(
     /** @param {{id: string}} selection */
-    (selection) => submitAnswer(buildGuessMessage(selection, roundIdRef.current)),
-    [submitAnswer]
+    (selection) => send(buildGuessMessage(selection, roundIdRef.current)),
+    [send]
   );
   const sendMinesPick = useCallback(
     /** @param {number} index @param {string} roundId */
@@ -171,8 +163,8 @@ const useGameConnection = (url) => {
   );
   const sendTriviaAnswer = useCallback(
     /** @param {string} answer */
-    (answer) => submitAnswer(buildTriviaAnswerMessage(answer, roundIdRef.current)),
-    [submitAnswer]
+    (answer) => send(buildTriviaAnswerMessage(answer, roundIdRef.current)),
+    [send]
   );
   const sendColoursBet = useCallback(
     /** @param {Partial<Record<import('../../../shared/types.js').Colour, string | number>>} bets */
@@ -197,6 +189,12 @@ const useGameConnection = (url) => {
       blackjackMove: (move, roundId) => send(buildBlackjackMove(move, roundId)),
       /** @param {'draw' | 'stand'} move @param {string} roundId */
       baccaratMove: (move, roundId) => send(buildBaccaratMove(move, roundId)),
+      /** @param {Extract<ClientMessage, {type: 'party_move'}>['move']} move @param {string} roundId */
+      partyMove: (move, roundId) => send(buildPartyMove(move, roundId)),
+      /** @param {number} quantity @param {number} face @param {string} roundId */
+      diceBid: (quantity, face, roundId) => send(buildDiceBid(quantity, face, roundId)),
+      /** @param {string} roundId */
+      sendMinesPass: roundId => send(buildMinesPassMessage(roundId)),
       startSession: () => send(START_SESSION),
       endSession: () => send(END_SESSION),
       openLobby: () => send(OPEN_LOBBY),

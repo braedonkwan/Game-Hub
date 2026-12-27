@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '../utils/colours';
 import './SessionStandings.css';
 
-const games = { baccarat: 'Baccarat', blackjack: 'Blackjack', mines: 'Mines', colours: 'Colours', trivia: 'Trivia', spotify: 'Guess the Song' };
+const games = { liars_dice: "Liar's Dice", crash: 'Crash', rps_royale: 'Rock Paper Scissors Royale',
+  in_between: 'In Between', baccarat: 'Baccarat', blackjack: 'Blackjack', mines: 'Mines', colours: 'Colours', trivia: 'Trivia', spotify: 'Guess the Song' };
 const key = name => name?.toLowerCase();
 const total = row => row.balanceCents + row.committedCents;
 

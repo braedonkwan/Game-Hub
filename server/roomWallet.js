@@ -1,5 +1,5 @@
 const { ROOM_STARTING_BALANCE_CENTS } = require('../shared/protocol.mjs');
-const { playerKey } = require('./colours');
+const { playerKey } = require('./utils');
 
 function createRoomWallet() {
     const balances = new Map();

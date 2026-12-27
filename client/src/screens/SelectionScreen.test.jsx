@@ -4,8 +4,10 @@ import { buildSelectionOptions } from '../utils/selectionOptions';
 import SelectionScreen from './SelectionScreen';
 
 const selections = {
-  first: { name: 'Song A', artists: 'Artist A' },
-  second: { name: 'Song B', artists: 'Artist B' },
+  options: [
+    { id: 'a', name: 'Song A', artists: 'Artist A' },
+    { id: 'b', name: 'Song B', artists: 'Artist B' },
+  ],
   round: 1,
   total: 3,
 };

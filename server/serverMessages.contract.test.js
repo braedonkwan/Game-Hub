@@ -25,7 +25,7 @@ async function fixtures() {
         id, username, gameleader: id === 0, state: 2,
         ws: { readyState: 1, send: (frame) => events.push(JSON.parse(frame)) },
     }]));
-    const game = { activeGameId: 'colours', colours: initializeColoursGame(['constructor', '__proto__'], 10000, () => 0) };
+    const game = { activeGameId: 'colours', colours: initializeColoursGame(['constructor', '__proto__'], () => 10000, () => 0) };
     const controller = createColoursController({ game, clients, isActiveClient: () => true,
         settleGame: () => true,
         broadcast: (predicate, send) => clients.forEach((client) => { if (predicate(client)) send(client); }),
@@ -54,6 +54,13 @@ async function fixtures() {
         controller.sendSetup(clients.get(0));
         controller.setup(clients.get(0), {});
     }
+    const party = require('./partyController').createPartyController({
+        id: 'liars_dice', name: "Liar's Dice", game: {}, matchPlayers: () => ['Host', 'Guest'],
+        openPot: () => ({ total: 0 }), broadcast: (_, send) => send(clients.get(0)), broadcastPlayers() {},
+        clearRoundTimeout() {}, setRoundTimeout() {}, updateClientState: require('./wsTransport').updateClientState,
+    });
+    party.sendSetup(clients.get(0));
+    party.setup(clients.get(0), {});
     return [
         { type: 'state', state: 4 }, { type: 'session', username: 'Host', resumeToken: 'opaque-session' },
         { type: 'username_error', message: 'Name is already in use.' },

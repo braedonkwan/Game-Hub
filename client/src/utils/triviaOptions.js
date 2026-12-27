@@ -6,8 +6,8 @@ import {
 
 export const buildTriviaOptions = (options) =>
   (Array.isArray(options) ? options : []).map((value, index) => ({
-    id: typeof value === 'object' ? value.id : value,
-    title: typeof value === 'object' ? value.text : value,
+    id: value.id,
+    title: value.text,
     label: getOptionLabel(index),
     shortcutKeys: getOptionShortcutKeys(index),
   }));

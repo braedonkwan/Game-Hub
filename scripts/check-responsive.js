@@ -11,7 +11,8 @@ const { createGameHubServer } = require('../server/gameHub');
 const trivia = require('../server/trivia');
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const output = path.resolve(__dirname, '../artifacts/responsive');
+const partyOnly = process.argv.includes('--party');
+const output = path.resolve(__dirname, '../artifacts/responsive', partyOnly ? 'party' : '.');
 const browserPaths = [process.env.BROWSER_PATH, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/chromium', '/usr/bin/google-chrome',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean);
@@ -44,7 +45,7 @@ const hub = createGameHubServer({
         loadTriviaQuestions: async () => [{ question: 'Which planet in our solar system has the most spectacular rings?',
             category: 'Science & nature', difficulty: 'easy', type: 'multiple', correctAnswer: 'Saturn', incorrectAnswers: ['Jupiter', 'Neptune', 'Mars'] }],
     },
-    timings: { answerTimeoutMs: 60000, gameOverDisplayMs: 3000, minesRevealMs: 250 },
+    timings: { ...(partyOnly ? { partyTurnMs: 60000, crashFlightMs: 15000 } : {}), answerTimeoutMs: 60000, gameOverDisplayMs: 3000, minesRevealMs: 250 },
 });
 const sizes = [
     { name: 'desktop', width: 1440, height: 1000, mobile: false },
@@ -233,6 +234,37 @@ async function backToLobby(checkEndScreens = false) {
     await until('!!document.querySelector(".hub-grid")');
 }
 
+async function checkPartyScreens() {
+    await evaluate('window.confirm = () => true');
+    for (const [id, selector] of Object.entries({
+        liars_dice: '.party-bid button', rps_royale: '.party-actions button',
+        in_between: '.party-actions button:last-child', crash: '.party-table > button:enabled',
+    })) {
+        await viewport(sizes[2]);
+        await click('.selection-box--' + id, true);
+        await waitFor('.party-setup');
+        await captureSizes(id + '-setup');
+        await click('.party-setup > .button', true);
+        await waitFor('.party-table');
+        await captureSizes(id + '-turn');
+        await viewport(sizes[2]);
+        await waitFor(selector);
+        await click(selector, true);
+        await until('!document.querySelector(".party-table button")');
+        await click('.end-session', true);
+        await waitFor('.room-screen > .button:enabled');
+        await click('.room-screen > .button', true);
+        await waitFor('[data-mode="earn"]');
+        await click('[data-mode="earn"]', true);
+        await waitFor('.room-screen > .button:enabled');
+        await click('.room-screen > .button', true);
+        await waitFor('.hub-grid');
+    }
+    assert.deepEqual(errors, [], 'Browser JavaScript errors');
+    fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ checks: report }, null, 2));
+    console.log('Passed ' + report.length + ' browser layout checks.');
+}
+
 async function main() {
     fs.mkdirSync(output, { recursive: true });
     await hub.start();
@@ -284,6 +316,7 @@ async function main() {
     await waitFor('.hub-grid');
     await until('document.querySelector(".selection-box--mines [data-stat=votes]")?.textContent === "1 vote"');
     await captureSizes('lobby');
+    if (partyOnly) return checkPartyScreens();
     await click('.standings-button', true);
     await waitFor('.standings-dialog[open] .standing-columns');
     await key('a', 'KeyA', 65);

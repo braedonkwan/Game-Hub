@@ -1,4 +1,6 @@
-import { calculateRoundScore, formatElapsedSeconds } from './scoring';
+import { calculateRoundScore } from '../../../shared/scoring.mjs';
+
+const formatElapsedSeconds = elapsedMs => (Math.max(0, elapsedMs) / 1000).toFixed(1);
 
 const WARNING_REMAINING_MS = 5000;
 

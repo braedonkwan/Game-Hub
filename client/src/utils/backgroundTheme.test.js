@@ -6,7 +6,7 @@ describe('game background themes', () => {
     [{ type: 'trivia_question' }, 'trivia'],
     [{ type: 'playlist_list' }, 'music'],
     [{ type: 'scoreboard', gameId: 'spotify' }, 'music'],
-    [{ 'current track': { name: 'Song' } }, 'music'],
+    [{ type: 'spotify_question' }, 'music'],
     [{ type: 'game_list' }, 'hub'],
     [null, 'hub'],
   ])('selects the right theme for %p', (payload, expected) => {

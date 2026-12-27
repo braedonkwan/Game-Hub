@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { MAX_ROUND_SCORE, calculateRoundScore } = require('./scoring');
+const { MAX_ROUND_SCORE, calculateRoundScore } = require('../shared/scoring.mjs');
 
 test('calculateRoundScore awards full points for instant answers', () => {
     assert.equal(calculateRoundScore(0), 1000);

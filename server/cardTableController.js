@@ -1,6 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const { GAME_STATES } = require('./constants');
-const { playerKey } = require('./colours');
+const { playerKey } = require('./utils');
 const { createShoe } = require('./cardShoe');
 const { SETUP, SELECT_ANSWER, WAITING, GAME_OVER } = GAME_STATES;
 
@@ -105,6 +105,7 @@ function createCardTableController({ rules, game, matchPlayers, openPot, broadca
     }
 
     return {
+        answerTypes: [id + '_move'], usesBuyIn: true, directReplay: true,
         sendSetup, sync, handleAnswer,
         setup(client, settings, predicate) {
             shoe = createShoe(settings.decks ?? 6, settings.shuffleEvery ?? 5);

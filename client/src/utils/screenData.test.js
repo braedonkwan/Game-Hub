@@ -1,12 +1,12 @@
 import { getListData, getScreenData } from './screenData';
 
 describe('screen data selectors', () => {
-  test('reads list data from legacy arrays and structured payloads', () => {
+  test('reads only structured list payloads', () => {
     const legacy = [{ name: 'Playlist', playlistID: '1' }];
     const games = [{ id: 'trivia', name: 'Trivia' }];
     const playlists = [{ name: 'Mix', playlistID: '2' }];
 
-    expect(getListData(legacy)).toBe(legacy);
+    expect(getListData(legacy)).toEqual([]);
     expect(getListData({ type: 'game_list', games })).toBe(games);
     expect(getListData({ type: 'playlist_list', playlists })).toBe(playlists);
     expect(getListData({ type: 'playlist_list', playlists: null })).toEqual([]);

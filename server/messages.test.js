@@ -8,6 +8,7 @@ test('incoming messages require a known type, bounded data and the exact allowed
         { type: 'answer', roundId: 'round', optionId: 'option', correct: true },
         { type: 'answer', roundId: '', optionId: 'option' },
         { type: 'set_username', username: 'x'.repeat(100) },
+        { type: 'start_game', settings: { startingCash: '500.00' } },
         { type: 'start_game', settings: { maxRounds: '5' } },
         { type: 'start_game', settings: { guessSeconds: 5.5 } },
         { type: 'start_game', settings: { playlistId: '../private' } },

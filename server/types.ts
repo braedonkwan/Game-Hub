@@ -2,15 +2,13 @@ import type WebSocket from 'ws';
 import type { ClientMessage, GameSettings, GameState, ServerMessage } from '../shared/types.js';
 
 export type GameId = Extract<ClientMessage, { type: 'select_game' }>['gameId'];
-export type AnswerCommand = Extract<ClientMessage, { type: 'answer' | 'colours_bet' | 'colours_choice' | 'mines_pick' | 'blackjack_move' | 'baccarat_move' }>;
+export type AnswerCommand = Extract<ClientMessage, { type: 'answer' | 'colours_bet' | 'colours_choice' | 'mines_pick' | 'mines_pass' | 'blackjack_move' | 'baccarat_move' | 'party_move' | 'dice_bid' }>;
 export interface ClientRecord {
     id: number;
     ws: WebSocket;
     state: GameState;
     username: string;
     resumeToken: string;
-    answer: string | { name: string; artists: string } | null;
-    answerTime: number;
     gameleader: boolean;
     disconnectedAt: number | null;
     reconnectCleanup: ReturnType<typeof setTimeout> | null;
@@ -74,6 +72,10 @@ export interface RoomState {
 }
 
 export interface GameController {
+    answerTypes: readonly AnswerCommand['type'][];
+    usesBuyIn?: boolean;
+    directReplay?: boolean;
+    hasPlayer?(username: string): boolean;
     sendSetup(client: ClientRecord, error?: string): void | Promise<void>;
     setup(client: ClientRecord, settings: GameSettings, predicate: ClientPredicate): void | Promise<void>;
     sync(client: ClientRecord): boolean;
@@ -94,6 +96,7 @@ export interface GameModeContext {
     colours: ReturnType<typeof import('./coloursController.js').createColoursController>;
     blackjack: GameController;
     baccarat: GameController;
+    partyModes: Record<'liars_dice' | 'crash' | 'rps_royale' | 'in_between', GameController>;
     mines: ReturnType<typeof import('./minesController.js').createMinesController>;
     isActiveClient: ClientPredicate;
     isConnectedParticipant: ClientPredicate;

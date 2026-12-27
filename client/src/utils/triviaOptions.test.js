@@ -5,15 +5,15 @@ describe('trivia option helpers', () => {
     expect(buildTriviaOptions([{ id: 'opaque', text: 'Mercury' }])[0]).toMatchObject({ id: 'opaque', title: 'Mercury' });
   });
   test('adds labels and keyboard shortcuts', () => {
-    expect(buildTriviaOptions(['Mercury', 'Venus'])).toEqual([
+    expect(buildTriviaOptions([{ id: 'a', text: 'Mercury' }, { id: 'b', text: 'Venus' }])).toEqual([
       {
-        id: 'Mercury',
+        id: 'a',
         title: 'Mercury',
         label: 'A',
         shortcutKeys: ['a', '1'],
       },
       {
-        id: 'Venus',
+        id: 'b',
         title: 'Venus',
         label: 'B',
         shortcutKeys: ['b', '2'],
@@ -22,7 +22,7 @@ describe('trivia option helpers', () => {
   });
 
   test('finds options by letter or number key', () => {
-    const options = buildTriviaOptions(['Mercury', 'Venus']);
+    const options = buildTriviaOptions([{ id: 'a', text: 'Mercury' }, { id: 'b', text: 'Venus' }]);
 
     expect(findTriviaOptionByKey(options, 'A')?.title).toBe('Mercury');
     expect(findTriviaOptionByKey(options, '2')?.title).toBe('Venus');

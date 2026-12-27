@@ -1,6 +1,6 @@
 const { TRIVIA_GAME_ID } = require('./gameCatalog');
 const { buildRoundResult } = require('./roundResult');
-const { MAX_ROUND_SCORE } = require('./scoring');
+const { MAX_ROUND_SCORE } = require('../shared/scoring.mjs');
 
 const addRoundMetadata = (
     payload,
@@ -59,7 +59,6 @@ const buildScoreboardPayload = ({
     round,
     roundId,
     scoreboard,
-    selections,
     currentTrack,
     trivia,
 }) => ({
@@ -84,7 +83,7 @@ const buildScoreboardPayload = ({
     roundResult: buildRoundResult({
         activeGameId,
         triviaAnswer: trivia?.correctAnswer,
-        currentTrack: currentTrack || selections?.['current track'],
+        currentTrack,
     }),
 });
 

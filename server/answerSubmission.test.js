@@ -1,106 +1,34 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const { applyAnswerSubmission } = require('./answerSubmission');
 
-const { TRIVIA_GAME_ID } = require('./gameCatalog');
-const {
-    applyAnswerSubmission,
-    getAnswerElapsedMs,
-    normalizeSubmittedAnswer,
-} = require('./answerSubmission');
+const round = {
+    username: 'Ada', roundId: 'round', options: [{ id: 'one' }, { id: 'two' }],
+    startedAt: 1000, answeredAt: 1500,
+    payload: { type: 'answer', roundId: 'round', optionId: 'one' },
+};
 
-test('getAnswerElapsedMs calculates elapsed time defensively', () => {
-    assert.equal(getAnswerElapsedMs(1000, 1750), 750);
-    assert.equal(getAnswerElapsedMs(2000, 1500), 0);
-    assert.equal(getAnswerElapsedMs(0, 1500), 0);
+test('accepted option and timing survive a reconnect without allowing a second submission', () => {
+    const submissions = new Map();
+    assert.equal(applyAnswerSubmission({ ...round, submissions }), true);
+    assert.equal(applyAnswerSubmission({ ...round, submissions, username: 'ADA',
+        payload: { ...round.payload, optionId: 'two' } }), false);
+    assert.deepEqual(submissions.get('ada'), { optionId: 'one', answerTime: 500 });
 });
 
-test('normalizeSubmittedAnswer accepts trivia answer payloads only for trivia', () => {
-    assert.equal(
-        normalizeSubmittedAnswer(TRIVIA_GAME_ID, {
-            type: 'trivia_answer',
-            answer: ' Mercury ',
-        }),
-        'Mercury'
-    );
-    assert.equal(
-        normalizeSubmittedAnswer(TRIVIA_GAME_ID, { answer: 'Mercury' }),
-        null
-    );
-    assert.equal(
-        normalizeSubmittedAnswer(TRIVIA_GAME_ID, {
-            type: 'trivia_answer',
-            answer: null,
-        }),
-        null
-    );
-    assert.equal(
-        normalizeSubmittedAnswer(TRIVIA_GAME_ID, {
-            type: 'trivia_answer',
-            answer: '   ',
-        }),
-        null
-    );
+test('stale rounds, unknown options and retired answer formats leave the round unchanged', () => {
+    const submissions = new Map();
+    for (const payload of [null, { type: 'trivia_answer', answer: 'Venus' }, { name: 'Song', artists: 'Artist' },
+        { ...round.payload, roundId: 'previous' }, { ...round.payload, optionId: 'unknown' }]) {
+        assert.equal(applyAnswerSubmission({ ...round, submissions, payload }), false);
+    }
+    assert.equal(applyAnswerSubmission({ ...round, submissions, roundId: null }), false);
+    assert.equal(submissions.size, 0);
 });
 
-test('normalizeSubmittedAnswer accepts Spotify-style selections', () => {
-    const selection = { name: ' Song ', artists: ' Artist ' };
-
-    assert.deepEqual(normalizeSubmittedAnswer('spotify', selection), {
-        name: 'Song',
-        artists: 'Artist',
-    });
-    assert.equal(normalizeSubmittedAnswer('spotify', { name: 'Song' }), null);
-    assert.equal(
-        normalizeSubmittedAnswer('spotify', { name: 'Song', artists: '' }),
-        null
-    );
-    assert.equal(normalizeSubmittedAnswer('spotify', 'Song'), null);
-});
-
-test('applyAnswerSubmission stores accepted answers and waiting state', () => {
-    const client = {
-        answer: null,
-        answerTime: 0,
-        state: 4,
-    };
-
-    const accepted = applyAnswerSubmission({
-        activeGameId: TRIVIA_GAME_ID,
-        answeredAt: 1500,
-        client,
-        payload: { type: 'trivia_answer', answer: 'Venus' },
-        startedAt: 1000,
-        waitingState: 5,
-    });
-
-    assert.equal(accepted, true);
-    assert.deepEqual(client, {
-        answer: 'Venus',
-        answerTime: 500,
-        state: 5,
-    });
-});
-
-test('applyAnswerSubmission leaves clients unchanged for invalid answers', () => {
-    const client = {
-        answer: null,
-        answerTime: 0,
-        state: 4,
-    };
-
-    const accepted = applyAnswerSubmission({
-        activeGameId: TRIVIA_GAME_ID,
-        answeredAt: 1500,
-        client,
-        payload: { answer: 'Venus' },
-        startedAt: 1000,
-        waitingState: 5,
-    });
-
-    assert.equal(accepted, false);
-    assert.deepEqual(client, {
-        answer: null,
-        answerTime: 0,
-        state: 4,
-    });
+test('timing cannot be negative or non-finite', () => {
+    const submissions = new Map();
+    assert.equal(applyAnswerSubmission({ ...round, submissions, answeredAt: NaN }), false);
+    assert.equal(applyAnswerSubmission({ ...round, submissions, answeredAt: 999 }), true);
+    assert.equal(submissions.get('ada').answerTime, 0);
 });

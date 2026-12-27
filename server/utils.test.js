@@ -4,7 +4,7 @@ const {
     decodeHtml,
     MAX_USERNAME_LENGTH,
     normalizeUsername,
-    parseUsernamePayload,
+    playerKey,
 } = require('./utils');
 
 test('normalizeUsername trims and limits display names', () => {
@@ -15,34 +15,9 @@ test('normalizeUsername trims and limits display names', () => {
     );
 });
 
-test('parseUsernamePayload reads structured reconnect credentials', () => {
-    assert.deepEqual(
-        parseUsernamePayload(
-            JSON.stringify({
-                type: 'set_username',
-                username: '  Player One  ',
-                resumeToken: 'token-123',
-            })
-        ),
-        {
-            username: 'Player One',
-            resumeToken: 'token-123',
-        }
-    );
-});
-
-test('parseUsernamePayload limits long legacy names', () => {
-    assert.equal(
-        parseUsernamePayload('A'.repeat(MAX_USERNAME_LENGTH + 4)).username.length,
-        MAX_USERNAME_LENGTH
-    );
-});
-
-test('parseUsernamePayload keeps legacy names compatible', () => {
-    assert.deepEqual(parseUsernamePayload(' Player Two '), {
-        username: 'Player Two',
-        resumeToken: '',
-    });
+test('player keys ignore spacing and case and reject empty names', () => {
+    assert.equal(playerKey('  Ada  '), 'ada');
+    assert.equal(playerKey(null), '');
 });
 
 test('decodeHtml handles Open Trivia DB entities', () => {

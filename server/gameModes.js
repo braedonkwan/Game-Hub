@@ -1,8 +1,9 @@
 // @ts-check
 const { GAME_STATES } = require('./constants');
+const { playerKey } = require('./utils');
 const { applyAnswerSubmission } = require('./answerSubmission');
 const { canAdvancePastState, isDeadlineExpired } = require('./phaseCoordinator');
-const { advanceColoursTurn, isColoursMatchOver, haveAllEligiblePlayersBet, playerKey, removeColoursPlayer } = require('./colours');
+const { advanceColoursTurn, isColoursMatchOver, haveAllEligiblePlayersBet, removeColoursPlayer } = require('./colours');
 
 /** @param {import('./types.js').GameModeContext} context @returns {Record<import('./types.js').GameId, import('./types.js').GameController>} */
 function createGameModes(context) {
@@ -21,8 +22,9 @@ function createGameModes(context) {
         }
         return false;
     };
-    /** @type {Pick<import('./types.js').GameController, 'sync' | 'handleAnswer' | 'canAdvance' | 'onJoin' | 'onDisconnect' | 'onRemove'>} */
+    /** @type {Pick<import('./types.js').GameController, 'answerTypes' | 'usesBuyIn' | 'sync' | 'handleAnswer' | 'canAdvance' | 'onJoin' | 'onDisconnect' | 'onRemove'>} */
     const quiz = {
+        answerTypes: ['answer'], usesBuyIn: true,
         sync(client) {
             if (game.phase === SCOREBOARD || game.phase === GAME_OVER) {
                 sendScoreboardState(client, game.phase);
@@ -39,10 +41,7 @@ function createGameModes(context) {
                 return true;
             }
             game.scoreboard[client.id] ??= { username: client.username, score: 0 };
-            const submission = submissions.get(playerKey(client.username));
-            if (submission) {
-                client.answer = submission.optionId;
-                client.answerTime = submission.answerTime;
+            if (submissions.has(playerKey(client.username))) {
                 sendRoundWaitingState(client, payload);
             } else {
                 updateClientState(client, SELECT_ANSWER, payload);
@@ -56,21 +55,17 @@ function createGameModes(context) {
             }
             const selection = getCurrentSelectionPayload();
             const accepted = applyAnswerSubmission({
-                activeGameId: game.activeGameId,
+                submissions,
                 answeredAt: receivedAt,
-                client,
+                username: client.username,
                 payload,
                 startedAt: game.startTime,
-                waitingState: WAITING,
                 roundId: game.roundId,
                 options: selection?.options,
             });
             if (!accepted) {
                 sendJson(client.ws, { type: 'protocol_error', message: 'This option is not available in the current round.' });
                 return;
-            }
-            if (typeof client.answer === 'string') {
-                submissions.set(playerKey(client.username), { optionId: client.answer, answerTime: client.answerTime });
             }
             sendRoundWaitingState(client, selection);
             if (!quizProgress()) broadcastPlayers();
@@ -128,6 +123,8 @@ function createGameModes(context) {
             },
         },
         colours: {
+            answerTypes: ['colours_bet', 'colours_choice'],
+            hasPlayer: name => Boolean(game.colours.players[playerKey(name)]?.balanceCents),
             sendSetup: colours.sendColoursSetup,
             setup: colours.setupColoursGame,
             sync(client) {
@@ -174,8 +171,10 @@ function createGameModes(context) {
                 }
             },
         },
-        blackjack, baccarat,
+        blackjack, baccarat, ...context.partyModes,
         mines: {
+            answerTypes: ['mines_pick', 'mines_pass'], directReplay: true,
+            hasPlayer: name => Boolean(game.mines?.players.some(p => playerKey(p) === playerKey(name))),
             sendSetup(client, error) {
                 mines.setup(client, error);
             },
@@ -186,7 +185,7 @@ function createGameModes(context) {
                 return true;
             },
             handleAnswer(client, command, receivedAt) {
-                if (command.type === 'mines_pick') mines.answer(client, command, receivedAt);
+                if (command.type === 'mines_pick' || command.type === 'mines_pass') mines.answer(client, command, receivedAt);
             },
             canAdvance: () => false,
             advance() {},

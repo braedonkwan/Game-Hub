@@ -639,3 +639,35 @@
     .answer-stage .question-meta, .answer-stage .screen-kicker { display: none; }
     .answer-stage .selection-description { font-size: .85rem; }
 }
+
+/* Two rows keep the complete catalog visible beside the room roster. */
+@media (min-width: 1100px) {
+    .theme-hub .hub-grid:has(> :nth-child(10)) {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .theme-hub .hub-grid .selection-box--game {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 7px;
+        min-height: 0;
+        padding: 14px 11px;
+    }
+    .theme-hub .hub-grid .selection-box--game .game-artwork { height: 82px; width: 100%; }
+    .theme-hub .hub-grid .selection-box--game .selection strong { font-size: 1rem; line-height: 1.15; }
+    .theme-hub .hub-grid .selection-meta { margin-top: auto; gap: 4px; padding-top: 0; }
+    .theme-hub .hub-grid .selection-pill:not([data-stat="votes"]):not([data-stat="players"]),
+    .theme-hub .hub-grid .game-card-action { display: none; }
+    .theme-hub .hub-grid .selection-status { font-size: .74rem; }
+}
+@media (min-width: 1100px) and (max-height: 880px) {
+    .theme-hub .hub-grid .selection-box--game { padding: 10px; gap: 5px; }
+    .theme-hub .hub-grid .selection-box--game .game-artwork { height: 48px; }
+    .theme-hub .hub-grid .selection-description { display: none; }
+    .theme-hub .hub-grid .selection-pill { padding: 3px 5px; font-size: .7rem; }
+}
+.theme-hub .selection-box--liars_dice { --game-accent: #ffd084; --art-colour: #9a5339; }
+.theme-hub .selection-box--crash { --game-accent: #6cf4cf; --art-colour: #11625b; }
+.theme-hub .selection-box--rps_royale { --game-accent: #ff9ab8; --art-colour: #823562; }
+.theme-hub .selection-box--in_between { --game-accent: #84dbff; --art-colour: #254997; }

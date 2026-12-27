@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { SPOTIFY_GAME_ID, TRIVIA_GAME_ID } = require('./gameCatalog');
 const { scoreRound } = require('./roundScoring');
 
 const scoreboard = {
@@ -11,12 +10,11 @@ const scoreboard = {
 
 test('scoreRound scores only correct submitted trivia answers', () => {
     const result = scoreRound({
-        activeGameId: TRIVIA_GAME_ID,
-        triviaAnswer: 'Mercury',
+        correctOptionId: 'opt-a',
         submissions: new Map([
-            ['correct', { optionId: 'Mercury', answerTime: 100 }],
-            ['wrong', { optionId: 'Venus', answerTime: 100 }],
-            ['viewer', { optionId: 'Mercury', answerTime: 100 }],
+            ['correct', { optionId: 'opt-a', answerTime: 100 }],
+            ['wrong', { optionId: 'opt-b', answerTime: 100 }],
+            ['viewer', { optionId: 'opt-a', answerTime: 100 }],
         ]),
         scoreboard,
     });
@@ -37,15 +35,14 @@ test('scoreRound scores only correct submitted trivia answers', () => {
     assert.equal(scoreboard[1].streak, 2);
 });
 
-test('scoreRound compares Spotify tracks by normalized selection key', () => {
+test('scoreRound scores Spotify by option ID', () => {
     const result = scoreRound({
-        activeGameId: SPOTIFY_GAME_ID,
-        currentTrack: { name: 'Song', artists: 'Artist' },
+        correctOptionId: 'opt-track',
         submissions: new Map([
             [
                 'player',
                 {
-                    optionId: { name: 'Song', artists: 'Artist' },
+                    optionId: 'opt-track',
                     answerTime: 0,
                 },
             ],
@@ -63,9 +60,8 @@ test('scoreRound compares Spotify tracks by normalized selection key', () => {
 
 test('scoreRound leaves all scores unchanged without a round answer', () => {
     const result = scoreRound({
-        activeGameId: TRIVIA_GAME_ID,
         submissions: new Map([
-            ['player', { optionId: 'Mercury', answerTime: 0 }],
+            ['player', { optionId: 'opt-a', answerTime: 0 }],
         ]),
         scoreboard: { 1: { username: 'Player', score: 25 } },
     });

@@ -1,28 +1,10 @@
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const MAX_USERNAME_LENGTH = 24;
 
-const parseJson = (value) => {
-    try {
-        return JSON.parse(value);
-    } catch {
-        return null;
-    }
-};
-
 const normalizeUsername = (value) =>
     String(value || '').trim().slice(0, MAX_USERNAME_LENGTH);
 
-const parseUsernamePayload = (value) => {
-    const payload = parseJson(value);
-    if (payload && typeof payload === 'object') {
-        return {
-            username: normalizeUsername(payload.username),
-            resumeToken:
-                typeof payload.resumeToken === 'string' ? payload.resumeToken : '',
-        };
-    }
-    return { username: normalizeUsername(value), resumeToken: '' };
-};
+const playerKey = username => String(username || '').trim().toLowerCase();
 
 const isSameUsername = (left, right) => {
     const leftName = normalizeUsername(left);
@@ -90,8 +72,7 @@ module.exports = {
     isSameUsername,
     MAX_USERNAME_LENGTH,
     normalizeUsername,
-    parseJson,
-    parseUsernamePayload,
+    playerKey,
     shuffleArray,
     sleep,
 };

@@ -51,7 +51,7 @@ test('buildSelectionPayload chooses trivia or spotify payload', () => {
         buildSelectionPayload({
             activeGameId: TRIVIA_GAME_ID,
             trivia: { currentPayload: { type: 'trivia_question' } },
-            selections: { 'current track': { name: 'Song' } },
+            selections: { type: 'spotify_question', options: [] },
             roundInfo,
         }).type,
         'trivia_question'

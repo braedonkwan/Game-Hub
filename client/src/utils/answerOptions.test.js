@@ -2,8 +2,6 @@ import {
   findAnswerOptionByKey,
   getOptionLabel,
   getOptionShortcutKeys,
-  orderAnswerOptions,
-  shuffleAnswerOptions,
 } from './answerOptions';
 
 describe('answer option helpers', () => {
@@ -28,42 +26,5 @@ describe('answer option helpers', () => {
     expect(findAnswerOptionByKey(items, 'A')?.title).toBe('Mercury');
     expect(findAnswerOptionByKey(items, '2')?.title).toBe('Venus');
     expect(findAnswerOptionByKey(items, 'x')).toBeNull();
-  });
-
-  test('shuffles options with injectable randomness', () => {
-    expect(shuffleAnswerOptions(['A', 'B', 'C'], () => 0)).toEqual([
-      'B',
-      'C',
-      'A',
-    ]);
-  });
-
-  test('orders options deterministically by stable key', () => {
-    const items = [
-      { title: 'Song A', artists: 'Artist A' },
-      { title: 'Song B', artists: 'Artist B' },
-      { title: 'Song C', artists: 'Artist C' },
-    ];
-    const reversedItems = [...items].reverse();
-    const getStableKey = (item) => `${item.title}::${item.artists}`;
-
-    expect(
-      orderAnswerOptions(items, { getStableKey }).map((item) => item.title)
-    ).toEqual(
-      orderAnswerOptions(reversedItems, { getStableKey }).map(
-        (item) => item.title
-      )
-    );
-  });
-
-  test('allows a seeded stable order for different contexts', () => {
-    const items = ['Alpha', 'Bravo', 'Charlie', 'Delta'];
-
-    expect(orderAnswerOptions(items, { seed: 'round-1' })).toEqual(
-      orderAnswerOptions(items, { seed: 'round-1' })
-    );
-    expect(orderAnswerOptions(items, { seed: 'round-2' })).toEqual(
-      expect.arrayContaining(items)
-    );
   });
 });

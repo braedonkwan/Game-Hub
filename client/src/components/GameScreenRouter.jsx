@@ -1,4 +1,5 @@
 import React from 'react';
+import { PartySetup, PartyRound } from '../screens/PartyScreen';
 import RoomScreen from '../screens/RoomScreen';
 import { CardTableSetup, CardTableRound } from '../screens/CardTableScreen';
 import { MinesSetup, MinesRound } from '../screens/MinesScreen';
@@ -49,6 +50,15 @@ const GameScreenRouter = ({
       connected={isConnected} finished={gameState === GAME_STATES.SESSION_OVER} />;
   }
 
+  if (gameState === GAME_STATES.SETUP && gameData?.type === 'party_setup') {
+    return <PartySetup survival={survival} data={gameData} players={players} actions={actions} />;
+  }
+  if (gameData?.type === 'party_round' &&
+      [GAME_STATES.SELECT_ANSWER, GAME_STATES.WAITING, GAME_STATES.GAME_OVER].includes(gameState)) {
+    return <PartyRound data={gameData} actions={actions} username={currentUsername}
+      done={gameState === GAME_STATES.GAME_OVER} canMove={isConnected && gameState === GAME_STATES.SELECT_ANSWER}
+      leader={isConnected && currentPlayer?.isLeader} />;
+  }
   if (gameState === GAME_STATES.SETUP && ['blackjack_setup', 'baccarat_setup'].includes(gameData?.type)) {
     return <CardTableSetup survival={survival} data={gameData} players={players} actions={actions} />;
   }
@@ -64,7 +74,7 @@ const GameScreenRouter = ({
   if ([GAME_STATES.SELECT_ANSWER, GAME_STATES.WAITING, GAME_STATES.GAME_OVER].includes(gameState) &&
       gameData?.type === 'mines_round') {
     const isLeader = currentPlayer?.isLeader;
-    return <MinesRound data={gameData} username={currentUsername} onPick={actions.sendMinesPick}
+    return <MinesRound data={gameData} username={currentUsername} onPick={actions.sendMinesPick} onPass={actions.sendMinesPass}
       canPick={isConnected && gameState === GAME_STATES.SELECT_ANSWER}
       replayActions={isLeader && isConnected ? {
         onPlayAgain: actions.playAgain, onSetupGame: actions.setupGame, onNewGame: actions.newGame,

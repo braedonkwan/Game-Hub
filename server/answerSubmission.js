@@ -1,57 +1,16 @@
-const { TRIVIA_GAME_ID } = require('./gameCatalog');
+const { playerKey } = require('./utils');
 
-const getAnswerElapsedMs = (startedAt, answeredAt) =>
-    startedAt ? Math.max(0, answeredAt - startedAt) : 0;
+// A submission belongs to the player for this round, even if their socket changes.
+function applyAnswerSubmission({ submissions, username, payload, roundId, options, startedAt, answeredAt }) {
+    const key = playerKey(username);
+    if (!key || submissions.has(key) || !roundId || payload?.type !== 'answer' ||
+        payload.roundId !== roundId || !payload.optionId ||
+        !options?.some(option => option.id === payload.optionId)) return false;
 
-const normalizeNonEmptyText = (value) => {
-    if (typeof value !== 'string') {
-        return null;
-    }
-    const normalized = value.trim();
-    return normalized ? normalized : null;
-};
-
-const normalizeSubmittedAnswer = (activeGameId, payload) => {
-    if (!payload || typeof payload !== 'object') {
-        return null;
-    }
-    if (activeGameId === TRIVIA_GAME_ID) {
-        if (payload.type !== 'trivia_answer') {
-            return null;
-        }
-        return normalizeNonEmptyText(payload.answer);
-    }
-    const name = normalizeNonEmptyText(payload.name);
-    const artists = normalizeNonEmptyText(payload.artists);
-    return name && artists ? { ...payload, name, artists } : null;
-};
-
-const applyAnswerSubmission = ({
-    activeGameId,
-    answeredAt,
-    client,
-    payload,
-    startedAt,
-    waitingState,
-    roundId,
-    options,
-}) => {
-    const answer = roundId
-        ? (payload?.type === 'answer' && payload.roundId === roundId
-            && options?.some((option) => option.id === payload.optionId) ? payload.optionId : null)
-        : normalizeSubmittedAnswer(activeGameId, payload);
-    if (answer === null || client.answer) {
-        return false;
-    }
-
-    client.answer = answer;
-    client.answerTime = getAnswerElapsedMs(startedAt, answeredAt);
-    client.state = waitingState;
+    const elapsed = answeredAt - startedAt;
+    if (!Number.isFinite(elapsed)) return false;
+    submissions.set(key, { optionId: payload.optionId, answerTime: Math.max(0, elapsed) });
     return true;
-};
+}
 
-module.exports = {
-    applyAnswerSubmission,
-    getAnswerElapsedMs,
-    normalizeSubmittedAnswer,
-};
+module.exports = { applyAnswerSubmission };

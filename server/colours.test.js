@@ -6,7 +6,6 @@ const {
     advanceColoursTurn,
     beginColoursBankerChoice,
     buildColoursSetupPayload,
-    formatCents,
     getColoursNextTurn,
     getColoursWinner,
     haveAllEligiblePlayersBet,
@@ -30,15 +29,11 @@ test('currency parsing uses exact integer cents', () => {
     assert.equal(parseCurrencyToCents('12.34'), 1234);
     assert.equal(parseCurrencyToCents('12.345'), null);
     assert.equal(parseCurrencyToCents('-1.00'), null);
-    assert.equal(formatCents(1234), '12.34');
 });
 
-test('Colours setup publishes and validates starting cash bounds', () => {
+test('Colours setup publishes and validates the room betting limits', () => {
     assert.deepEqual(buildColoursSetupPayload(), {
         type: 'colours_setup',
-        startingCashDefault: '100.00',
-        startingCashMin: '1.00',
-        startingCashMax: '10000.00',
         betSecondsDefault: 30,
         betSecondsMin: 5,
         betSecondsMax: 120,
@@ -46,55 +41,29 @@ test('Colours setup publishes and validates starting cash bounds', () => {
         maxRoundsMin: 1,
         maxRoundsMax: 50,
     });
-    assert.deepEqual(validateColoursSetup({ startingCash: '25.55' }), {
-        ok: true,
-        startingCashCents: 2555,
-        betTimeoutMs: 30000,
-        betLimit: null,
-    });
-    assert.equal(validateColoursSetup({ startingCash: '0.99' }).ok, false);
-    assert.equal(validateColoursSetup({ startingCash: '10000.01' }).ok, false);
-    assert.deepEqual(
-        validateColoursSetup({ startingCash: '25.55', betSeconds: 45 }),
-        { ok: true, startingCashCents: 2555, betTimeoutMs: 45000, betLimit: null }
-    );
-    assert.equal(
-        validateColoursSetup({ startingCash: '25.55', betSeconds: 4 }).ok,
-        false
-    );
-    assert.equal(
-        validateColoursSetup({ startingCash: '25.55', betSeconds: 12.5 }).ok,
-        false
-    );
-    assert.equal(validateColoursSetup({ startingCash: '0.99' }, 3).ok, false);
-    assert.deepEqual(validateColoursSetup({ startingCash: '1.00' }, 3), {
-        ok: true,
-        startingCashCents: 100,
-        betTimeoutMs: 30000,
-        betLimit: null,
-    });
-    assert.equal(validateColoursSetup({ startingCash: '0.99' }, 50).ok, false);
-    assert.equal(validateColoursSetup({ startingCash: '1.00' }, 50).ok, true);
+    assert.deepEqual(validateColoursSetup({}), { ok: true, betTimeoutMs: 30000, betLimit: null });
+    assert.equal(validateColoursSetup({ betSeconds: 45 }).betTimeoutMs, 45000);
+    for (const betSeconds of [4, 12.5, 121]) assert.equal(validateColoursSetup({ betSeconds }).ok, false);
 });
 
 test('Colours accepts a Quick Match limit only within the advertised bounds', () => {
     for (const maxRounds of [0, 51, 2.5]) {
-        assert.equal(validateColoursSetup({ startingCash: '10.00', maxRounds }).ok, false);
+        assert.equal(validateColoursSetup({ maxRounds }).ok, false);
     }
     for (const maxRounds of [1, 10, 50]) {
-        assert.equal(validateColoursSetup({ startingCash: '10.00', maxRounds }).betLimit, maxRounds);
+        assert.equal(validateColoursSetup({ maxRounds }).betLimit, maxRounds);
     }
 });
 
 test('initial banker is selected randomly from a stable player order', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 1);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 10000, () => 1);
     assert.deepEqual(state.playerOrder, ['ada', 'bea', 'cam']);
     assert.equal(state.bankerKey, 'bea');
     assert.equal(state.players.ada.balanceCents, 10000);
 });
 
 test('prototype property names can participate, bet, settle and leave normally', () => {
-    const state = initializeColoursGame(['constructor', '__proto__', 'Guest'], 10000, () => 0);
+    const state = initializeColoursGame(['constructor', '__proto__', 'Guest'], () => 10000, () => 0);
     assert.equal(state.playerOrder.length, 3);
     assert.equal(Object.getPrototypeOf(state.players), null);
     assert.equal(Object.hasOwn(state.players, '__proto__'), true);
@@ -112,7 +81,7 @@ test('prototype property names can participate, bet, settle and leave normally',
 });
 
 test('prepares a single bettor with a deadline', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10001, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 10001, () => 0);
     prepareColoursRound(state, 1000);
     assert.equal(state.betDeadlineAt, 31000);
     assert.deepEqual(state.eligibleKeys, ['bea']);
@@ -123,7 +92,7 @@ test('prepares a single bettor with a deadline', () => {
 test('round deadlines use the configured betting duration', () => {
     const state = initializeColoursGame(
         ['Ada', 'Bea'],
-        10000,
+        () => 10000,
         () => 0,
         45000
     );
@@ -132,7 +101,7 @@ test('round deadlines use the configured betting duration', () => {
 });
 
 test('only the banker can choose a valid colour after betting', () => {
-    const state = initializeColoursGame(['Ada', 'Bea'], 10000, () => 0, 45000);
+    const state = initializeColoursGame(['Ada', 'Bea'], () => 10000, () => 0, 45000);
     prepareColoursRound(state, 1000);
     assert.equal(selectColoursWinningColour(state, 'Ada', 'red').ok, false);
 
@@ -150,13 +119,13 @@ test('only the banker can choose a valid colour after betting', () => {
 });
 
 test('bet validation enforces the banker’s liability and one submission', () => {
-    const state = initializeColoursGame(['Ada', 'Bea'], 10000, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea'], () => 10000, () => 0);
     prepareColoursRound(state);
     assert.equal(submitColoursBet(state, 'Bea', zeroBets({ red: '20.00' })).ok, true);
     assert.equal(haveAllEligiblePlayersBet(state), true);
     assert.equal(submitColoursBet(state, 'Bea', zeroBets()).ok, false);
 
-    const next = initializeColoursGame(['Ada', 'Bea'], 10000, () => 0);
+    const next = initializeColoursGame(['Ada', 'Bea'], () => 10000, () => 0);
     prepareColoursRound(next);
     assert.equal(submitColoursBet(next, 'Bea', zeroBets({ red: '20.01' })).ok, false);
     assert.equal(submitColoursBet(next, 'Bea', zeroBets({ red: '1.001' })).ok, false);
@@ -165,7 +134,7 @@ test('bet validation enforces the banker’s liability and one submission', () =
 test('accepts a spread exactly at the banker’s liability and settles every possible outcome', () => {
     const spread = { red: '3.00', orange: '1.50', yellow: '1.50', green: '2.00' };
     for (const [index, colour] of COLOUR_NAMES.entries()) {
-        const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 1000, () => 0);
+        const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 1000, () => 0);
         prepareColoursRound(state);
         assert.equal(submitColoursBet(state, 'Bea', { ...spread, red: '3.01' }).ok, false);
         assert.deepEqual(submitColoursBet(state, 'Bea', spread), { ok: true, totalCents: 800 });
@@ -178,7 +147,7 @@ test('accepts a spread exactly at the banker’s liability and settles every pos
 
 test('the total stake can exceed the banker’s balance when it fits the bettor’s wallet', () => {
     const equalStakes = (amount) => Object.fromEntries(COLOUR_NAMES.map((colour) => [colour, amount]));
-    const state = initializeColoursGame(['Ada', 'Bea'], 1200, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea'], () => 1200, () => 0);
     state.players.ada.balanceCents = 100;
     prepareColoursRound(state);
     assert.match(submitColoursBet(state, 'Bea', equalStakes('2.01')).error, /exceeds your balance/);
@@ -189,7 +158,7 @@ test('the total stake can exceed the banker’s balance when it fits the bettor�
 });
 
 test('blank bet values are normalized to zero', () => {
-    const state = initializeColoursGame(['Ada', 'Bea'], 10000, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea'], () => 10000, () => 0);
     prepareColoursRound(state);
 
     assert.deepEqual(
@@ -201,7 +170,7 @@ test('blank bet values are normalized to zero', () => {
 });
 
 test('settlement only transfers the current bettor stake and pays six times gross', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 10000, () => 0);
     prepareColoursRound(state);
     submitColoursBet(state, 'Bea', zeroBets({ red: '5.00', blue: '2.00' }));
     assert.equal(submitColoursBet(state, 'Cam', zeroBets({ green: '4.00' })).ok, false);
@@ -215,7 +184,7 @@ test('settlement only transfers the current bettor stake and pays six times gros
 });
 
 test('a single-colour stake can use the banker’s full balance', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 10000, () => 0);
     prepareColoursRound(state);
     submitColoursBet(state, 'Bea', zeroBets({ red: '20.00' }));
     settleColoursRound(state, () => 0);
@@ -227,7 +196,7 @@ test('a single-colour stake can use the banker’s full balance', () => {
 });
 
 test('bettors take clockwise turns before the banker rotates', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam', 'Dee'], 10000, () => 1);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam', 'Dee'], () => 10000, () => 1);
 
     prepareColoursRound(state);
     assert.equal(state.bankerKey, 'bea');
@@ -264,7 +233,7 @@ test('bettors take clockwise turns before the banker rotates', () => {
 });
 
 test('an eliminated banker rotates immediately instead of finishing the circuit', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 10000, () => 0);
     prepareColoursRound(state);
     submitColoursBet(state, 'Bea', zeroBets({ red: '20.00' }));
     settleColoursRound(state, () => 0);
@@ -276,7 +245,7 @@ test('an eliminated banker rotates immediately instead of finishing the circuit'
 });
 
 test('zero balances are eliminated and banker rotation skips them', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 10000, () => 0);
     state.players.bea.balanceCents = 0;
     state.players.bea.eliminated = true;
     assert.equal(rotateColoursBanker(state), 'cam');
@@ -284,14 +253,14 @@ test('zero balances are eliminated and banker rotation skips them', () => {
 });
 
 test('small balances can cover a multi-colour bet and skip only if no positive stake fits', () => {
-    const state = initializeColoursGame(['Ada', 'Bea'], 100, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea'], () => 100, () => 0);
     state.players.ada.balanceCents = 4;
     prepareColoursRound(state, 500);
     assert.equal(state.skipped, false);
     assert.equal(submitColoursBet(state, 'Bea', { red: '0.01' }).ok, false);
     assert.equal(submitColoursBet(state, 'Bea', { red: '0.01', blue: '0.01' }).ok, true);
 
-    const short = initializeColoursGame(['Ada', 'Bea'], 100, () => 0);
+    const short = initializeColoursGame(['Ada', 'Bea'], () => 100, () => 0);
     short.players.ada.balanceCents = 4;
     short.players.bea.balanceCents = 1;
     prepareColoursRound(short, 500);
@@ -300,7 +269,7 @@ test('small balances can cover a multi-colour bet and skip only if no positive s
 });
 
 test('an unanswered round cannot accept bets after settlement', () => {
-    const state = initializeColoursGame(['Ada', 'Bea'], 10000, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea'], () => 10000, () => 0);
     prepareColoursRound(state);
     settleColoursRound(state, () => 0);
     assert.equal(submitColoursBet(state, 'Bea', { red: '1' }).ok, false);
@@ -308,7 +277,7 @@ test('an unanswered round cannot accept bets after settlement', () => {
 });
 
 test('a replacement banker starts a fresh circuit and the preview matches play', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 0);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 10000, () => 0);
     prepareColoursRound(state);
     advanceColoursTurn(state);
     prepareColoursRound(state);
@@ -324,7 +293,7 @@ test('a replacement banker starts a fresh circuit and the preview matches play',
 });
 
 test('winner detection and permanent removal cannot leave a stale banker', () => {
-    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 1);
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], () => 10000, () => 1);
     assert.equal(removeColoursPlayer(state, 'Bea'), true);
     assert.equal(state.bankerKey, 'cam');
     removeColoursPlayer(state, 'Cam');

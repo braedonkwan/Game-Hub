@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 
-const COLOURS_GAME_ID = 'colours';
+const { playerKey } = require('./utils');
 const { COLOUR_NAMES, COLOURS_GROSS_PAYOUT_MULTIPLIER } = require('../shared/protocol.mjs');
 const { getColoursBetTotals } = require('../shared/coloursBet.mjs');
 const COLOURS_BET_TIMEOUT_MS = 30000;
@@ -10,11 +10,6 @@ const COLOURS_MAX_BET_SECONDS = 120;
 const COLOURS_QUICK_MATCH_MIN_BETS = 1;
 const COLOURS_QUICK_MATCH_DEFAULT_BETS = 10;
 const COLOURS_QUICK_MATCH_MAX_BETS = 50;
-const COLOURS_MIN_STARTING_CASH_CENTS = 100;
-const COLOURS_DEFAULT_STARTING_CASH_CENTS = 10000;
-const COLOURS_MAX_STARTING_CASH_CENTS = 1000000;
-
-const playerKey = (username) => String(username || '').trim().toLowerCase();
 
 const parseCurrencyToCents = (value) => {
     const text = String(value ?? '').trim();
@@ -26,23 +21,7 @@ const parseCurrencyToCents = (value) => {
     return Number.isSafeInteger(cents) ? cents : null;
 };
 
-const formatCents = (cents) => (Math.max(0, cents) / 100).toFixed(2);
-
-const getColoursMinimumStartingCashCents = () =>
-    COLOURS_MIN_STARTING_CASH_CENTS;
-
 const validateColoursSetup = (cfg) => {
-    const startingCashCents = parseCurrencyToCents(cfg?.startingCash);
-    if (startingCashCents === null) {
-        return { ok: false, error: 'Starting cash must be a valid dollar amount.' };
-    }
-    const minimumStartingCashCents = getColoursMinimumStartingCashCents();
-    if (startingCashCents < minimumStartingCashCents || startingCashCents > COLOURS_MAX_STARTING_CASH_CENTS) {
-        return {
-            ok: false,
-            error: `Starting cash must be between $${formatCents(minimumStartingCashCents)} and $10,000.00.`,
-        };
-    }
     const betSeconds = Number(cfg?.betSeconds ?? COLOURS_DEFAULT_BET_SECONDS);
     if (!Number.isInteger(betSeconds)) {
         return { ok: false, error: 'Betting time must be a whole number.' };
@@ -61,14 +40,11 @@ const validateColoursSetup = (cfg) => {
             error: `Quick Match must have between ${COLOURS_QUICK_MATCH_MIN_BETS} and ${COLOURS_QUICK_MATCH_MAX_BETS} bets.`,
         };
     }
-    return { ok: true, startingCashCents, betTimeoutMs: betSeconds * 1000, betLimit };
+    return { ok: true, betTimeoutMs: betSeconds * 1000, betLimit };
 };
 
 const buildColoursSetupPayload = (error) => ({
     type: 'colours_setup',
-    startingCashDefault: formatCents(COLOURS_DEFAULT_STARTING_CASH_CENTS),
-    startingCashMin: formatCents(getColoursMinimumStartingCashCents()),
-    startingCashMax: formatCents(COLOURS_MAX_STARTING_CASH_CENTS),
     betSecondsDefault: COLOURS_DEFAULT_BET_SECONDS,
     betSecondsMin: COLOURS_MIN_BET_SECONDS,
     betSecondsMax: COLOURS_MAX_BET_SECONDS,
@@ -79,7 +55,6 @@ const buildColoursSetupPayload = (error) => ({
 });
 
 const createColoursState = (overrides = {}) => ({
-    startingCashCents: COLOURS_DEFAULT_STARTING_CASH_CENTS,
     betTimeoutMs: COLOURS_BET_TIMEOUT_MS,
     betLimit: null,
     playerOrder: [],
@@ -110,19 +85,18 @@ const randomIndex = (length) => crypto.randomInt(length);
 
 const initializeColoursGame = (
     usernames,
-    startingCashCents,
+    getBalance,
     chooseIndex = randomIndex,
     betTimeoutMs = COLOURS_BET_TIMEOUT_MS,
-    betLimit = null,
-    getBalance = () => startingCashCents
+    betLimit = null
 ) => {
     const names = Array.isArray(usernames) ? usernames : [];
-    const state = createColoursState({ startingCashCents, betTimeoutMs, betLimit });
+    const state = createColoursState({ betTimeoutMs, betLimit });
     names.forEach((username) => {
         const key = playerKey(username);
         if (!key || state.players[key]) return;
         const balanceCents = getBalance(username);
-        if (balanceCents <= 0) return;
+        if (!Number.isSafeInteger(balanceCents) || balanceCents <= 0) return;
         state.playerOrder.push(key);
         state.players[key] = {
             username: String(username).trim(),
@@ -378,22 +352,16 @@ const isColoursMatchOver = (state) =>
 
 module.exports = {
     COLOURS_BET_TIMEOUT_MS,
-    COLOURS_DEFAULT_STARTING_CASH_CENTS,
     COLOURS_DEFAULT_BET_SECONDS,
-    COLOURS_GAME_ID,
     COLOURS_GROSS_PAYOUT_MULTIPLIER,
-    COLOURS_MAX_STARTING_CASH_CENTS,
     COLOURS_MAX_BET_SECONDS,
-    COLOURS_MIN_STARTING_CASH_CENTS,
     COLOURS_MIN_BET_SECONDS,
     COLOUR_NAMES,
     advanceColoursTurn,
     buildColoursSetupPayload,
     beginColoursBankerChoice,
     createColoursState,
-    formatCents,
     getActivePlayerKeys,
-    getColoursMinimumStartingCashCents,
     getColoursNextTurn,
     getColoursWinner,
     getEligiblePlayerKeys,
@@ -402,7 +370,6 @@ module.exports = {
     initializeColoursGame,
     isColoursMatchOver,
     parseCurrencyToCents,
-    playerKey,
     prepareColoursRound,
     removeColoursPlayer,
     rotateColoursBanker,

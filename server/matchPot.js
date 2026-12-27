@@ -1,4 +1,4 @@
-const { playerKey } = require('./colours');
+const { playerKey } = require('./utils');
 
 function canBuyIn(wallet, names, buyIn) {
     const entrants = new Set(names.map(playerKey));

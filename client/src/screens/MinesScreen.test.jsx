@@ -22,6 +22,25 @@ test('only unopened squares are playable and only one pick is sent per turn', ()
   expect(onPick).toHaveBeenCalledExactlyOnceWith(1, 'first');
 });
 
+test('passing locks the board and a used pass shows no safe-pick reward', () => {
+  const onPass = vi.fn(() => true);
+  const onPick = vi.fn();
+  const props = { username: 'Sam', canPick: true, onPass, onPick };
+  const { rerender } = render(<MinesRound {...props} data={data} />);
+  const pass = screen.getByRole('button', { name: 'Pass (1)' });
+  fireEvent.click(pass);
+  fireEvent.click(pass);
+  fireEvent.click(screen.getByRole('button', { name: 'Square 2' }));
+  expect(onPass).toHaveBeenCalledExactlyOnceWith('first');
+  expect(onPick).not.toHaveBeenCalled();
+  rerender(<MinesRound {...props} data={{ ...data, roundId: 'next', passed: true,
+    balances: data.balances.map(p => ({ ...p, passUsed: true })) }} />);
+  expect(screen.getByText('Alex passed.')).toBeTruthy();
+  expect(document.querySelector('.mine-change')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Pass used' }).disabled).toBe(true);
+  expect(screen.getByRole('button', { name: 'Square 2' }).disabled).toBe(false);
+});
+
 test('spectators see the mine and winner with the board locked', () => {
   const props = { username: 'Viewer', canPick: false, onPick: vi.fn() };
   const { rerender } = render(<MinesRound {...props} data={data} />);

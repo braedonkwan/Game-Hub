@@ -121,13 +121,28 @@
 .mine-earnings {
     display: flex;
     justify-content: space-around;
+    align-items: center;
+    gap: 4px;
     width: 100%;
-    padding: 10px 0;
+    min-height: 44px;
+    text-align: center;
     background: #020e21aa;
     border-radius: 12px;
     font-size: .85rem;
     font-variant-numeric: tabular-nums;
 }
+.mine-pass {
+    min-height: 44px;
+    flex: 0 0 86px;
+    border-radius: 12px;
+    border: 1px solid var(--accent);
+    color: #071e35;
+    background: var(--accent);
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+.mine-pass:disabled { background: transparent; color: var(--muted); border-color: var(--line); cursor: default; }
 .mine-call { width: 100%; }
 .mine-call .title, .mine-call div, .mine-order li > span {
     white-space: nowrap;

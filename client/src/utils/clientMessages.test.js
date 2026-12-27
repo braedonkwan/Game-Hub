@@ -15,7 +15,7 @@ test('all controls use typed JSON messages', () => {
 test('game settings are nested without changing their types or losing zero values', () => {
   const settings = { maxRounds: 4, playlistId: 'a'.repeat(22), guessSeconds: 45, type: 'boolean' };
   expect(JSON.parse(buildStartGameMessage(settings))).toEqual({ type: 'start_game', settings });
-  expect(JSON.parse(buildStartGameMessage({ startingCash: '100.00', betSeconds: 45 }))).toEqual({ type: 'start_game', settings: { startingCash: '100.00', betSeconds: 45 } });
+  expect(JSON.parse(buildStartGameMessage({ betSeconds: 45 }))).toEqual({ type: 'start_game', settings: { betSeconds: 45 } });
 });
 
 test('answers send only an opaque option ID and the current round ID', () => {

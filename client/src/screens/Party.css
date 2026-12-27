@@ -1,0 +1,61 @@
+.theme-party {
+    --accent: #bfa5ff;
+    --secondary: #8aece3;
+    --light: #433883;
+    --glow: #312367;
+    --panel: #17162f;
+    --line: #51486e;
+    --muted: #dbd2ee;
+}
+.theme-party .party {
+    max-width: 540px; padding: clamp(14px, 4vw, 26px); gap: 14px;
+    text-align: center; overflow-wrap: anywhere;
+}
+.party.crash { --accent: #6cf4cf; --secondary: #aff787; }
+.party.liars_dice { --accent: #ffd084; --secondary: #ff9fa4; }
+.party.in_between { --accent: #84dbff; --secondary: #9893ff; }
+.party.rps_royale { --accent: #ff9ab8; --secondary: #ffc286; }
+.party .game-artwork { width: 140px; height: 94px; }
+.party h1, .party h2, .party ul, .party ol { margin: 0; }
+.party ol, .party-focus, .party-flight {
+    width: 100%; border: 1px solid var(--line); border-radius: 16px;
+    background: #0a092196; padding: 14px; line-height: 1.5;
+}
+.party ol { text-align: left; padding-left: 35px; }
+.party ol li + li { margin-top: 8px; }
+.party ol li::marker, .party-focus strong, .party h2 { color: var(--accent); }
+.party-info, .party ul li {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px;
+    align-items: center; width: 100%; font-variant-numeric: tabular-nums;
+}
+.party-info { color: var(--accent); }
+.party ul { list-style: none; padding: 0; width: 100%; text-align: left; }
+.party ul li { padding: 10px 12px; background: #0b08257a; border-radius: 11px; margin-top: 5px; }
+.party ul .featured { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
+.party-dice { display: inline-flex; flex-wrap: wrap; vertical-align: middle; font: 32px/1.2 'Segoe UI Symbol', sans-serif; }
+.party-focus .party-dice { display: flex; justify-content: center; font-size: clamp(34px, 10vw, 46px); color: var(--accent); }
+.party-bid, .party-actions {
+    display: grid; width: 100%; gap: 9px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end;
+}
+.rps_royale .party-actions:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.party .party-actions button, .party .party-bid button {
+    width: 100%; padding-inline: 5px; min-width: 0; font-size: 1rem; white-space: normal;
+}
+.party-bid button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.party-bid select {
+    display: block; width: 100%; min-height: 46px; margin-top: 5px; border: 1px solid var(--line);
+    border-radius: 10px; text-align: center; background: var(--panel); color: white; font: inherit; font-size: 18px;
+}
+.party-posts { display: flex; justify-content: center; gap: 12px; }
+.party-posts .bj-cards span { width: 62px; height: 88px; font-size: 23px; }
+.party-posts .bj-cards b { font-size: 35px; }
+.party-flight {
+    position: relative; color: var(--accent); background-image:
+    linear-gradient(#ffffff0a 1px, transparent 1px), linear-gradient(90deg, #ffffff0a 1px, transparent 1px);
+    background-size: 26px 26px;
+}
+.party-flight svg { width: 100%; display: block; }
+.party-flight strong { position: absolute; left: 6%; top: 8%; font-size: clamp(22px, 6vw, 38px); font-variant-numeric: tabular-nums; }
+@media (max-width: 400px) {
+    .rps_royale .party-actions:has(> :nth-child(3)) button { font-size: .9rem; }
+}

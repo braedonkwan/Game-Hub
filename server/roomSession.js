@@ -1,4 +1,4 @@
-const { playerKey } = require('./colours');
+const { playerKey } = require('./utils');
 const { randomUUID } = require('node:crypto');
 
 function createRoomSession(wallet, saveSession = () => {}) {

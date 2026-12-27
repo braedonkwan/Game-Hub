@@ -11,7 +11,6 @@ const {
     SPOTIFY_DISABLED,
     SERVER_LIMITS,
 } = require('./config');
-const { playerKey } = require('./colours');
 const {
     cancelReconnectCleanup,
     createClientRecord,
@@ -35,8 +34,7 @@ const {
 const {
     buildGameCatalog,
     COLOURS_GAME_ID,
-    BACCARAT_GAME_ID,
-    BLACKJACK_GAME_ID,
+    PARTY_GAMES,
     MINES_GAME_ID,
     GAME_CATALOG,
     SPOTIFY_GAME_ID,
@@ -70,7 +68,7 @@ const {
 } = require('./playAgainFlow');
 const { createRoomState } = require('./roomState');
 const { createGameModes } = require('./gameModes');
-const { normalizeUsername } = require('./utils');
+const { normalizeUsername, playerKey } = require('./utils');
 const {
     isOpen,
     createWsTransport,
@@ -99,6 +97,7 @@ const { createTriviaController } = require('./triviaController');
 const { canBuyIn, createMatchPot } = require('./matchPot');
 const { createRoomSession } = require('./roomSession');
 const { createRoomWallet } = require('./roomWallet');
+const { createPartyController } = require('./partyController');
 const { createCardTableController } = require('./cardTableController');
 const { createMinesController } = require('./minesController');
 const { createColoursController } = require('./coloursController');
@@ -212,10 +211,8 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
         }
         const watching = name => {
             if (game.phase !== SELECT_ANSWER) return false;
-            if (game.activeGameId === BACCARAT_GAME_ID) return !baccarat.hasPlayer(name);
-            if (game.activeGameId === BLACKJACK_GAME_ID) return !blackjack.hasPlayer(name);
-            if (game.activeGameId === MINES_GAME_ID) return !game.mines.players.some(p => playerKey(p) === playerKey(name));
-            if (game.activeGameId === COLOURS_GAME_ID) return !game.colours.players[playerKey(name)]?.balanceCents;
+            const mode = activeMode();
+            if (mode?.hasPlayer) return !mode.hasPlayer(name);
             return !pot?.eligible(name);
         };
         const payload = session.describe(roster, game.mines?.pot ?? pot, watching);
@@ -310,7 +307,6 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
             roundId: game.roundId,
             currentTrack: game.currentTrack,
             scoreboard: game.scoreboard,
-            selections: game.selections,
             trivia: game.trivia,
         }),
         ...(game.spotifyAdvanceError ? { error: game.spotifyAdvanceError } : {}),
@@ -337,7 +333,7 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
             gameId: game.activeGameId,
             roundInfo: getRoundInfo(),
             selection,
-            answer: client.answer,
+            answer: submissions.get(playerKey(client.username))?.optionId,
             potCents: pot.total,
         }));
     };
@@ -346,19 +342,21 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
         .map(c => c.username);
     const buyInError = 'A paid match needs two or more players and everyone must afford the buy-in. Lower it or earn money in Mines.';
 
-    const cardTable = (rules, turnMs) => createCardTableController({
-        rules, turnMs,
+    const tableContext = {
         game, matchPlayers, broadcast, broadcastPlayers, isActiveClient, clearRoundTimeout, setRoundTimeout,
         settleGame, checkSessionWinner, updateClientState, resetToSetupWithError,
         openPot(names) {
             pot = createMatchPot(wallet, names, buyInCents);
             return pot;
         },
-    });
+    };
+    const partyModes = Object.fromEntries(PARTY_GAMES.map(({ id, name }) =>
+        [id, createPartyController({ ...tableContext, id, name, timings })]));
+    const cardTable = (rules, turnMs) => createCardTableController({ ...tableContext, rules, turnMs });
     const blackjack = cardTable(require('./blackjack'), timings.blackjackTurnMs);
     const baccarat = cardTable(require('./baccarat'), timings.baccaratTurnMs);
     const modes = createGameModes({
-        blackjack, baccarat,
+        blackjack, baccarat, partyModes,
         game, clients, spotify: spotifyController, trivia: triviaController, colours: coloursController, mines,
         isActiveClient, isConnectedParticipant, updateClientState, sendJson, sendScoreboardState,
         getCurrentSelectionPayload, finalizeCurrentRound, advanceFromScoreboard, finishGame,
@@ -385,11 +383,6 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
         game.lastRoundOutcomes = null;
         const roundPayload = addRoundMetadata({ ...payload, potCents: pot.total }, getRoundInfo());
         setCurrentSelectionPayload(roundPayload);
-        // A disconnected player may still have a previous round's answer in their record.
-        for (const client of clients.values()) {
-            client.answer = null;
-            client.answerTime = 0;
-        }
         broadcast(client => isActiveClient(client) && client.username && predicate(client), (client, id) => {
             if (!pot.eligible(client.username)) return sendRoundWaitingState(client, roundPayload);
             if (resetScores || !game.scoreboard[id]) {
@@ -553,9 +546,6 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
 
     function scoreCurrentRound() {
         const result = scoreRound({
-            activeGameId: game.activeGameId,
-            triviaAnswer: game.trivia.correctAnswer,
-            currentTrack: game.currentTrack,
             correctOptionId: game.correctOptionId,
             submissions,
             scoreboard: game.scoreboard,
@@ -778,7 +768,7 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
             sendJson(client.ws, { type: 'protocol_error', message: 'The game is already starting. Please wait.' });
             return;
         }
-        const usesBuyIn = [TRIVIA_GAME_ID, SPOTIFY_GAME_ID, BLACKJACK_GAME_ID, BACCARAT_GAME_ID].includes(game.activeGameId);
+        const { usesBuyIn } = activeMode();
         buyInCents = usesBuyIn ? cfg.buyInCents ?? 0 : 0;
         const predicate = (entry) => entry.state === READY || entry.state === SETUP;
         if (session.survival && usesBuyIn && buyInCents <= 0) {
@@ -886,17 +876,13 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
                         } else reject();
                         break;
                     case SELECT_ANSWER:
-                        if ((game.activeGameId === MINES_GAME_ID && message.type === 'mines_pick') ||
-                            (game.activeGameId === BLACKJACK_GAME_ID && message.type === 'blackjack_move') ||
-                            (game.activeGameId === BACCARAT_GAME_ID && message.type === 'baccarat_move')) {
-                            activeMode()?.handleAnswer(client, message, receivedAt);
-                        } else if (['answer', 'colours_bet', 'colours_choice'].includes(message.type)) {
-                            activeMode()?.handleAnswer(client, message, receivedAt);
+                        if (activeMode()?.answerTypes.includes(message.type)) {
+                            activeMode().handleAnswer(client, message, receivedAt);
                         } else reject();
                         break;
                     case SCOREBOARD: if (message.type === 'ready') await handleScoreboard(client); else reject(); break;
                     case GAME_OVER:
-                        if ([MINES_GAME_ID, BLACKJACK_GAME_ID, BACCARAT_GAME_ID].includes(game.activeGameId) && client.gameleader &&
+                        if (activeMode()?.directReplay && client.gameleader &&
                             ['play_again', 'setup_game', 'new_game'].includes(message.type)) {
                             await handlePlayAgain(client, message);
                         } else reject();

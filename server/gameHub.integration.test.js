@@ -204,6 +204,103 @@ test('Blackjack keeps the hole card private, settles the pot and shuffles on sch
     assert.deepEqual(third.hands[0].cards, first.hands[0].cards);
 });
 
+async function startParty(t, gameId, timings = {}) {
+    const wallet = fundedWallet(['Host', 'Guest'], 1000);
+    const { connect } = await room(t, { wallet, timings: { partyRevealMs: 10, ...timings } });
+    const host = await connect('Host');
+    await host.wait(m => m.type === 'game_list');
+    const guest = await connect('Guest');
+    host.send({ type: 'select_game', gameId });
+    await host.wait(m => m.type === 'party_setup' && m.gameId === gameId);
+    host.send({ type: 'start_game', settings: { buyInCents: 100 } });
+    const snapshot = m => m.type === 'party_round' && m.gameId === gameId;
+    const first = await host.wait(snapshot);
+    const play = (peer, turn, move) => peer.send({ type: 'party_move', roundId: turn.roundId, move });
+    return { host, guest, connect, wallet, snapshot, first, play };
+}
+
+test("Liar's Dice protects rolls, rejects lower bids and pays the last player", async t => {
+    t.mock.method(crypto, 'randomInt', () => 0);
+    const { host, guest, connect, wallet, snapshot, first, play } = await startParty(t, 'liars_dice');
+    assert.deepEqual(first.players.map(p => p.dice.length), [5, 0]);
+    const watcher = await connect('Observer');
+    assert.deepEqual((await watcher.wait(snapshot)).players.map(p => p.dice.length), [0, 0]);
+    let turn = first;
+    for (let i = 0; i < 5; i++) {
+        assert.equal(turn.current, 'Host');
+        host.send({ type: 'dice_bid', quantity: 2, face: 6, roundId: turn.roundId });
+        const bid = await host.wait(snapshot);
+        assert.equal(bid.current, 'Guest');
+        if (!i) {
+            guest.send({ type: 'dice_bid', quantity: 1, face: 6, roundId: bid.roundId });
+            await guest.wait(m => snapshot(m) && m.error);
+        }
+        play(guest, bid, 'challenge');
+        const result = await host.wait(snapshot);
+        assert.equal(result.players[0].score, 4 - i);
+        assert.equal(result.players[1].dice.length, 5);
+        if (i < 4) turn = await host.wait(snapshot);
+        else assert.equal(result.state, GAME_STATES.GAME_OVER);
+    }
+    assert.equal(wallet.balance('Guest'), 1100);
+});
+
+test('Royale conceals throws through reconnect, settles once and supports replay', async t => {
+    const { host, guest, connect, wallet, snapshot, first, play } = await startParty(t, 'rps_royale');
+    host.send({ type: 'answer', optionId: 'wrong-game', roundId: first.roundId });
+    await host.wait(m => m.type === 'protocol_error');
+    play(host, first, 'rock');
+    const pending = await guest.wait(m => snapshot(m) && m.players[0].locked);
+    assert.equal(pending.players[0].result, '');
+    const resumed = await connect('Host', host.session.resumeToken);
+    const restored = await resumed.wait(snapshot);
+    assert.equal(restored.players[0].result, 'rock');
+    assert.equal(restored.state, GAME_STATES.WAITING);
+    play(guest, first, 'scissors');
+    const final = await resumed.wait(snapshot);
+    assert.equal(final.state, GAME_STATES.GAME_OVER);
+    assert.equal(final.players[0].payoutCents, 200);
+    assert.equal(wallet.balance('Host'), 1100);
+    resumed.send({ type: 'play_again' });
+    const replay = await resumed.wait(snapshot);
+    assert.equal(replay.players[0].locked, false);
+    play(guest, first, 'rock');
+    await guest.wait(m => m.type === 'protocol_error');
+});
+
+test('In Between conceals the deal and stakes, then splits a five-deal tie', async t => {
+    const { host, guest, wallet, snapshot, first, play } = await startParty(t, 'in_between');
+    let turn = first;
+    for (let i = 1; i <= 5; i++) {
+        assert.equal(turn.round, i);
+        assert.equal(turn.cards.length, 2);
+        play(host, turn, 'bet2');
+        const locked = await guest.wait(m => snapshot(m) && m.round === i && !m.revealing && m.players[0].locked);
+        assert.equal(locked.players[0].result, '');
+        play(guest, turn, 'bet2');
+        const reveal = await host.wait(m => snapshot(m) && m.cards.length === 3);
+        assert.equal(reveal.players[0].score, reveal.players[1].score);
+        if (i < 5) turn = await host.wait(m => snapshot(m) && m.round === i + 1);
+        else assert.deepEqual(reveal.players.map(p => p.payoutCents), [100, 100]);
+    }
+    assert.equal(wallet.balance('Host'), 1000);
+});
+
+test('Crash hides the cutoff, pays a safe exit and refunds a missed flight', async t => {
+    const { host, wallet, snapshot, first, play } = await startParty(t, 'crash',
+        { crashCountdownMs: 0, crashFlightMs: 300 });
+    assert.equal(first.deadlineAt, 0);
+    play(host, first, 'cash_out');
+    const done = m => snapshot(m) && m.state === GAME_STATES.GAME_OVER;
+    const final = await host.wait(done);
+    assert.deepEqual(final.players.map(p => p.payoutCents), [200, 0]);
+    host.send({ type: 'play_again' });
+    const refund = await host.wait(done);
+    assert.match(refund.message, /refunded/);
+    assert.equal(wallet.balance('Host'), 1100);
+    assert.equal(wallet.balance('Guest'), 900);
+});
+
 async function startSpotify(host, maxRounds = 2, buyInCents = 0) {
     await host.wait((message) => message.type === 'game_list');
     host.send({ type: 'select_game', gameId: 'spotify' });
@@ -785,7 +882,7 @@ test(`Colours completes a round with ${hostName} and ${guestName}`, async (t) =>
     await a.wait((message) => message.type === 'game_list');
     a.send({ type: 'select_game', gameId: 'colours' });
     await a.wait((message) => message.type === 'colours_setup');
-    a.send({ type: 'start_game', settings: { startingCash: '10.00', betSeconds: 10 } });
+    a.send({ type: 'start_game', settings: { betSeconds: 10 } });
     const ra = await a.wait((message) => message.type === 'colours_round');
     const rb = await b.wait((message) => message.type === 'colours_round');
     const bettor = ra.canBet ? a : b;
@@ -847,7 +944,7 @@ test('Colours Quick Match finishes at the bet limit and replays with the same li
     await host.wait(({ type }) => type === 'game_list');
     host.send({ type: 'select_game', gameId: 'colours' });
     await host.wait(({ type }) => type === 'colours_setup');
-    host.send({ type: 'start_game', settings: { startingCash: '10.00', betSeconds: 5, maxRounds: 2 } });
+    host.send({ type: 'start_game', settings: { betSeconds: 5, maxRounds: 2 } });
 
     let firstBettor;
     for (let turn = 1; turn <= 2; turn += 1) {
@@ -1060,6 +1157,59 @@ test('players can join during a slow setup and abandoned requests cannot start p
     assert.equal(playCalls, 1);
 });
 
+test('Mines gives each player one pass per match, including across boards and reconnects', async t => {
+    t.mock.method(crypto, 'randomInt', length => length - 1);
+    const { connect } = await room(t, { timings: { minesRevealMs: 15 } });
+    const host = await connect('Host');
+    await host.wait(m => m.type === 'game_list');
+    const guest = await connect('Guest');
+    const third = await connect('Third');
+    host.send({ type: 'select_game', gameId: 'mines' });
+    await host.wait(m => m.type === 'mines_setup');
+    host.send({ type: 'start_game', settings: {} });
+    const board = m => m.type === 'mines_round';
+    const pass = turn => ({ type: 'mines_pass', roundId: turn.roundId });
+    const pick = (turn, index) => ({ type: 'mines_pick', roundId: turn.roundId, index });
+    const first = await host.wait(board);
+    guest.send(pass(first));
+    await guest.wait(m => m.type === 'protocol_error');
+    host.send(pick(first, 0));
+    const second = await host.wait(board);
+    guest.send(pass(second));
+    const skipped = await host.wait(board);
+    assert.equal(skipped.current, 'Third');
+    assert.equal(skipped.passed, true);
+    assert.equal(skipped.lastPlayer, 'Guest');
+    assert.notEqual(skipped.roundId, second.roundId);
+    assert.deepEqual(skipped.safe, [0]);
+    assert.equal(skipped.balances.find(p => p.username === 'Guest').passUsed, true);
+    assert.equal(skipped.balances.find(p => p.username === 'Host').winningsCents, 500);
+    assert.equal(skipped.balances.find(p => p.username === 'Guest').winningsCents, 0);
+    third.send(pick(skipped, 15));
+    const hit = await host.wait(board);
+    assert.equal(hit.hit, 15);
+    assert.equal(hit.passed, false);
+    const fresh = await host.wait(m => board(m) && m.round === 2);
+    assert.equal(fresh.current, 'Host');
+    assert.equal(fresh.passed, false);
+    host.send(pass(fresh));
+    const next = await host.wait(m => board(m) && m.round === 2 && m.passed);
+    assert.equal(next.current, 'Guest');
+    const resumed = await connect('Guest', guest.session.resumeToken);
+    const restored = await resumed.wait(board);
+    assert.equal(restored.balances[0].passUsed, true);
+    resumed.send(pass(restored));
+    const rejected = await resumed.wait(m => board(m) && m.error);
+    assert.equal(rejected.roundId, next.roundId);
+    assert.equal(rejected.deadlineAt, next.deadlineAt);
+    resumed.send(pick(next, 15));
+    const result = await host.wait(m => board(m) && m.winner);
+    assert.equal(result.winner, 'Host');
+    host.send({ type: 'play_again' });
+    const replay = await host.wait(m => board(m) && m.round === 1 && m.current);
+    assert.ok(replay.balances.every(p => !p.passUsed));
+});
+
 test('Mines shuffles each board, rotates after safe picks and replays with the whole room', async (t) => {
     // Move the first entrant to the back and place the mine on the fourth square.
     t.mock.method(crypto, 'randomInt', (length) => length === 16 ? 3 : 0);
@@ -1210,7 +1360,7 @@ test('room balances settle winner-take-all pots and carry through all four games
 
     host.send({ type: 'select_game', gameId: 'colours' });
     const setup = await host.wait(m => m.type === 'colours_setup');
-    assert.equal(setup.useRoomBalance, true);
+    assert.equal(setup.betSecondsDefault, 30);
     host.send({ type: 'start_game', settings: { betSeconds: 10, maxRounds: 1 } });
     const colours = await host.wait(m => m.type === 'colours_round');
     assert.equal(colours.players.find(player => player.username === 'Host').balanceCents, 10125);

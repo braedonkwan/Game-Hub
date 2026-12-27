@@ -2,6 +2,7 @@ export const getGameBackgroundTheme = (gameData) => {
   const type = String(gameData?.type || '').toLowerCase();
   const gameId = String(gameData?.gameId || '').toLowerCase();
 
+  if (type.startsWith('party_')) return 'party';
   if (type.startsWith('baccarat_')) return 'baccarat';
   if (type.startsWith('blackjack_')) return 'blackjack';
   if (type.startsWith('mines_')) return 'mines';
@@ -10,7 +11,7 @@ export const getGameBackgroundTheme = (gameData) => {
   if (
     gameId === 'spotify' ||
     type === 'playlist_list' ||
-    gameData?.['current track']
+    type === 'spotify_question'
   ) {
     return 'music';
   }

@@ -1,7 +1,4 @@
 export const getListData = (gameData) => {
-  if (Array.isArray(gameData)) {
-    return gameData;
-  }
   if (gameData?.type === 'game_list') {
     return Array.isArray(gameData.games) ? gameData.games : [];
   }
@@ -24,6 +21,6 @@ export const getScreenData = (gameData) => {
     usernameError:
       gameData?.type === 'username_error' ? gameData.message : null,
     scoreboardPayload,
-    scoreboardData: scoreboardPayload?.scores ?? gameData,
+    scoreboardData: scoreboardPayload?.scores ?? {},
   };
 };

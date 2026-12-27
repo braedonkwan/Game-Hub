@@ -18,8 +18,8 @@ const token = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.t
 const number = (value) => typeof value === 'number' && Number.isFinite(value);
 /** @param {unknown} value @returns {value is number} */
 const integer = (value) => number(value) && Number.isInteger(value);
-/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat'} */
-const gameId = (value) => value === 'spotify' || value === 'trivia' || value === 'colours' || value === 'mines' || value === 'blackjack' || value === 'baccarat';
+/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat' | 'liars_dice' | 'crash' | 'rps_royale' | 'in_between'} */
+const gameId = (value) => value === 'spotify' || value === 'trivia' || value === 'colours' || value === 'mines' || value === 'blackjack' || value === 'baccarat' || partyGame(value);
 /** @param {unknown} value @returns {value is string} */
 const username = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 24;
 /** @param {unknown} value @returns {value is string} */
@@ -33,8 +33,6 @@ const category = (value) => value === 'any' || ((typeof value === 'string' || nu
 const difficulty = (value) => value === 'any' || value === 'easy' || value === 'medium' || value === 'hard';
 /** @param {unknown} value @returns {value is 'multiple' | 'boolean'} */
 const questionType = (value) => value === 'multiple' || value === 'boolean';
-/** @param {unknown} value @returns {value is number | string} */
-const startingCash = (value) => number(value) || (typeof value === 'string' && /^\d{1,7}(\.\d{1,2})?$/.test(value));
 /** @param {unknown} value @returns {value is 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple'} */
 const colour = (value) => typeof value === 'string' && COLOUR_NAMES.includes(value);
 /** @param {unknown} value @returns {value is number | string} */
@@ -47,7 +45,7 @@ export const roomMode = value => value === 'earn' || value === 'survival';
 
 export const setupFields = Object.freeze({
     decks: integer, shuffleEvery: integer, buyInCents: integer, maxRounds: integer, playlistId, guessSeconds: integer, category, difficulty,
-    type: questionType, startingCash, betSeconds: integer,
+    type: questionType, betSeconds: integer,
 });
 /** @typedef {(value: unknown) => boolean} Validator */
 /** @param {unknown} value @param {Record<string, Validator>} required @param {Record<string, Validator>} [optional] */
@@ -65,6 +63,16 @@ const move = value => value === 'hit' || value === 'stand';
 /** @param {unknown} value @returns {value is 'draw' | 'stand'} */
 const baccaratMove = value => value === 'draw' || value === 'stand';
 
+/** @param {unknown} value @returns {value is 'liars_dice' | 'crash' | 'rps_royale' | 'in_between'} */
+export const partyGame = value => value === 'liars_dice' || value === 'crash' || value === 'rps_royale' || value === 'in_between';
+/** @param {unknown} value @returns {value is 'challenge' | 'cash_out' | 'rock' | 'paper' | 'scissors' | 'pass' | 'bet1' | 'bet2' | 'bet3'} */
+const partyMove = value => typeof value === 'string' &&
+    ['challenge', 'cash_out', 'rock', 'paper', 'scissors', 'pass', 'bet1', 'bet2', 'bet3'].includes(value);
+/** @param {unknown} value @returns {value is number} */
+const face = value => integer(value) && value >= 1 && value <= 6;
+/** @param {unknown} value @returns {value is number} */
+const quantity = value => integer(value) && value >= 1 && value <= 40;
+
 export const commandDefinitions = Object.freeze({
     set_username: { required: { username }, optional: { resumeToken } },
     choose_mode: { required: { mode: roomMode }, optional: {} },
@@ -76,8 +84,11 @@ export const commandDefinitions = Object.freeze({
     select_game: { required: { gameId }, optional: {} },
     start_game: { required: { settings }, optional: {} },
     answer: { required: { roundId: token, optionId: token }, optional: {} },
+    party_move: { required: { roundId: token, move: partyMove }, optional: {} },
+    dice_bid: { required: { roundId: token, quantity, face }, optional: {} },
     baccarat_move: { required: { roundId: token, move: baccaratMove }, optional: {} },
     blackjack_move: { required: { roundId: token, move }, optional: {} },
+    mines_pass: { required: { roundId: token }, optional: {} },
     mines_pick: { required: {
         roundId: token, index: integer,
     }, optional: {} },

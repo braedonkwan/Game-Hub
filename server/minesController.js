@@ -23,14 +23,14 @@ function createMinesController({ game, clients, isActiveClient, broadcast, broad
         // Only the square that actually exploded may leave the server.
         const { players, out, safe, hit, lastPlayer, automatic, round, deadlineAt } = game.mines;
         const balances = [...players, ...out].map(username => ({
-            username, balanceCents: wallet.balance(username), winningsCents: game.mines.winnings.get(username) ?? 0,
+            username, passUsed: game.mines.passes.has(username), balanceCents: wallet.balance(username), winningsCents: game.mines.winnings.get(username) ?? 0,
         }));
         const winner = players.length === 1 ? players[0] : null;
         const current = winner || hit !== null ? null : players[0];
         const state = winner ? GAME_OVER : sameName(current, client.username) ? SELECT_ANSWER : WAITING;
         updateClientState(client, state, {
             type: 'mines_round', roundId: game.roundId, size: SIZE, round, players, out,
-            safe, hit, lastPlayer, automatic, winner, current, deadlineAt, serverSentAt: Date.now(),
+            safe, hit, lastPlayer, automatic, passed: game.mines.passed, winner, current, deadlineAt, serverSentAt: Date.now(),
             balances, potCents: game.mines.pot?.total ?? 0, lastLossCents: game.mines.lastLossCents, ...(error ? { error } : {}),
         });
     }
@@ -75,7 +75,7 @@ function createMinesController({ game, clients, isActiveClient, broadcast, broad
         Object.assign(game.mines, {
             players: shuffleArray(game.mines.players, length => crypto.randomInt(length)),
             mine: crypto.randomInt(CELLS), safe: [], hit: null, lastPlayer: null,
-            automatic: false, lastLossCents: 0, round: game.mines.round + 1,
+            automatic: false, passed: false, lastLossCents: 0, round: game.mines.round + 1,
         });
         beginTurn();
     }
@@ -91,7 +91,7 @@ function createMinesController({ game, clients, isActiveClient, broadcast, broad
             return;
         }
         game.phase = SELECT_ANSWER;
-        game.mines = { players, pot, buyInCents, out: [], round: 0, winnings: new Map() };
+        game.mines = { players, pot, buyInCents, out: [], round: 0, winnings: new Map(), passes: new Set() };
         freshBoard();
     }
 
@@ -106,6 +106,7 @@ function createMinesController({ game, clients, isActiveClient, broadcast, broad
         const board = game.mines;
         board.lastPlayer = board.players.shift();
         board.automatic = automatic;
+        board.passed = false;
         const earned = board.winnings.get(board.lastPlayer) ?? 0;
         if (index === board.mine) {
             board.lastLossCents = earned;
@@ -124,10 +125,20 @@ function createMinesController({ game, clients, isActiveClient, broadcast, broad
 
     function answer(client, message, receivedAt) {
         const board = game.mines;
+        if (game.phase !== SELECT_ANSWER || message.roundId !== game.roundId || board.hit !== null ||
+            !sameName(board.players[0], client.username) || receivedAt >= board.deadlineAt) return;
+        if (message.type === 'mines_pass') {
+            const player = board.players[0];
+            if (board.passes.has(player)) return send(client, 'You already passed this match.');
+            board.passes.add(player);
+            board.lastPlayer = player;
+            board.automatic = false;
+            board.passed = true;
+            board.players.push(board.players.shift());
+            return beginTurn();
+        }
         const { index } = message;
-        if (game.phase !== SELECT_ANSWER || board.hit !== null ||
-            !sameName(board.players[0], client.username) || receivedAt >= board.deadlineAt ||
-            index < 0 || index >= CELLS || board.safe.includes(index)) return;
+        if (index < 0 || index >= CELLS || board.safe.includes(index)) return;
         pick(index, false);
     }
 

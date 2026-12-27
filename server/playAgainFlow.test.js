@@ -4,20 +4,11 @@ const test = require('node:test');
 const { GAME_STATES } = require('./constants');
 const { COLOURS_GAME_ID, SPOTIFY_GAME_ID, TRIVIA_GAME_ID } = require('./gameCatalog');
 const {
-    PLAY_AGAIN_ACTIONS,
     canSetupAgain,
     canStartNewGame,
     isPostGameClient,
     isReplayableGame,
 } = require('./playAgainFlow');
-
-test('PLAY_AGAIN_ACTIONS keeps room action wire values centralized', () => {
-    assert.deepEqual(PLAY_AGAIN_ACTIONS, {
-        PLAY_AGAIN: 'play again',
-        SETUP_GAME: 'setup game',
-        NEW_GAME: 'new game',
-    });
-});
 
 test('isPostGameClient matches clients that can receive play-again transitions', () => {
     assert.equal(isPostGameClient({ state: GAME_STATES.GAME_OVER }), true);

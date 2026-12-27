@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { playerKey } = require('./utils');
 const { GAME_STATES } = require('./constants');
 const { COLOURS_GAME_ID } = require('./gameCatalog');
 const { isDeadlineExpired } = require('./phaseCoordinator');
@@ -11,7 +12,6 @@ const {
     haveAllEligiblePlayersBet,
     initializeColoursGame,
     isColoursMatchOver,
-    playerKey,
     prepareColoursRound,
     selectColoursWinningColour,
     settleColoursRound,
@@ -25,7 +25,7 @@ function createColoursController({ game, clients, isActiveClient, broadcast, bro
         updateClientState(
             client,
             SETUP,
-            { ...buildColoursSetupPayload(error), useRoomBalance: true }
+            buildColoursSetupPayload(error)
         );
     };
     const getColoursPlayer = (client) =>
@@ -219,7 +219,7 @@ function createColoursController({ game, clients, isActiveClient, broadcast, bro
     }
 
 
-    function startMatch(client, { startingCashCents, betTimeoutMs, betLimit }) {
+    function startMatch(client, { betTimeoutMs, betLimit }) {
         const usernames = [...clients.values()]
             .filter((entry) => isActiveClient(entry) && entry.username && wallet.balance(entry.username) > 0)
             .map((entry) => entry.username);
@@ -231,18 +231,14 @@ function createColoursController({ game, clients, isActiveClient, broadcast, bro
             return;
         }
         game.colours = initializeColoursGame(
-            usernames, startingCashCents, undefined, betTimeoutMs, betLimit,
-            (username) => wallet.balance(username)
+            usernames, username => wallet.balance(username), undefined, betTimeoutMs, betLimit
         );
         game.scoreboard = {};
         startColoursRound();
     }
 
     function setupColoursGame(client, cfg) {
-        const setup = validateColoursSetup({
-            ...cfg,
-            startingCash: '100.00',
-        });
+        const setup = validateColoursSetup(cfg);
         if (!setup.ok) {
             sendColoursSetup(client, setup.error);
             return;
@@ -250,47 +246,44 @@ function createColoursController({ game, clients, isActiveClient, broadcast, bro
         startMatch(client, setup);
     }
     function handleColoursAnswer(client, payload, receivedAt) {
-            const now = receivedAt;
-            if (isDeadlineExpired(game.colours.betDeadlineAt, now)) {
-                if (game.colours.roundStage === 'betting') {
-                    finishColoursBettingPhase();
-                } else {
-                    finalizeColoursRound();
-                }
-                return;
-            }
-            if (game.colours.roundStage === 'banker_choice') {
-                if (payload.type !== 'colours_choice') {
-                    sendColoursRoundState(client, 'Choose one of the six colours.');
-                    return;
-                }
-                const result = selectColoursWinningColour(
-                    game.colours,
-                    client.username,
-                    payload.colour
-                );
-                if (!result.ok) {
-                    sendColoursRoundState(client, result.error);
-                    return;
-                }
+        if (isDeadlineExpired(game.colours.betDeadlineAt, receivedAt)) {
+            if (game.colours.roundStage === 'betting') {
+                finishColoursBettingPhase();
+            } else {
                 finalizeColoursRound();
+            }
+            return;
+        }
+        if (game.colours.roundStage === 'banker_choice') {
+            if (payload.type !== 'colours_choice') {
+                sendColoursRoundState(client, 'Choose one of the six colours.');
                 return;
             }
-            if (payload.type !== 'colours_bet') {
-                sendColoursRoundState(client, 'That bet could not be read.');
-                return;
-            }
-            const result = submitColoursBet(game.colours, client.username, payload.bets);
+            const result = selectColoursWinningColour(
+                game.colours,
+                client.username,
+                payload.colour
+            );
             if (!result.ok) {
                 sendColoursRoundState(client, result.error);
                 return;
             }
-            broadcastColoursRoundState();
-            if (haveAllEligiblePlayersBet(game.colours)) {
-                finishColoursBettingPhase();
-            }
+            finalizeColoursRound();
             return;
-
+        }
+        if (payload.type !== 'colours_bet') {
+            sendColoursRoundState(client, 'That bet could not be read.');
+            return;
+        }
+        const result = submitColoursBet(game.colours, client.username, payload.bets);
+        if (!result.ok) {
+            sendColoursRoundState(client, result.error);
+            return;
+        }
+        broadcastColoursRoundState();
+        if (haveAllEligiblePlayersBet(game.colours)) {
+            finishColoursBettingPhase();
+        }
     }
     return { getColoursPlayer, sendColoursSetup, sendColoursRoundState, broadcastColoursRoundState, sendColoursScoreboardState, showColoursScoreboard, startColoursRound, finishColoursBettingPhase, finalizeColoursRound, setupColoursGame, handleColoursAnswer, startMatch };
 }

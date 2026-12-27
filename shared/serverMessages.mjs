@@ -1,4 +1,4 @@
-import { GAME_STATES, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, colour, matches } from './protocol.mjs';
+import { GAME_STATES, partyGame, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, colour, matches } from './protocol.mjs';
 
 /** @typedef {(value: unknown) => boolean} Validator */
 /** @param {unknown} value @returns {value is string} */
@@ -72,14 +72,17 @@ const cardRound = { required: {
     hands: list(cardHand, 2), current: nullable(username),
     deadlineAt: number, serverSentAt: number, potCents: count,
 }, optional: {} };
-const minesBalance = shape({ username, balanceCents: count, winningsCents: count }, {});
+const partyPlayer = shape({ username, score: integer, active: boolean, locked: boolean,
+    result: text, dice: list(count), winner: boolean, payoutCents: count }, {});
+const diceBid = shape({ username, quantity: count, face: count }, {});
+const minesBalance = shape({ username, balanceCents: count, winningsCents: count, passUsed: boolean }, {});
 const roundResult = shape({ answer: text }, { detail: text });
 const colourStake = shape({ colour, amountCents: count }, {});
 const colourBetResult = shape({ stakes: list(colourStake), totalCents: count, payoutCents: count }, {});
 const player = shape({ id: count, username: text, isLeader: boolean, isConnected: boolean, state, status: text }, {
     balanceCents: count, entryCents: count, spectating: boolean, vote: gameId, scoreboardReady: nullable(boolean),
 });
-const gameChanges = shape({}, { spotify: integer, trivia: integer, blackjack: integer, baccarat: integer, mines: integer, colours: integer });
+const gameChanges = shape({}, { liars_dice: integer, crash: integer, rps_royale: integer, in_between: integer, spotify: integer, trivia: integer, blackjack: integer, baccarat: integer, mines: integer, colours: integer });
 const standing = shape({ username, balanceCents: count, openingCents: count, committedCents: count, byGame: gameChanges }, {});
 const room = shape({ mode: nullable(roomMode), running: boolean }, {
     setupName: text, table: list(standing), standings: list(standing), winner: nullable(username), summary: text,
@@ -103,6 +106,12 @@ export const serverEventDefinitions = Object.freeze({
         state, error: text, ...setupBounds, difficulties: list(namedOption), types: list(namedOption),
         defaultCategory: text, defaultDifficulty: text, defaultType: questionType,
     } },
+    party_setup: { required: { state, gameId: partyGame }, optional: { error: text } },
+    party_round: { required: {
+        state, gameId: partyGame, roundId: token, round: count, potCents: count, players: list(partyPlayer, 2),
+        current: nullable(username), bid: nullable(diceBid), cards: list(text), message: text,
+        revealing: boolean, startedAt: number, deadlineAt: number, serverSentAt: number,
+    }, optional: { error: text } },
     blackjack_setup: { required: { state }, optional: { error: text } },
     blackjack_round: cardRound,
     baccarat_setup: { required: { state }, optional: { error: text } },
@@ -111,13 +120,12 @@ export const serverEventDefinitions = Object.freeze({
     mines_round: { required: {
         state, roundId: token, round: count, size: count, players: list(username), out: list(username),
         current: nullable(username), safe: list(count), hit: nullable(count), winner: nullable(username),
-        lastPlayer: nullable(username), automatic: boolean, deadlineAt: number, serverSentAt: number,
+        lastPlayer: nullable(username), automatic: boolean, passed: boolean, deadlineAt: number, serverSentAt: number,
         balances: list(minesBalance), lastLossCents: count, potCents: count,
     }, optional: { error: text } },
     colours_setup: { required: {
-        startingCashDefault: text, startingCashMin: text, startingCashMax: text,
         betSecondsDefault: count, betSecondsMin: count, betSecondsMax: count,
-    }, optional: { state, error: text, useRoomBalance: boolean, maxRoundsDefault: count, maxRoundsMin: count, maxRoundsMax: count } },
+    }, optional: { state, error: text, maxRoundsDefault: count, maxRoundsMin: count, maxRoundsMax: count } },
     spotify_question: { required: {
         ...roundTiming, gameId: spotify, options: uniqueOptions(list(spotifyOption, 4)),
     }, optional: { state, error: text, potCents: count } },

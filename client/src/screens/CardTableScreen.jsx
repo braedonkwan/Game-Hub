@@ -54,7 +54,7 @@ export function CardTableSetup({ data, players, survival, actions }) {
   );
 }
 
-function Cards({ cards, hidden }) {
+export function Cards({ cards, hidden }) {
   return <div className="bj-cards">
     {hidden && <span className="bj-back" aria-label="Face down" role="img" />}
     {cards.map((card, i) => <span key={i} className={/[♥♦]/.test(card) ? 'red' : ''}>
