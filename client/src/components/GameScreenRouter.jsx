@@ -1,5 +1,6 @@
 import React from 'react';
 import RoomScreen from '../screens/RoomScreen';
+import { CardTableSetup, CardTableRound } from '../screens/CardTableScreen';
 import { MinesSetup, MinesRound } from '../screens/MinesScreen';
 import GameSelectScreen from '../screens/GameSelectScreen';
 import PlayAgainScreen from '../screens/PlayAgainScreen';
@@ -48,6 +49,15 @@ const GameScreenRouter = ({
       connected={isConnected} finished={gameState === GAME_STATES.SESSION_OVER} />;
   }
 
+  if (gameState === GAME_STATES.SETUP && ['blackjack_setup', 'baccarat_setup'].includes(gameData?.type)) {
+    return <CardTableSetup survival={survival} data={gameData} players={players} actions={actions} />;
+  }
+  if (['blackjack_round', 'baccarat_round'].includes(gameData?.type) &&
+      [GAME_STATES.SELECT_ANSWER, GAME_STATES.WAITING, GAME_STATES.GAME_OVER].includes(gameState)) {
+    return <CardTableRound data={gameData} actions={actions} username={currentUsername}
+      canMove={isConnected && gameState === GAME_STATES.SELECT_ANSWER}
+      leader={isConnected && currentPlayer?.isLeader} />;
+  }
   if (gameState === GAME_STATES.SETUP && gameData?.type === 'mines_setup') {
     return <MinesSetup survival={survival} onNewGame={actions.newGame} data={gameData} players={players} onStart={actions.startGame} />;
   }

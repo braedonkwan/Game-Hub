@@ -10,7 +10,7 @@ import {
   SETUP_GAME_MESSAGE,
   buildVoteMessage, buildGameSelectMessage,
   buildGuessMessage,
-  buildMinesPickMessage,
+  buildBaccaratMove, buildBlackjackMove, buildMinesPickMessage,
   buildStartGameMessage,
   buildTriviaAnswerMessage,
   buildColoursBetMessage,
@@ -193,6 +193,10 @@ const useGameConnection = (url) => {
       chooseMode: mode => send(buildModeMessage(mode)),
       /** @param {number} cents */
       setEntry: cents => send(buildEntryMessage(cents)),
+      /** @param {'hit' | 'stand'} move @param {string} roundId */
+      blackjackMove: (move, roundId) => send(buildBlackjackMove(move, roundId)),
+      /** @param {'draw' | 'stand'} move @param {string} roundId */
+      baccaratMove: (move, roundId) => send(buildBaccaratMove(move, roundId)),
       startSession: () => send(START_SESSION),
       endSession: () => send(END_SESSION),
       openLobby: () => send(OPEN_LOBBY),

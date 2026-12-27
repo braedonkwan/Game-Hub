@@ -199,6 +199,12 @@ async function guest(port, username) {
             if (message.type === 'trivia_question' && username === 'Drew') finishTriviaRound = submit;
             else submit();
         }
+        if (message.type === 'baccarat_round' && message.current === username) {
+            send({ type: 'baccarat_move', move: 'stand', roundId: message.roundId });
+        }
+        if (message.type === 'blackjack_round' && message.current === username) {
+            send({ type: 'blackjack_move', move: 'stand', roundId: message.roundId });
+        }
         if (driveMines && message.type === 'mines_round' && message.current === username) {
             const index = Array.from({ length: message.size ** 2 }, (_, square) => square)
                 .find(square => !message.safe.includes(square));
@@ -285,6 +291,37 @@ async function main() {
     await waitFor('.standing-details');
     await captureSizes('live-standings');
     await click('.standings-dialog header button', true);
+    await waitFor('.hub-grid');
+    await viewport(sizes[2]);
+    await click('.selection-box--blackjack', true);
+    await waitFor('.bj-settings');
+    await captureSizes('blackjack-setup');
+    const shuffle = crypto.randomInt;
+    try {
+        crypto.randomInt = length => length - 1;
+        await click('.bj > .button', true);
+        await waitFor('.bj-seat.active .button');
+    } finally { crypto.randomInt = shuffle; }
+    await captureSizes('blackjack-turn');
+    await click('.bj-seat.active .button:last-child', true);
+    await waitFor('.bj > .bj-actions');
+    await captureSizes('blackjack-result');
+    await click('.bj > .bj-actions .button:last-child', true);
+    await waitFor('.hub-grid');
+    await viewport(sizes[2]);
+    await click('.selection-box--baccarat', true);
+    await waitFor('.theme-baccarat .bj-settings');
+    await captureSizes('baccarat-setup');
+    try {
+        crypto.randomInt = () => 0;
+        await click('.bj > .button', true);
+        await waitFor('.bj-seat.active .button');
+    } finally { crypto.randomInt = shuffle; }
+    await captureSizes('baccarat-turn');
+    await click('.bj-seat.active .button:first-child', true);
+    await waitFor('.bj > .bj-actions');
+    await captureSizes('baccarat-result');
+    await click('.bj > .bj-actions .button:last-child', true);
     await waitFor('.hub-grid');
     await viewport(sizes[2]);
     await click('.selection-box--trivia', true);

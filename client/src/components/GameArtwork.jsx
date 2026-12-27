@@ -25,6 +25,25 @@ const GameArtwork = ({ game = 'hub', className = '' }) => (
           <path d="m197 19 3 8 9 3-9 3-3 9-3-9-9-3 9-3 3-8Z" fill="currentColor" />
           <circle cx="28" cy="98" r="5" fill="currentColor" />
         </>
+      ) : game === 'baccarat' ? (
+        <g transform="rotate(-12 120 80)">
+          <circle cx="120" cy="80" r="68" fill="#722047" stroke="#f8cb7f" strokeWidth="5" />
+          <circle cx="120" cy="80" r="58" stroke="#ffe0a1" strokeWidth="10" strokeDasharray="13 13" />
+          <circle cx="120" cy="80" r="46" fill="#481530" stroke="#ffc7d9" strokeWidth="2" />
+          <text x="120" y="106" fontFamily="Georgia,serif" fontSize="84" fontWeight="bold" textAnchor="middle" fill="#ffe0a1">9</text>
+        </g>
+      ) : game === 'blackjack' ? (
+        <>
+          {['♠', '♥'].map((suit, i) => (
+            <g key={suit} transform={i ? 'translate(114 14) rotate(13 40 60)' : 'translate(43 23) rotate(-14 40 60)'}>
+              <rect width="84" height="114" rx="10" fill="#fff9e9" stroke="#19364b" strokeWidth="3" />
+              <g fill={i ? '#c53255' : '#19364b'} fontWeight="bold">
+                <text x="8" y="25" fontSize="21">{i ? 'A' : 'K'}</text>
+                <text x="42" y="81" textAnchor="middle" fontSize="58">{suit}</text>
+              </g>
+            </g>
+          ))}
+        </>
       ) : game === 'mines' ? (
         <g transform="rotate(-15 120 80)">
           <path d="M120 49V35Q120 12 153 26" stroke="currentColor" strokeWidth="7" />

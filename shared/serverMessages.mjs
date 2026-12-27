@@ -65,6 +65,13 @@ const score = shape({ username, score: number }, {
     streak: count, delta: number, roundOutcome: outcome, balanceCents: count,
     deltaCents: integer, potCents: count, payoutCents: count, eliminated: boolean, isBanker: boolean,
 });
+const cardHand = shape({ username, cards: list(text, 1), total: nullable(count), result: text, winner: boolean,
+    payoutCents: count }, {});
+const cardRound = { required: {
+    state, roundId: token, round: count, decks: count, shuffleEvery: count, sinceShuffle: count,
+    hands: list(cardHand, 2), current: nullable(username),
+    deadlineAt: number, serverSentAt: number, potCents: count,
+}, optional: {} };
 const minesBalance = shape({ username, balanceCents: count, winningsCents: count }, {});
 const roundResult = shape({ answer: text }, { detail: text });
 const colourStake = shape({ colour, amountCents: count }, {});
@@ -72,7 +79,7 @@ const colourBetResult = shape({ stakes: list(colourStake), totalCents: count, pa
 const player = shape({ id: count, username: text, isLeader: boolean, isConnected: boolean, state, status: text }, {
     balanceCents: count, entryCents: count, spectating: boolean, vote: gameId, scoreboardReady: nullable(boolean),
 });
-const gameChanges = shape({}, { spotify: integer, trivia: integer, mines: integer, colours: integer });
+const gameChanges = shape({}, { spotify: integer, trivia: integer, blackjack: integer, baccarat: integer, mines: integer, colours: integer });
 const standing = shape({ username, balanceCents: count, openingCents: count, committedCents: count, byGame: gameChanges }, {});
 const room = shape({ mode: nullable(roomMode), running: boolean }, {
     setupName: text, table: list(standing), standings: list(standing), winner: nullable(username), summary: text,
@@ -96,6 +103,10 @@ export const serverEventDefinitions = Object.freeze({
         state, error: text, ...setupBounds, difficulties: list(namedOption), types: list(namedOption),
         defaultCategory: text, defaultDifficulty: text, defaultType: questionType,
     } },
+    blackjack_setup: { required: { state }, optional: { error: text } },
+    blackjack_round: cardRound,
+    baccarat_setup: { required: { state }, optional: { error: text } },
+    baccarat_round: cardRound,
     mines_setup: { required: { state, turnSeconds: count }, optional: { error: text } },
     mines_round: { required: {
         state, roundId: token, round: count, size: count, players: list(username), out: list(username),

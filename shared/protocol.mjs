@@ -18,8 +18,8 @@ const token = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.t
 const number = (value) => typeof value === 'number' && Number.isFinite(value);
 /** @param {unknown} value @returns {value is number} */
 const integer = (value) => number(value) && Number.isInteger(value);
-/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours' | 'mines'} */
-const gameId = (value) => value === 'spotify' || value === 'trivia' || value === 'colours' || value === 'mines';
+/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat'} */
+const gameId = (value) => value === 'spotify' || value === 'trivia' || value === 'colours' || value === 'mines' || value === 'blackjack' || value === 'baccarat';
 /** @param {unknown} value @returns {value is string} */
 const username = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 24;
 /** @param {unknown} value @returns {value is string} */
@@ -46,7 +46,7 @@ const bets = (value) => object(value) && Object.entries(value).every(([key, amou
 export const roomMode = value => value === 'earn' || value === 'survival';
 
 export const setupFields = Object.freeze({
-    buyInCents: integer, maxRounds: integer, playlistId, guessSeconds: integer, category, difficulty,
+    decks: integer, shuffleEvery: integer, buyInCents: integer, maxRounds: integer, playlistId, guessSeconds: integer, category, difficulty,
     type: questionType, startingCash, betSeconds: integer,
 });
 /** @typedef {(value: unknown) => boolean} Validator */
@@ -59,6 +59,11 @@ function matches(value, required, optional = {}) {
 }
 /** @param {unknown} value @returns {value is import('./types.js').GameSettings} */
 const settings = (value) => matches(value, {}, setupFields);
+/** @param {unknown} value @returns {value is 'hit' | 'stand'} */
+const move = value => value === 'hit' || value === 'stand';
+
+/** @param {unknown} value @returns {value is 'draw' | 'stand'} */
+const baccaratMove = value => value === 'draw' || value === 'stand';
 
 export const commandDefinitions = Object.freeze({
     set_username: { required: { username }, optional: { resumeToken } },
@@ -71,6 +76,8 @@ export const commandDefinitions = Object.freeze({
     select_game: { required: { gameId }, optional: {} },
     start_game: { required: { settings }, optional: {} },
     answer: { required: { roundId: token, optionId: token }, optional: {} },
+    baccarat_move: { required: { roundId: token, move: baccaratMove }, optional: {} },
+    blackjack_move: { required: { roundId: token, move }, optional: {} },
     mines_pick: { required: {
         roundId: token, index: integer,
     }, optional: {} },

@@ -2,7 +2,7 @@ import type WebSocket from 'ws';
 import type { ClientMessage, GameSettings, GameState, ServerMessage } from '../shared/types.js';
 
 export type GameId = Extract<ClientMessage, { type: 'select_game' }>['gameId'];
-export type AnswerCommand = Extract<ClientMessage, { type: 'answer' | 'colours_bet' | 'colours_choice' | 'mines_pick' }>;
+export type AnswerCommand = Extract<ClientMessage, { type: 'answer' | 'colours_bet' | 'colours_choice' | 'mines_pick' | 'blackjack_move' | 'baccarat_move' }>;
 export interface ClientRecord {
     id: number;
     ws: WebSocket;
@@ -92,6 +92,8 @@ export interface GameModeContext {
     spotify: ReturnType<typeof import('./spotifyController.js').createSpotifyController>;
     trivia: ReturnType<typeof import('./triviaController.js').createTriviaController>;
     colours: ReturnType<typeof import('./coloursController.js').createColoursController>;
+    blackjack: GameController;
+    baccarat: GameController;
     mines: ReturnType<typeof import('./minesController.js').createMinesController>;
     isActiveClient: ClientPredicate;
     isConnectedParticipant: ClientPredicate;

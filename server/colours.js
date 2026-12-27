@@ -234,7 +234,7 @@ const submitColoursBet = (state, username, bets) => {
     const key = playerKey(username);
     const player = state.players[key];
     const banker = state.players[state.bankerKey];
-    if (!player || !banker || state.skipped || !state.eligibleKeys.includes(key) || state.bets[key]) {
+    if (state.roundStage !== 'betting' || !player || !banker || state.skipped || !state.eligibleKeys.includes(key) || state.bets[key]) {
         return { ok: false, error: 'You cannot bet in this round.' };
     }
     const normalized = normalizeBets(bets);
@@ -293,13 +293,18 @@ const settleColoursRound = (state, chooseIndex = randomIndex) => {
 };
 
 const advanceColoursTurn = (state) => {
+    state.bettorKey = null;
+    // Removal already selected the next banker. The old bet belongs to the prior circuit.
+    if (state.bankerAdvancedForRemoval) {
+        state.bankerAdvancedForRemoval = false;
+        return true;
+    }
     if (
         state.roundBettorKey &&
         !state.completedBettorKeys.includes(state.roundBettorKey)
     ) {
         state.completedBettorKeys.push(state.roundBettorKey);
     }
-    state.bettorKey = null;
 
     const banker = state.players[state.bankerKey];
     const bankerCanContinue =
@@ -318,20 +323,14 @@ const getColoursNextTurn = (state) => {
         ...state,
         completedBettorKeys: [...state.completedBettorKeys],
     };
-    const bankerRotates = state.bankerAdvancedForRemoval
-        ? true
-        : advanceColoursTurn(preview);
+    const bankerRotates = advanceColoursTurn(preview);
     const bankerKey = preview.bankerKey;
     const bettorKey = getNextColoursBettorKey(preview);
     return { bankerKey, bettorKey, bankerRotates };
 };
 
 const rotateColoursBanker = (state) => {
-    if (!state.playerOrder.length) {
-        state.bankerKey = null;
-        return null;
-    }
-    const startIndex = Math.max(0, state.playerOrder.indexOf(state.bankerKey));
+    const startIndex = state.playerOrder.indexOf(state.bankerKey);
     for (let offset = 1; offset <= state.playerOrder.length; offset += 1) {
         const key = state.playerOrder[(startIndex + offset) % state.playerOrder.length];
         const player = state.players[key];
@@ -347,12 +346,16 @@ const rotateColoursBanker = (state) => {
 const removeColoursPlayer = (state, username) => {
     const key = playerKey(username);
     if (!state.players[key]) return false;
-    const removedIndex = state.playerOrder.indexOf(key);
     const wasBanker = state.bankerKey === key;
     const wasActiveRoundPlayer =
         ['betting', 'banker_choice'].includes(state.roundStage) &&
         (state.roundBankerKey === key || state.roundBettorKey === key);
     delete state.players[key];
+    if (wasBanker) {
+        rotateColoursBanker(state);
+        state.completedBettorKeys = [];
+        state.bankerAdvancedForRemoval = true;
+    }
     state.playerOrder = state.playerOrder.filter((entry) => entry !== key);
     state.eligibleKeys = state.eligibleKeys.filter((entry) => entry !== key);
     state.completedBettorKeys = state.completedBettorKeys.filter((entry) => entry !== key);
@@ -361,18 +364,6 @@ const removeColoursPlayer = (state, username) => {
     if (wasActiveRoundPlayer) {
         state.skipped = true;
         state.winningColour = null;
-    }
-    if (wasBanker) {
-        state.bankerKey = null;
-        state.completedBettorKeys = [];
-        for (let offset = 0; offset < state.playerOrder.length; offset += 1) {
-            const candidate = state.playerOrder[(Math.max(0, removedIndex) + offset) % state.playerOrder.length];
-            const player = state.players[candidate];
-            if (player && !player.eliminated && player.balanceCents > 0) {
-                state.bankerKey = candidate;
-                break;
-            }
-        }
     }
     return true;
 };

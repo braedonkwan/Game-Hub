@@ -6,7 +6,7 @@ const { advanceColoursTurn, isColoursMatchOver, haveAllEligiblePlayersBet, playe
 
 /** @param {import('./types.js').GameModeContext} context @returns {Record<import('./types.js').GameId, import('./types.js').GameController>} */
 function createGameModes(context) {
-    const { game, clients, spotify, trivia, colours, mines, isActiveClient, isConnectedParticipant, updateClientState,
+    const { game, clients, spotify, trivia, colours, mines, blackjack, baccarat, isActiveClient, isConnectedParticipant, updateClientState,
         sendJson, sendScoreboardState, getCurrentSelectionPayload, finalizeCurrentRound,
         advanceFromScoreboard, finishGame, returnRoomToGameSelect, broadcastPlayers,
         canEnterQuiz, sendRoundWaitingState, submissions, restoreSpotifyScoreboard } = context;
@@ -148,11 +148,7 @@ function createGameModes(context) {
                     finishGame((client) => isActiveClient(client) && Boolean(client.username), colours.sendColoursScoreboardState);
                     return;
                 }
-                if (game.colours.bankerAdvancedForRemoval) {
-                    game.colours.bankerAdvancedForRemoval = false;
-                } else {
-                    advanceColoursTurn(game.colours);
-                }
+                advanceColoursTurn(game.colours);
                 colours.startColoursRound();
             },
             replay(client) {
@@ -165,7 +161,6 @@ function createGameModes(context) {
                 if ((game.phase !== SELECT_ANSWER && game.phase !== SCOREBOARD)
                     || !removeColoursPlayer(game.colours, client.username)) return;
                 if (!game.colours.playerOrder.length) return returnRoomToGameSelect();
-                if (wasBanker) game.colours.bankerAdvancedForRemoval = true;
                 if (game.phase === SELECT_ANSWER) {
                     if (wasBanker || game.colours.skipped) {
                         colours.showColoursScoreboard();
@@ -179,6 +174,7 @@ function createGameModes(context) {
                 }
             },
         },
+        blackjack, baccarat,
         mines: {
             sendSetup(client, error) {
                 mines.setup(client, error);

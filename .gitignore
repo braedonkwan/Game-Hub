@@ -1,22 +1,28 @@
-# Node modules (server and client)
+# Dependencies and tool caches
 node_modules/
-client/node_modules/
+.vite/
+*.tsbuildinfo
 
-# Build output (React)
-client/build/
-client/dist/
-artifacts/responsive/
+# Builds, coverage and browser test output
+/client/build/
+/client/dist/
+coverage/
+/artifacts/
 
-# Local dev server logs
-client-dev-server*.log
+# Local logs
+*.log
 
 # Host-only balance records
 /session-records/
 
-# Environment variables
+# Local credentials and temporary environment files
 .env
-.env.*.tmp
-client/.env
+.env.*
+!.env.example
 
-# VSCode settings (optional)
+# Editor and OS files
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

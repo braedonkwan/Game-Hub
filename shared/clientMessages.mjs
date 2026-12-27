@@ -6,15 +6,19 @@ export const NEW_GAME_MESSAGE = encodeCommand('new_game', {});
 /** @param {number} index @param {string} roundId */
 export const buildMinesPickMessage = (index, roundId) =>
     encodeCommand('mines_pick', { roundId, index });
+/** @param {'hit' | 'stand'} move @param {string} roundId */
+export const buildBlackjackMove = (move, roundId) => encodeCommand('blackjack_move', { roundId, move });
+/** @param {'draw' | 'stand'} move @param {string} roundId */
+export const buildBaccaratMove = (move, roundId) => encodeCommand('baccarat_move', { roundId, move });
 /** @param {string} roundId */
 export const buildReadyMessage = (roundId) => encodeCommand('ready', { roundId });
 /** @param {{username: string, resumeToken?: string}} player */
 export const buildUsernameMessage = ({ username, resumeToken = '' }) => encodeCommand('set_username', { username, resumeToken });
 /** @param {import('./types.js').GameSettings} settings */
 export const buildStartGameMessage = (settings) => encodeCommand('start_game', { settings });
-/** @param {'spotify' | 'trivia' | 'colours' | 'mines'} gameId */
+/** @param {'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat'} gameId */
 export const buildGameSelectMessage = (gameId) => encodeCommand('select_game', { gameId });
-/** @param {'spotify' | 'trivia' | 'colours' | 'mines'} [gameId] */
+/** @param {'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat'} [gameId] */
 export const buildVoteMessage = gameId => encodeCommand('vote_game', gameId ? { gameId } : {});
 /** @param {string} optionId @param {string} roundId */
 export const buildTriviaAnswerMessage = (optionId, roundId) =>

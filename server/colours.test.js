@@ -299,6 +299,30 @@ test('small balances can cover a multi-colour bet and skip only if no positive s
     assert.equal(short.betDeadlineAt, 0);
 });
 
+test('an unanswered round cannot accept bets after settlement', () => {
+    const state = initializeColoursGame(['Ada', 'Bea'], 10000, () => 0);
+    prepareColoursRound(state);
+    settleColoursRound(state, () => 0);
+    assert.equal(submitColoursBet(state, 'Bea', { red: '1' }).ok, false);
+    assert.deepEqual(Object.keys(state.bets), []);
+});
+
+test('a replacement banker starts a fresh circuit and the preview matches play', () => {
+    const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 0);
+    prepareColoursRound(state);
+    advanceColoursTurn(state);
+    prepareColoursRound(state);
+    assert.equal(state.bettorKey, 'cam');
+    removeColoursPlayer(state, 'Ada');
+    assert.equal(state.skipped, true);
+    const next = { bankerKey: 'bea', bettorKey: 'cam', bankerRotates: true };
+    assert.deepEqual(getColoursNextTurn(state), next);
+    assert.equal(advanceColoursTurn(state), true);
+    prepareColoursRound(state);
+    assert.equal(state.bankerKey, next.bankerKey);
+    assert.equal(state.bettorKey, next.bettorKey);
+});
+
 test('winner detection and permanent removal cannot leave a stale banker', () => {
     const state = initializeColoursGame(['Ada', 'Bea', 'Cam'], 10000, () => 1);
     assert.equal(removeColoursPlayer(state, 'Bea'), true);

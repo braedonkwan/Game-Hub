@@ -42,6 +42,18 @@ async function fixtures() {
     });
     mines.setup(clients.get(0));
     mines.start(clients.get(0));
+    const table = rules => require('./cardTableController').createCardTableController({
+        rules,
+        game: {}, matchPlayers: () => ['Host', 'Guest'], openPot: () => ({ total: 0, update() {} }),
+        broadcast: (_, send) => send(clients.get(0)), broadcastPlayers() {},
+        clearRoundTimeout() {}, setRoundTimeout() {}, settleGame: () => true, checkSessionWinner() {},
+        updateClientState: require('./wsTransport').updateClientState,
+    });
+    for (const rules of [require('./blackjack'), require('./baccarat')]) {
+        const controller = table(rules);
+        controller.sendSetup(clients.get(0));
+        controller.setup(clients.get(0), {});
+    }
     return [
         { type: 'state', state: 4 }, { type: 'session', username: 'Host', resumeToken: 'opaque-session' },
         { type: 'username_error', message: 'Name is already in use.' },

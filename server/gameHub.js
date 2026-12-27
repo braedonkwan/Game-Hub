@@ -35,6 +35,8 @@ const {
 const {
     buildGameCatalog,
     COLOURS_GAME_ID,
+    BACCARAT_GAME_ID,
+    BLACKJACK_GAME_ID,
     MINES_GAME_ID,
     GAME_CATALOG,
     SPOTIFY_GAME_ID,
@@ -97,6 +99,7 @@ const { createTriviaController } = require('./triviaController');
 const { canBuyIn, createMatchPot } = require('./matchPot');
 const { createRoomSession } = require('./roomSession');
 const { createRoomWallet } = require('./roomWallet');
+const { createCardTableController } = require('./cardTableController');
 const { createMinesController } = require('./minesController');
 const { createColoursController } = require('./coloursController');
 const { resolveServerLimits, createMessageLimiter } = require('./wsLimits');
@@ -209,6 +212,8 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
         }
         const watching = name => {
             if (game.phase !== SELECT_ANSWER) return false;
+            if (game.activeGameId === BACCARAT_GAME_ID) return !baccarat.hasPlayer(name);
+            if (game.activeGameId === BLACKJACK_GAME_ID) return !blackjack.hasPlayer(name);
             if (game.activeGameId === MINES_GAME_ID) return !game.mines.players.some(p => playerKey(p) === playerKey(name));
             if (game.activeGameId === COLOURS_GAME_ID) return !game.colours.players[playerKey(name)]?.balanceCents;
             return !pot?.eligible(name);
@@ -341,7 +346,19 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
         .map(c => c.username);
     const buyInError = 'A paid match needs two or more players and everyone must afford the buy-in. Lower it or earn money in Mines.';
 
+    const cardTable = (rules, turnMs) => createCardTableController({
+        rules, turnMs,
+        game, matchPlayers, broadcast, broadcastPlayers, isActiveClient, clearRoundTimeout, setRoundTimeout,
+        settleGame, checkSessionWinner, updateClientState, resetToSetupWithError,
+        openPot(names) {
+            pot = createMatchPot(wallet, names, buyInCents);
+            return pot;
+        },
+    });
+    const blackjack = cardTable(require('./blackjack'), timings.blackjackTurnMs);
+    const baccarat = cardTable(require('./baccarat'), timings.baccaratTurnMs);
     const modes = createGameModes({
+        blackjack, baccarat,
         game, clients, spotify: spotifyController, trivia: triviaController, colours: coloursController, mines,
         isActiveClient, isConnectedParticipant, updateClientState, sendJson, sendScoreboardState,
         getCurrentSelectionPayload, finalizeCurrentRound, advanceFromScoreboard, finishGame,
@@ -761,9 +778,10 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
             sendJson(client.ws, { type: 'protocol_error', message: 'The game is already starting. Please wait.' });
             return;
         }
-        buyInCents = [TRIVIA_GAME_ID, SPOTIFY_GAME_ID].includes(game.activeGameId) ? cfg.buyInCents ?? 0 : 0;
+        const usesBuyIn = [TRIVIA_GAME_ID, SPOTIFY_GAME_ID, BLACKJACK_GAME_ID, BACCARAT_GAME_ID].includes(game.activeGameId);
+        buyInCents = usesBuyIn ? cfg.buyInCents ?? 0 : 0;
         const predicate = (entry) => entry.state === READY || entry.state === SETUP;
-        if (session.survival && [TRIVIA_GAME_ID, SPOTIFY_GAME_ID].includes(game.activeGameId) && buyInCents <= 0) {
+        if (session.survival && usesBuyIn && buyInCents <= 0) {
             return resetToSetupWithError('Choose a positive buy-in in Last Player Standing.');
         }
         if (!canBuyIn(wallet, matchPlayers(predicate), buyInCents)) return resetToSetupWithError(buyInError);
@@ -868,7 +886,9 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
                         } else reject();
                         break;
                     case SELECT_ANSWER:
-                        if (game.activeGameId === MINES_GAME_ID && message.type === 'mines_pick') {
+                        if ((game.activeGameId === MINES_GAME_ID && message.type === 'mines_pick') ||
+                            (game.activeGameId === BLACKJACK_GAME_ID && message.type === 'blackjack_move') ||
+                            (game.activeGameId === BACCARAT_GAME_ID && message.type === 'baccarat_move')) {
                             activeMode()?.handleAnswer(client, message, receivedAt);
                         } else if (['answer', 'colours_bet', 'colours_choice'].includes(message.type)) {
                             activeMode()?.handleAnswer(client, message, receivedAt);
@@ -876,7 +896,7 @@ function createGameHubServer({ config = {}, spotify = require('./spotify'), musi
                         break;
                     case SCOREBOARD: if (message.type === 'ready') await handleScoreboard(client); else reject(); break;
                     case GAME_OVER:
-                        if (game.activeGameId === MINES_GAME_ID && client.gameleader &&
+                        if ([MINES_GAME_ID, BLACKJACK_GAME_ID, BACCARAT_GAME_ID].includes(game.activeGameId) && client.gameleader &&
                             ['play_again', 'setup_game', 'new_game'].includes(message.type)) {
                             await handlePlayAgain(client, message);
                         } else reject();

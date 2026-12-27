@@ -15,6 +15,8 @@ test('every command built by the client satisfies the server contract', async ()
         client.buildTriviaAnswerMessage('opaque', 'round'), client.buildReadyMessage('round'),
         client.buildColoursBetMessage({ red: '0.50', blue: '' }, 'bet-phase'),
         client.buildColoursChoiceMessage('red', 'choice-phase'),
+        client.buildBaccaratMove('draw', 'hand'),
+        client.buildBlackjackMove('hit', 'hand'),
         client.buildMinesPickMessage(0, 'mine-turn'),
         client.buildModeMessage('earn'), client.buildEntryMessage(1200),
         client.START_SESSION, client.END_SESSION, client.OPEN_LOBBY,
@@ -39,6 +41,7 @@ test('every command built by the client satisfies the server contract', async ()
 
 test('client and server reject malformed, stale-shaped and oversized commands consistently', () => {
     for (const [type, fields] of [
+        ['baccarat_move', { roundId: 'hand', move: 'hit' }],
         ['answer', { roundId: '', optionId: 'opaque' }], ['ready', {}],
         ['start_game', { settings: { maxRounds: '5' } }],
         ['start_game', { settings: { difficulty: 'impossible' } }],

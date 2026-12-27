@@ -2,6 +2,8 @@ const SPOTIFY_GAME_ID = 'spotify';
 const TRIVIA_GAME_ID = 'trivia';
 const COLOURS_GAME_ID = 'colours';
 
+const BACCARAT_GAME_ID = 'baccarat';
+const BLACKJACK_GAME_ID = 'blackjack';
 const MINES_GAME_ID = 'mines';
 
 const GAME_CATALOG = [
@@ -60,6 +62,18 @@ const GAME_CATALOG = [
         meta: { players: '2+', rounds: 'Last player standing', time: '20s per turn', difficulty: 'Easy' },
         highlights: ['One hidden mine', 'Shared board'],
     },
+    {
+        id: BLACKJACK_GAME_ID, name: 'Blackjack', type: 'game', tag: 'Cards', badge: '21',
+        description: 'Beat the other players with the highest hand up to 21.',
+        meta: { players: '2-8', rounds: 'Host deals', time: '20s per move', difficulty: 'Easy' },
+        highlights: ['Custom shoe', 'Hit or stand'],
+    },
+    {
+        id: BACCARAT_GAME_ID, name: 'Baccarat', type: 'game', tag: 'Cards', badge: '9',
+        description: 'Play for nine. Draw once or stand to beat the table.',
+        meta: { players: '2-8', rounds: 'Host deals', time: '20s per move', difficulty: 'Easy' },
+        highlights: ['Private first card', 'Shared pot'],
+    },
 ];
 
 const cloneGameCatalogEntry = (game) => ({
@@ -87,6 +101,8 @@ module.exports = {
     buildGameCatalog,
     COLOURS_GAME_ID,
     GAME_CATALOG,
+    BACCARAT_GAME_ID,
+    BLACKJACK_GAME_ID,
     MINES_GAME_ID,
     SPOTIFY_GAME_ID,
     TRIVIA_GAME_ID,

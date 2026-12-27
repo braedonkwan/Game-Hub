@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '../utils/colours';
 import './SessionStandings.css';
 
-const games = { mines: 'Mines', colours: 'Colours', trivia: 'Trivia', spotify: 'Guess the Song' };
+const games = { baccarat: 'Baccarat', blackjack: 'Blackjack', mines: 'Mines', colours: 'Colours', trivia: 'Trivia', spotify: 'Guess the Song' };
 const key = name => name?.toLowerCase();
 const total = row => row.balanceCents + row.committedCents;
 

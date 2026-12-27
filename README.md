@@ -2,8 +2,8 @@
 
 Players enter a shared waiting room. The leader chooses a mode and presses **Start session** once everyone has joined.
 
-- **Last Player Standing** — each player confirms a positive virtual starting balance. The leader sets a buy-in for each Mines, Trivia or Guess the Song match. Players with no money and late arrivals watch. The session ends when only one player has money left.
-- **Earn in Mines** — start at $0 and build your balance in Mines. Free practice matches are available in Trivia and Guess the Song.
+- **Last Player Standing** — each player confirms a positive virtual starting balance. The leader sets a buy-in for each Baccarat, Blackjack, Mines, Trivia or Guess the Song match. Players with no money and late arrivals watch. The session ends when only one player has money left.
+- **Earn in Mines** — start at $0 and build your balance in Mines. Free practice matches are available in Baccarat, Blackjack, Trivia and Guess the Song.
 
 The leader can use **End session** at any time. Unfinished match buy-ins are refunded, settled results stand, and everyone sees the final balances. **Back to lobby** resets the balances and mode.
 
@@ -15,6 +15,8 @@ Open **Standings** from the header to see current balances and net gains. Expand
 
 ## Games
 
+- **Baccarat** — a head-to-head variant for 2–8 players. Each player pays the same buy-in and receives two cards, with the first private until showdown. Aces count as 1, tens and face cards as 0. Keep the last digit of the sum. On 0–5, draw one more card or stand within 20 seconds. Higher hands and timeouts stand automatically. The highest score wins the pot. Ties split it, including equal two- and three-card scores. Starting seats rotate. The host can set 1–8 decks and 1–100 hands between shuffles.
+- **Blackjack** — play head-to-head with 2–8 players. Everyone puts the same buy-in into the pot. Your first card stays private until showdown. The starting seat rotates each hand. Choose 1–8 decks and 1–100 turns between shuffles (defaults of 6 decks and 5 turns). One turn is a complete table hand. **Deal next hand** keeps the shoe until the interval ends or the cards run out. **Change settings** starts a new shoe. Hit or stand within 20 seconds per move or stand automatically. The highest hand at or below 21 wins. A two-card blackjack beats any other 21. Tied winners split the pot. If everyone busts, all buy-ins are refunded.
 - **Mines** — take turns opening one square on a shared 4 by 4 board. Safe squares stay open. Hit the hidden mine and you are out. The server shuffles the survivors into a fresh turn order at the start of each board. Players cycle through that order until the mine is hit, and boards repeat until one player remains. After 20 seconds, the server picks a random unopened square. Eliminated players and late arrivals can watch until the next match. In Last Player Standing, the last survivor takes the entire buy-in pot. In Earn in Mines, play for free. Each safe pick adds $5 to your pending winnings. A mine wipes out your earnings for this board and banks those of the survivors. The room leader can replay from the result and keep the balances, or choose Setup Game to review the setup.
 - **Colours** — take clockwise betting turns against a banker who rotates after facing the table. Play until one player remains or choose Quick Match, where the highest balance wins after a set number of turns. Bets must fit the bettor’s balance and the banker must be able to cover the net payout for every colour. At least two players need money to start. Pick a chip value or type exact amounts. Undo reverses the last edit, and Split evenly previews the amounts before applying them. Each colour shows your net result if it wins. Passes and betting timeouts go straight to results without a banker choice.
 - **Trivia Challenge** — answer timed general-knowledge questions.
@@ -45,7 +47,7 @@ The Node.js server hosts the WebSocket game session and serves the production Re
 
 ## Quick setup without Spotify
 
-Mines, Colours and Trivia can run without Spotify credentials.
+Baccarat, Blackjack, Mines, Colours and Trivia can run without Spotify credentials.
 
 1. Install dependencies, prepare local settings, and build the client:
 
@@ -202,7 +204,7 @@ All limits must be positive integers. Excess connections receive HTTP 503 during
 
 The entry point in `server.js` starts Game Hub and handles SIGINT/SIGTERM. `server/gameHub.js` owns the shared room and serializes state updates, joins, disconnects, and timer transitions through one queue. `server/roomJobs.js` runs external requests outside that queue, then queues a result only if its room revision and guards still match. Room changes cancel abandoned work; shutdown cancels all jobs.
 
-`server/gameModes.js` routes setup, reconnects, answers, scoreboard advancement, and replay for Spotify, Trivia, Colours, and Mines. Their controllers handle game-specific actions. `server/roomState.js` creates the room, and `server/types.ts` defines room, client, controller, and music-provider contracts.
+`server/gameModes.js` routes setup, reconnects, answers, scoreboard advancement, and replay for Spotify, Trivia, Colours, Mines, Blackjack, and Baccarat. Their controllers handle game-specific actions. `server/roomState.js` creates the room, and `server/types.ts` defines room, client, controller, and music-provider contracts.
 
 `server/musicProvider.js` contains Spotify device checks, playback commands, and playback confirmation. The song controller uses a `MusicProvider` interface for listing playlists, starting a playlist, and advancing tracks. `createGameHubServer({ musicProvider })` accepts another implementation without changing room or scoring logic. Providers must honor their cancellation signal and return unique playable tracks with IDs, names, and artist names; playlist IDs must satisfy the shared protocol's existing 22-character alphanumeric format. The UI and wire game ID remain `spotify`. This creates an integration boundary; a second audio backend is not included. Use audio licensed for games when implementing another provider.
 
