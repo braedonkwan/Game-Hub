@@ -8,7 +8,7 @@ const { once } = require('node:events');
 const WebSocket = require('ws');
 const crypto = require('node:crypto');
 const { createGameHubServer } = require('../server/gameHub');
-const trivia = require('../server/trivia');
+const trivia = require('../server/games/trivia/trivia');
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const partyOnly = process.argv.includes('--party');
@@ -27,7 +27,7 @@ let finishTriviaRound;
 let finishColoursTurn;
 let driveMines = false;
 let firstGuestPick;
-const wallet = require('../server/roomWallet').createRoomWallet();
+const wallet = require('../server/room/roomWallet').createRoomWallet();
 for (const name of ['Alex', 'Blake', 'Casey', 'Drew', 'EmeryWithALongPlayerName']) wallet.setBalance(name, 10000);
 const hub = createGameHubServer({
     wallet,

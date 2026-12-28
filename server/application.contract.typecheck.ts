@@ -1,6 +1,6 @@
 import type { ClientRecord, GameController, MusicProvider } from './types.js';
 import type { SocketCallbacks } from '../client/src/types.js';
-import { createRoomState } from './roomState.js';
+import { createRoomState } from './room/roomState.js';
 
 const room = createRoomState();
 room.phase = 4;

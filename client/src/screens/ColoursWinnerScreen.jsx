@@ -3,7 +3,8 @@ import ColoursScoreboardTable from '../components/ColoursScoreboardTable';
 import Fireworks from '../components/Fireworks';
 import Screen from '../components/Screen';
 import ColourChips from '../components/ColourChips';
-import { buildColoursScoreRows, formatCurrency } from '../utils/colours';
+import { buildColoursScoreRows } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 
 const formatNames = new Intl.ListFormat('en');
 

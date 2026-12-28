@@ -1,18 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useServerClock from '../hooks/useServerClock';
+import useSingleSendAction from '../hooks/useSingleSendAction';
 import { getRemainingMs } from '../utils/roundStatus';
 import Screen from '../components/Screen';
 import ColoursWatchPanel from '../components/ColoursWatchPanel';
 import ColoursSplitPanel from '../components/ColoursSplitPanel';
 import { COLOURS_GROSS_PAYOUT_MULTIPLIER } from '../../../shared/protocol.mjs';
 import { getColoursMaxStake } from '../../../shared/coloursBet.mjs';
-import {
-  COLOUR_LABELS,
-  formatCurrency,
-  getDraftBetTotals,
-  isPartialStake,
-  parseCurrencyCents,
-} from '../utils/colours';
+import { COLOUR_LABELS, getDraftBetTotals } from '../utils/colours';
+import { formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/currency';
 
 const createEmptyBets = (colours) =>
   Object.fromEntries((colours || []).map((colour) => [colour, '']));
@@ -39,7 +35,7 @@ const ColoursRoundScreen = ({ data, currentUsername, onBet, onChooseColour }) =>
   const [bets, setBets] = useState(() => createEmptyBets(colours));
   const [history, setHistory] = useState([]);
   const [chip, setChip] = useState(100);
-  const [sent, setSent] = useState(false);
+  const { isLocked: sent, reset, run } = useSingleSendAction(data?.roundId);
   const [splitOpen, setSplitOpen] = useState(false);
   const splitButton = useRef(null);
   const { now, receivedAt } = useServerClock({ serverSentAt: data?.serverSentAt,
@@ -49,13 +45,12 @@ const ColoursRoundScreen = ({ data, currentUsername, onBet, onChooseColour }) =>
   useEffect(() => {
     setBets(createEmptyBets(colours));
     setHistory([]);
-    setSent(false);
     setSplitOpen(false);
   }, [data?.round, data?.phase, data?.roundId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (data?.error) setSent(false);
-  }, [data]);
+    if (data?.error) reset();
+  }, [data, reset]);
 
   const { totalCents, bankerLossCents } = getDraftBetTotals(bets, colours);
   const bettorBalance = data?.balanceCents ?? 0;
@@ -109,12 +104,11 @@ const ColoursRoundScreen = ({ data, currentUsername, onBet, onChooseColour }) =>
     const normalized = Object.fromEntries(
       colours.map((colour) => [colour, nextBets[colour] || '0.00'])
     );
-    if (onBet(normalized)) setSent(true);
+    run(onBet, normalized);
   };
 
   const chooseColour = (colour) => {
-    if (sent || typeof onChooseColour !== 'function') return;
-    if (onChooseColour(colour)) setSent(true);
+    run(onChooseColour, colour);
   };
 
   return (

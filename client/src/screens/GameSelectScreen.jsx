@@ -1,26 +1,27 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import OptionCard from '../components/OptionCard';
 import PlayerList from '../components/PlayerList';
 import Screen from '../components/Screen';
 import ControlHint from '../components/ControlHint';
+import useSingleSendAction from '../hooks/useSingleSendAction';
 import useOptionShortcuts from '../hooks/useOptionShortcuts';
 import {
   buildGameOptions,
   findGameOptionByKey,
   getGameAvailabilitySummary,
 } from '../utils/gameOptions';
+import { findPlayer } from '../utils/username';
 
 const GameSelectScreen = ({ games, survival, voting = false, onSelect, players = [], currentUsername = '' }) => {
   const [selectedGameId, setSelectedGameId] = useState(null);
-  useEffect(() => { setSelectedGameId(null); }, [games]);
+  const { isLocked: hasSelected, run } = useSingleSendAction(games);
   const gameOptions = useMemo(() => buildGameOptions(games), [games]);
   const availabilitySummary = useMemo(
     () => getGameAvailabilitySummary(games),
     [games]
   );
-  const myVote = players.find(player => player.username?.toLowerCase() === currentUsername.toLowerCase())?.vote;
+  const myVote = findPlayer(players, currentUsername)?.vote;
   const votes = players.filter(player => player.isConnected && player.vote);
-  const hasSelected = !voting && selectedGameId !== null;
 
   const handleSelect = useCallback((gameId) => {
     if (hasSelected) return;
@@ -28,11 +29,10 @@ const GameSelectScreen = ({ games, survival, voting = false, onSelect, players =
       onSelect(myVote === gameId ? undefined : gameId);
       return;
     }
-    const sent = onSelect(gameId);
-    if (sent) {
+    if (run(onSelect, gameId)) {
       setSelectedGameId(gameId);
     }
-  }, [hasSelected, myVote, voting, onSelect]);
+  }, [hasSelected, myVote, voting, onSelect, run]);
   const handleShortcutSelect = useCallback(
     (option) => handleSelect(option.id),
     [handleSelect]
@@ -77,7 +77,7 @@ const GameSelectScreen = ({ games, survival, voting = false, onSelect, players =
             ) : (
               <>
                 {gameOptions.map((game) => {
-                  const isSelected = (voting ? myVote : selectedGameId) === game.id;
+                  const isSelected = voting ? myVote === game.id : hasSelected && selectedGameId === game.id;
                   const count = votes.filter(player => player.vote === game.id).length;
                   return (
                     <OptionCard

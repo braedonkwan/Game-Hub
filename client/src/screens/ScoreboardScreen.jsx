@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 import RoundResult from '../components/RoundResult';
 import ScoreboardTable from '../components/ScoreboardTable';
 import Screen from '../components/Screen';

@@ -1,16 +1,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { serverEventDefinitions, encodeServerMessage, validateServerMessage } = require('../shared/serverMessages.mjs');
-const { buildGameCatalog } = require('./gameCatalog');
-const { buildSpotifySetupPayload } = require('./spotifySetup');
-const { buildTriviaSetupPayload, buildTriviaPayload, createTriviaState } = require('./trivia');
-const { addRoundMetadata, buildRoundWaitingPayload, buildScoreboardPayload } = require('./roundPayload');
-const { songSelection } = require('./spotifyGame');
-const { createRoomWallet } = require('./roomWallet');
-const { createMinesController } = require('./minesController');
-const { createColoursController } = require('./coloursController');
-const { initializeColoursGame, selectColoursWinningColour, buildColoursSetupPayload } = require('./colours');
-const { buildPlayerListPayload } = require('./playerRoster');
+const { buildGameCatalog } = require('./games/gameCatalog');
+const { buildSpotifySetupPayload } = require('./games/spotify/spotifySetup');
+const { buildTriviaSetupPayload, buildTriviaPayload, createTriviaState } = require('./games/trivia/trivia');
+const { addRoundMetadata, buildRoundWaitingPayload, buildScoreboardPayload } = require('./games/quiz/roundPayload');
+const { songSelection } = require('./games/spotify/spotifyGame');
+const { createRoomWallet } = require('./room/roomWallet');
+const { createMinesController } = require('./games/mines/minesController');
+const { createColoursController } = require('./games/colours/coloursController');
+const { createColoursState, buildColoursSetupPayload } = require('./games/colours/colours');
+const { buildPlayerListPayload } = require('./room/playerRoster');
+const { updateClientState } = require('./transport/wsTransport');
 
 async function fixtures() {
     const roundInfo = { round: 1, roundId: 'contract-round', total: 2,
@@ -25,39 +26,41 @@ async function fixtures() {
         id, username, gameleader: id === 0, state: 2,
         ws: { readyState: 1, send: (frame) => events.push(JSON.parse(frame)) },
     }]));
-    const game = { activeGameId: 'colours', colours: initializeColoursGame(['constructor', '__proto__'], () => 10000, () => 0) };
-    const controller = createColoursController({ game, clients, isActiveClient: () => true,
-        settleGame: () => true,
+    const names = [...clients.values()].map(({ username }) => username);
+    for (const username of names) wallet.setBalance(username, 10000);
+    let deadline;
+    const context = {
+        clients, wallet, timings: {}, session: { survival: false }, isActiveClient: () => true, updateClientState,
+        matchPlayers: () => names, settleGame: () => true, checkSessionWinner() {}, broadcastPlayers() {},
         broadcast: (predicate, send) => clients.forEach((client) => { if (predicate(client)) send(client); }),
-        broadcastPlayers() {}, clearRoundTimeout() {}, setRoundTimeout() {}, wallet,
-    });
-    controller.startColoursRound();
-    controller.finishColoursBettingPhase();
-    selectColoursWinningColour(game.colours, 'constructor', 'red');
-    controller.finalizeColoursRound();
-    const mines = createMinesController({ game: {}, clients, timings: {}, isActiveClient: () => true,
-        settleGame: () => true,
-        broadcast: (predicate, send) => clients.forEach((client) => { if (predicate(client)) send(client); }),
-        broadcastPlayers() {}, clearRoundTimeout() {}, setRoundTimeout() {}, wallet,
-    });
-    mines.setup(clients.get(0));
-    mines.start(clients.get(0));
-    const table = rules => require('./cardTableController').createCardTableController({
+        clearRoundTimeout() {}, setRoundTimeout: (task) => { deadline = task; },
+    };
+    const game = { activeGameId: 'colours', colours: createColoursState() };
+    const colours = createColoursController({ ...context, game });
+    colours.sendSetup(clients.get(0));
+    colours.setup(clients.get(0), {});
+    const bettor = [...clients.values()].find(({ username }) => username === game.colours.bettorKey);
+    colours.handleAnswer(bettor, { type: 'colours_bet', bets: { red: '1.00' } }, Date.now());
+    deadline(); // The banker's turn runs out, which settles the round.
+    const mines = createMinesController({ ...context, game: {} });
+    mines.sendSetup(clients.get(0));
+    mines.setup(clients.get(0), {});
+    const table = rules => require('./games/cards/cardTableController').createCardTableController({
         rules,
         game: {}, matchPlayers: () => ['Host', 'Guest'], openPot: () => ({ total: 0, update() {} }),
         broadcast: (_, send) => send(clients.get(0)), broadcastPlayers() {},
         clearRoundTimeout() {}, setRoundTimeout() {}, settleGame: () => true, checkSessionWinner() {},
-        updateClientState: require('./wsTransport').updateClientState,
+        updateClientState,
     });
-    for (const rules of [require('./blackjack'), require('./baccarat')]) {
+    for (const rules of [require('./games/cards/blackjack'), require('./games/cards/baccarat')]) {
         const controller = table(rules);
         controller.sendSetup(clients.get(0));
         controller.setup(clients.get(0), {});
     }
-    const party = require('./partyController').createPartyController({
+    const party = require('./games/party/partyController').createPartyController({
         id: 'liars_dice', name: "Liar's Dice", game: {}, matchPlayers: () => ['Host', 'Guest'],
         openPot: () => ({ total: 0 }), broadcast: (_, send) => send(clients.get(0)), broadcastPlayers() {},
-        clearRoundTimeout() {}, setRoundTimeout() {}, updateClientState: require('./wsTransport').updateClientState,
+        clearRoundTimeout() {}, setRoundTimeout() {}, updateClientState,
     });
     party.sendSetup(clients.get(0));
     party.setup(clients.get(0), {});

@@ -1,7 +1,7 @@
-require('dotenv').config();
-const { createGameHubServer } = require('./server/gameHub');
-const { createSessionRecorder } = require('./server/sessionRecords');
 const path = require('node:path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+const { createGameHubServer } = require('./server/gameHub');
+const { createSessionRecorder } = require('./server/room/sessionRecords');
 
 async function main() {
     const hub = createGameHubServer({

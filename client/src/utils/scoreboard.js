@@ -1,4 +1,5 @@
-import { formatCurrency } from './colours';
+import { formatCurrency } from './currency';
+import { isSameUsername } from './username';
 
 export const formatScoreDelta = (value) => {
   const delta = Number.isFinite(value) ? value : 0;
@@ -31,13 +32,6 @@ export const formatAnswerTime = (value) => {
   return `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`;
 };
 
-const isCurrentUsername = (entry, currentUsername) =>
-  Boolean(
-    entry?.username &&
-      currentUsername &&
-      entry.username.toLowerCase() === currentUsername.toLowerCase()
-  );
-
 const rankValue = entry => entry.score;
 
 export const buildScoreRows = (scoreboard, currentUsername = '') => {
@@ -67,7 +61,7 @@ export const buildScoreRows = (scoreboard, currentUsername = '') => {
       ...entry,
       delta,
       deltaLabel: Number.isFinite(entry.deltaCents) ? formatCurrency(entry.deltaCents, { signed: true }) : formatScoreDelta(delta),
-      isCurrentPlayer: isCurrentUsername(entry, currentUsername),
+      isCurrentPlayer: isSameUsername(entry?.username, currentUsername),
       isLeader: rank === 1,
       key: `${entry.username || 'player'}-${index}`,
       rank,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/colours';
+import { formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/currency';
 
 export function useBuyIn(players = [], survival = false) {
   const [value, setValue] = useState(survival ? '' : '0');

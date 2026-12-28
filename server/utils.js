@@ -1,5 +1,4 @@
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const MAX_USERNAME_LENGTH = 24;
+const { MAX_USERNAME_LENGTH } = require('../shared/protocol.mjs');
 
 const normalizeUsername = (value) =>
     String(value || '').trim().slice(0, MAX_USERNAME_LENGTH);
@@ -74,5 +73,4 @@ module.exports = {
     normalizeUsername,
     playerKey,
     shuffleArray,
-    sleep,
 };

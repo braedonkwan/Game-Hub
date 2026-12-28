@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React from 'react';
 import BuyIn, { useBuyIn } from '../components/BuyIn';
 import Screen from '../components/Screen';
 import GameArtwork from '../components/GameArtwork';
 import useServerClock from '../hooks/useServerClock';
+import useSingleSendAction from '../hooks/useSingleSendAction';
 import { getRemainingMs } from '../utils/roundStatus';
 import { PlayAgainActions } from './PlayAgainScreen';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
+import { isSameUsername } from '../utils/username';
 import { MINES_REWARD_CENTS } from '../../../shared/protocol.mjs';
 import './Mines.css';
 
@@ -53,12 +55,12 @@ function Gem() {
 export function MinesRound({ data, username, canPick, onPick, onPass, replayActions }) {
   const { roundId, round, size, current, safe, hit, winner, players, out,
     lastPlayer, automatic, passed, serverSentAt, deadlineAt, balances, potCents, lastLossCents, error } = data;
-  const [pending, setPending] = useState(null);
+  const { isLocked: pending, run } = useSingleSendAction(data);
   const clock = useServerClock({ serverSentAt, deadlineAt, snapshotId: roundId, enabled: !winner });
   const seconds = Math.ceil(getRemainingMs({ serverSentAt, deadlineAt, ...clock }) / 1000);
   const remaining = size ** 2 - safe.length;
   const mineHit = hit !== null;
-  const isMe = name => name.toLowerCase() === username.toLowerCase();
+  const isMe = name => isSameUsername(name, username);
   const prompt = winner ? (isMe(winner) ? 'You win!' : winner + ' wins!')
     : mineHit ? lastPlayer + ' is out!'
     : canPick ? 'Pick a square' : current + '\u2019s turn';
@@ -68,7 +70,7 @@ export function MinesRound({ data, username, canPick, onPick, onPass, replayActi
     : 'One hidden mine. Last player wins.';
   const self = balances.find(player => isMe(player.username));
   const pendingCash = self?.winningsCents ?? 0;
-  const locked = !canPick || !current || pending === data || !seconds;
+  const locked = !canPick || !current || pending || !seconds;
 
   return (
     <Screen contentClassName="vertical fade-in mines-table">
@@ -93,7 +95,7 @@ export function MinesRound({ data, username, canPick, onPick, onPass, replayActi
         </>}
         {!winner && players.some(isMe) && (
           <button type="button" className="mine-pass" disabled={locked || self?.passUsed}
-            onClick={() => { if (onPass(roundId)) setPending(data); }}>
+            onClick={() => run(onPass, roundId)}>
             {self?.passUsed ? 'Pass used' : 'Pass (1)'}
           </button>
         )}
@@ -108,9 +110,7 @@ export function MinesRound({ data, username, canPick, onPick, onPass, replayActi
             <button type="button" key={i} disabled={locked || opened}
               className={'mine-cell mine-cell--' + kind}
               aria-label={'Square ' + (i + 1) + (opened ? ', safe' : exploded ? ', mine' : '')}
-              onClick={() => {
-                if (onPick(i, roundId)) setPending(data);
-              }}>
+              onClick={() => run(onPick, i, roundId)}>
               {exploded ? <GameArtwork game="mines" /> : opened ? <Gem /> : i + 1}
             </button>
           );

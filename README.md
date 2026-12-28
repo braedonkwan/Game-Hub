@@ -210,13 +210,24 @@ All limits must be positive integers. Excess connections receive HTTP 503 during
 
 ## Game server structure
 
-The entry point in `server.js` starts Game Hub and handles SIGINT/SIGTERM. `server/gameHub.js` owns the shared room and serializes state updates, joins, disconnects, and timer transitions through one queue. `server/roomJobs.js` runs external requests outside that queue, then queues a result only if its room revision and guards still match. Room changes cancel abandoned work; shutdown cancels all jobs.
+The entry point in `server.js` starts Game Hub and handles SIGINT/SIGTERM. `server/gameHub.js` assembles these parts:
 
-`server/gameModes.js` routes setup, reconnects, answers, scoreboard advancement, and replay for every game. The four games in `server/partyController.js` share timers and payouts, with their rules in `server/partyRules.js`. Their controllers handle game-specific actions. `server/roomState.js` creates the room, and `server/types.ts` defines room, client, controller, and music-provider contracts.
+| Folder | Responsibility |
+| --- | --- |
+| `server/transport/` | HTTP routes, WebSocket connections, message parsing, rate limits and heartbeats. |
+| `server/room/` | The shared room. `room.js` creates it, `commands.js` routes player commands, `membership.js` handles joins and reconnects, `gameFlow.js` moves between choosing, setup, play and results, and `leadership.js` promotes leaders. Balances, pots and session records also live here. |
+| `server/games/` | One folder per game or family of games, plus the catalog. `gameModes.js` creates a controller for each game. |
+| `shared/` | Code used by both the server and browser: the game registry, message schemas, scoring and currency parsing. |
 
-`server/musicProvider.js` contains Spotify device checks, playback commands, and playback confirmation. The song controller uses a `MusicProvider` interface for listing playlists, starting a playlist, and advancing tracks. `createGameHubServer({ musicProvider })` accepts another implementation without changing room or scoring logic. Providers must honor their cancellation signal and return unique playable tracks with IDs, names, and artist names; playlist IDs must satisfy the shared protocol's existing 22-character alphanumeric format. The UI and wire game ID remain `spotify`. This creates an integration boundary; a second audio backend is not included. Use audio licensed for games when implementing another provider.
+All room state changes run through one queue. `server/room/roomJobs.js` runs external requests outside that queue, then queues a result only if its room revision and guards still match. Room changes cancel abandoned work; shutdown cancels all jobs.
 
-Application type checking is incremental: JavaScript files marked `@ts-check` are checked strictly, including the mode adapters, room/client lifecycle, WebSocket transport and limits, music adapter, and client connection/session hooks. Other JavaScript remains outside strict checking. Compile-time contract checks verify that invalid phases, scores, commands, and uncancellable playback are rejected.
+The room knows nothing about individual games. Each game implements the `GameController` interface in `server/types.ts`, and `server/games/gameController.js` supplies defaults for optional hooks. Trivia and the song game share rounds, answers and scoreboards through `server/games/quiz/quizMatch.js`. The six games in `server/games/party/partyController.js` share timers and payouts, with their rules in `partyRules.js`. Blackjack and Baccarat share `server/games/cards/cardTableController.js`.
+
+To add a game, register its ID and name in `shared/games.mjs`, define its messages in `shared/protocol.mjs` and `shared/serverMessages.mjs`, add it to `server/games/gameCatalog.js` and `gameModes.js`, then map its setup and round messages to screens in `client/src/components/GameScreenRouter.jsx`.
+
+`server/games/spotify/musicProvider.js` contains Spotify device checks, playback commands, and playback confirmation. The song controller uses a `MusicProvider` interface for listing playlists, starting a playlist, and advancing tracks. `createGameHubServer({ musicProvider })` accepts another implementation without changing room or scoring logic. Providers must honor their cancellation signal and return unique playable tracks with IDs, names, and artist names; playlist IDs must satisfy the shared protocol's existing 22-character alphanumeric format. The UI and wire game ID remain `spotify`. This creates an integration boundary; a second audio backend is not included. Use audio licensed for games when implementing another provider.
+
+Application type checking is incremental: JavaScript files marked `@ts-check` are checked strictly, including the room modules, quiz engine, WebSocket transport and limits, music adapter, and client connection/session hooks. Other JavaScript remains outside strict checking. Compile-time contract checks verify that invalid phases, scores, commands, and uncancellable playback are rejected.
 
 Client commands are typed JSON messages defined once in `shared/protocol.mjs`. Browser builders and server validation use those schemas. Server events are defined in `shared/serverMessages.mjs` and validated both before sending and when received by the browser. `shared/types.ts` derives both message unions from their predicates. Contract tests cover every command and event, including nested fields, and reject missing or extra fields. Answers contain only `type: "answer"`, `roundId`, and `optionId`; correct option IDs stay on the server. Ready messages and Colours actions also identify the round or phase. Invalid, unknown, stale, and oversized commands are rejected.
 
@@ -238,7 +249,7 @@ The client uses Vite for development/builds and Vitest for tests; Create React A
 
 ## Desktop and mobile interface
 
-The arcade theme uses shared colors, spacing, and responsive layouts in `client/src/App.css`, with lightweight SVG game illustrations. The desktop lobby places four game cards alongside the player list. Tablet and phone layouts reflow the cards, forms, answer choices, Colours tiles, and rankings without horizontal page scrolling.
+The arcade theme uses shared colors, spacing, and responsive layouts in `client/src/styles/`, with lightweight SVG game illustrations. The desktop lobby places the game cards alongside the player list. Tablet and phone layouts reflow the cards, forms, answer choices, Colours tiles, and rankings without horizontal page scrolling.
 
 Keyboard shortcuts work on computers, while touch devices show tap instructions. Controls have at least 44px touch targets, text inputs use 16px text, and phone layouts account for safe areas and changing browser heights. Keyboard focus, submitted answers, and color names remain visible. Animations respect the device's reduced-motion preference.
 
@@ -249,4 +260,4 @@ npm --prefix client run build
 npm run check:responsive
 ```
 
-Run `npm run check:responsive -- --party` for the four additional games and the ten-game lobby. The check uses an installed Edge, Chrome, or Chromium browser. Set `BROWSER_PATH` if it is in a different location. It starts an isolated room with mocked game services and closes it after testing. The nine browser sizes include 1280×720 and 1366×650 laptop windows, 1440×1000 and 1920×1080 desktop windows, a tablet, and two phones in each orientation. The checks cover overlapping labels, touch target sizes, horizontal overflow and whether the sample timed answers and Mines squares are visible and unobstructed. Screenshots and results are saved in `artifacts/responsive/`. Browser emulation does not cover every physical device or mobile browser.
+Run `npm run check:responsive -- --party` for the party games and the full lobby. The check uses an installed Edge, Chrome, or Chromium browser. Set `BROWSER_PATH` if it is in a different location. It starts an isolated room with mocked game services and closes it after testing. The nine browser sizes include 1280×720 and 1366×650 laptop windows, 1440×1000 and 1920×1080 desktop windows, a tablet, and two phones in each orientation. The checks cover overlapping labels, touch target sizes, horizontal overflow and whether the sample timed answers and Mines squares are visible and unobstructed. Screenshots and results are saved in `artifacts/responsive/`. Browser emulation does not cover every physical device or mobile browser.

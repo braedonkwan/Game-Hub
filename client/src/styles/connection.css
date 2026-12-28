@@ -1,0 +1,66 @@
+.connection-banner {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: min(1184px, 100%);
+    margin: 0 auto 24px;
+    padding: 14px 18px;
+    border: 1px solid #f8d28a45;
+    border-radius: 12px;
+    background: #242622;
+}
+
+.connection-banner > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.connection-banner strong {
+    color: var(--warn);
+    font-size: .87rem;
+}
+
+.connection-banner span {
+    color: var(--muted);
+    font-size: .8rem;
+}
+
+.connection-banner--offline, .connection-banner--error {
+    border-color: #ffa8a84d;
+    background: #2a2029;
+}
+
+.connection-banner--offline strong, .connection-banner--error strong {
+    color: var(--danger);
+}
+
+.connection-banner--reconnecting {
+    border-color: #9fe7dc45;
+    background: #172d32;
+}
+
+.connection-banner--reconnecting strong {
+    color: var(--accent-2);
+}
+
+.connection-progress {
+    display: block;
+    width: min(260px, 100%);
+    height: 4px;
+    margin-top: 4px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: #ffffff15;
+}
+
+.connection-progress-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent-2);
+    transition: width .2s linear;
+}

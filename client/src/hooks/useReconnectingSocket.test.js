@@ -69,4 +69,42 @@ describe('useReconnectingSocket', () => {
     expect(result.current.isConnected).toBe(false);
     unmount();
   });
+
+  test('online events leave a healthy connection alone and failed sends preserve the retry status', () => {
+    const { result, unmount } = renderHook(() => useReconnectingSocket('ws://game.test'));
+    const socket = MockWebSocket.instances[0];
+    act(() => {
+      socket.readyState = 1;
+      socket.onopen();
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(result.current.connectionStatus).toBe('connected');
+    expect(MockWebSocket.instances).toHaveLength(1);
+
+    act(() => socket.close());
+    expect(result.current.connectionStatus).toBe('reconnecting');
+    expect(result.current.send('ready')).toBe(false);
+    expect(result.current.connectionStatus).toBe('reconnecting');
+    unmount();
+  });
+
+  test('manual reconnect clears the connected flag until the replacement opens', () => {
+    const { result, unmount } = renderHook(() => useReconnectingSocket('ws://game.test'));
+    const socket = MockWebSocket.instances[0];
+    act(() => {
+      socket.readyState = 1;
+      socket.onopen();
+    });
+    act(() => result.current.reconnect());
+    expect(result.current.isConnected).toBe(false);
+    expect(MockWebSocket.instances).toHaveLength(2);
+    const replacement = MockWebSocket.instances[1];
+    act(() => {
+      replacement.readyState = 1;
+      replacement.onopen();
+    });
+    expect(result.current.isConnected).toBe(true);
+    expect(result.current.connectionStatus).toBe('connected');
+    unmount();
+  });
 });

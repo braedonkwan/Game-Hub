@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 
 const ColoursScoreboardTable = ({ rows }) => (
   <div className="scoreboard-table-wrap" role="region" aria-label="Colours balances" tabIndex="0">

@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatCurrency } from '../utils/colours';
+import React, { useCallback, useMemo, useState } from 'react';
+import { formatCurrency } from '../utils/currency';
 import OptionCard from '../components/OptionCard';
 import RoundStatus from '../components/RoundStatus';
 import Screen from '../components/Screen';
 import ControlHint from '../components/ControlHint';
+import useSingleSendAction from '../hooks/useSingleSendAction';
 import useOptionShortcuts from '../hooks/useOptionShortcuts';
 import {
   buildSelectionOptions,
@@ -11,25 +12,16 @@ import {
 } from '../utils/selectionOptions';
 
 const SelectionScreen = ({ selections, onGuess }) => {
-  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const { isLocked: hasSubmitted, run } = useSingleSendAction(selections);
   const [submittedKey, setSubmittedKey] = useState('');
   const optionItems = useMemo(
     () => buildSelectionOptions(selections),
     [selections]
   );
 
-  useEffect(() => {
-    setHasSubmitted(false);
-    setSubmittedKey('');
-  }, [selections]);
-
   const submitGuess = useCallback((option) => {
-    if (hasSubmitted) return;
-    const sent = onGuess(option.selection);
-    if (!sent) return;
-    setHasSubmitted(true);
-    setSubmittedKey(option.key);
-  }, [hasSubmitted, onGuess]);
+    if (run(onGuess, option.selection)) setSubmittedKey(option.key);
+  }, [onGuess, run]);
 
   useOptionShortcuts({
     disabled: hasSubmitted,
@@ -67,7 +59,7 @@ const SelectionScreen = ({ selections, onGuess }) => {
             eyebrow={option.label}
             title={option.title}
             description={option.description}
-            submitted={submittedKey === option.key}
+            submitted={hasSubmitted && submittedKey === option.key}
             onClick={() => submitGuess(option)}
             disabled={hasSubmitted}
           />

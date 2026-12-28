@@ -1,6 +1,7 @@
 import React from 'react';
 import ColourChips from './ColourChips';
-import { buildColoursScoreRows, formatCurrency } from '../utils/colours';
+import { buildColoursScoreRows } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 
 const ColoursWatchPanel = ({ data, currentUsername, message }) => {
   const choosing = data?.phase === 'banker_choice';

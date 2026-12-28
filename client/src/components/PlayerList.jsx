@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 import { buildPlayerListView, getPlayerListSummary } from '../utils/playerList';
 
 const PlayerList = ({

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import SessionStandings from '../components/SessionStandings';
 import Screen from '../components/Screen';
-import { formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/colours';
+import { formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/currency';
 import { copyRoomUrl, getRoomUrl } from '../utils/shareRoom';
 import './Room.css';
 
@@ -30,7 +30,7 @@ function EntryForm({ me, onSave, connected }) {
   );
 }
 
-export default function RoomScreen({ room, players, me, actions, connected, finished }) {
+export default function RoomScreen({ room, players, me, actions, connected, finished, error }) {
   const [share, setShare] = useState('Copy invite link');
   const leader = me?.isLeader;
   const active = players.filter(p => p.username && p.isConnected);
@@ -81,6 +81,7 @@ export default function RoomScreen({ room, players, me, actions, connected, fini
           ))}
         </ol>
       </section>)}
+      {error && <div role="alert">{error}</div>}
       {!finished && <div role="status">{leader && !room.mode ? 'Choose a mode to begin.' : hint ||
         (leader ? 'Ready to start.' : 'Waiting for the leader to start.')}</div>}
       {leader && <button className="button" disabled={!connected || (!finished && Boolean(hint))}

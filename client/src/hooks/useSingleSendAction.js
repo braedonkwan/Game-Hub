@@ -1,8 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { GameActionContext } from './gameActionContext';
 
-const useSingleSendAction = () => {
+const useSingleSendAction = (snapshot = null) => {
   const lockedRef = useRef(false);
   const [isLocked, setIsLocked] = useState(false);
+  const { connected, rejection } = useContext(GameActionContext);
 
   const run = useCallback((action, ...args) => {
     if (lockedRef.current || typeof action !== 'function') {
@@ -21,6 +23,11 @@ const useSingleSendAction = () => {
     lockedRef.current = false;
     setIsLocked(false);
   }, []);
+
+  useEffect(() => {
+    if (rejection || !connected) reset();
+  }, [connected, rejection, reset]);
+  useEffect(reset, [snapshot, reset]);
 
   return { isLocked, run, reset };
 };

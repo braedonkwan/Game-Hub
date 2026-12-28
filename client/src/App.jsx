@@ -1,7 +1,5 @@
 import React, { useMemo } from 'react';
-import './App.css';
-import './Arcade.css';
-import './Colours.css';
+import './styles/index.css';
 import ConnectionBanner from './components/ConnectionBanner';
 import AppHeader from './components/AppHeader';
 import GameBackground from './components/GameBackground';
@@ -10,6 +8,7 @@ import useGameConnection from './hooks/useGameConnection';
 import { getGameBackgroundTheme } from './utils/backgroundTheme';
 import { GAME_STATES } from './utils/gameState';
 import { getScreenData } from './utils/screenData';
+import { findPlayer } from './utils/username';
 import getWebSocketUrl from './utils/websocketUrl';
 
 const App = () => {
@@ -17,6 +16,7 @@ const App = () => {
   const {
     gameState, room,
     gameData,
+    actionRejection,
     isConnected,
     connectionStatus,
     reconnectDelayMs,
@@ -25,7 +25,7 @@ const App = () => {
     actions,
   } = useGameConnection(websocketUrl);
 
-  const me = players.find(player => player.username.toLowerCase() === currentUsername?.toLowerCase());
+  const me = findPlayer(players, currentUsername);
   const screenData = useMemo(() => getScreenData(gameData), [gameData]);
   const backgroundTheme = useMemo(
     () => getGameBackgroundTheme(gameData),
@@ -49,6 +49,7 @@ const App = () => {
         room={room}
         gameState={gameState}
         gameData={gameData}
+        actionRejection={actionRejection}
         isConnected={isConnected}
         players={players}
         currentUsername={currentUsername}

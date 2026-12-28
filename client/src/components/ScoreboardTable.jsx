@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 
 const ScoreboardTable = ({ rows }) => (
   <div

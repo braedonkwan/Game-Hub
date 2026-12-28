@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { getColoursBetTotals } from '../../../shared/coloursBet.mjs';
-import { COLOUR_LABELS, formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/colours';
+import { COLOUR_LABELS } from '../utils/colours';
+import { formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/currency';
 
 const ColoursSplitPanel = ({ colours, bets, totalCents, bettorBalance, bankerBalance, onApply, disabled }) => {
   const [selected, setSelected] = useState(() => colours.filter((colour) => parseCurrencyCents(bets[colour]) > 0));

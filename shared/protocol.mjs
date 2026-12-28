@@ -1,6 +1,10 @@
+import { isGameId, isPartyGameId } from './games.mjs';
+
 // Runtime schemas shared by browser builders and server validation. Types in
 // types.ts are inferred from these predicates, rather than maintained twice.
 export const MAX_MESSAGE_BYTES = 8192;
+export const MAX_USERNAME_LENGTH = 24;
+export const MAX_ENTRY_CENTS = 99999999999;
 export const GAME_STATES = Object.freeze({
     SET_USERNAME: 1, READY: 2, SETUP: 3, SELECT_ANSWER: 4, WAITING: 5,
     SCOREBOARD: 6, GAME_OVER: 7, PLAY_AGAIN: 8, SELECT_GAME: 9, LOBBY: 10, SESSION_OVER: 11,
@@ -20,10 +24,8 @@ const token = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.t
 const number = (value) => typeof value === 'number' && Number.isFinite(value);
 /** @param {unknown} value @returns {value is number} */
 const integer = (value) => number(value) && Number.isInteger(value);
-/** @param {unknown} value @returns {value is 'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat' | 'liars_dice' | 'crash' | 'rps_royale' | 'in_between' | 'memory_royale' | 'colour_rush'} */
-const gameId = (value) => value === 'spotify' || value === 'trivia' || value === 'colours' || value === 'mines' || value === 'blackjack' || value === 'baccarat' || partyGame(value);
 /** @param {unknown} value @returns {value is string} */
-const username = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 24;
+const username = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_USERNAME_LENGTH;
 /** @param {unknown} value @returns {value is string} */
 const resumeToken = (value) => value === '' || token(value);
 /** @param {unknown} value @returns {value is string} */
@@ -70,8 +72,6 @@ const move = value => value === 'hit' || value === 'stand';
 /** @param {unknown} value @returns {value is 'draw' | 'stand'} */
 const baccaratMove = value => value === 'draw' || value === 'stand';
 
-/** @param {unknown} value @returns {value is 'liars_dice' | 'crash' | 'rps_royale' | 'in_between' | 'memory_royale' | 'colour_rush'} */
-export const partyGame = value => value === 'liars_dice' || value === 'crash' || value === 'rps_royale' || value === 'in_between' || value === 'memory_royale' || value === 'colour_rush';
 /** @param {unknown} value @returns {value is string} */
 const partyMove = value => typeof value === 'string' &&
     (/^[A-Z0-9]{3,22}$/.test(value) || RUSH_COLOURS.includes(value) ||
@@ -88,8 +88,8 @@ export const commandDefinitions = Object.freeze({
     start_session: { required: {}, optional: {} },
     end_session: { required: {}, optional: {} },
     open_lobby: { required: {}, optional: {} },
-    vote_game: { required: {}, optional: { gameId } },
-    select_game: { required: { gameId }, optional: {} },
+    vote_game: { required: {}, optional: { gameId: isGameId } },
+    select_game: { required: { gameId: isGameId }, optional: {} },
     start_game: { required: { settings }, optional: {} },
     answer: { required: { roundId: token, optionId: token }, optional: {} },
     party_move: { required: { roundId: token, move: partyMove }, optional: {} },
@@ -131,4 +131,4 @@ export function encodeCommand(type, fields) {
 }
 
 // Reuse the same primitives and exact-field matching for server events.
-export { object, token, number, integer, gameId, username, colour, matches };
+export { object, token, number, integer, isGameId as gameId, isPartyGameId as partyGame, username, questionType, colour, matches };

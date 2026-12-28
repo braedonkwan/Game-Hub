@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 import OptionCard from '../components/OptionCard';
 import RoundStatus from '../components/RoundStatus';
 import Screen from '../components/Screen';
 import ControlHint from '../components/ControlHint';
+import useSingleSendAction from '../hooks/useSingleSendAction';
 import useOptionShortcuts from '../hooks/useOptionShortcuts';
 import { buildTriviaOptions, findTriviaOptionByKey } from '../utils/triviaOptions';
 
@@ -23,7 +24,7 @@ const TriviaQuestionScreen = ({
   onAnswer,
   potCents,
 }) => {
-  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const { isLocked: hasSubmitted, reset, run } = useSingleSendAction(options);
   const [submittedAnswer, setSubmittedAnswer] = useState('');
   const optionItems = useMemo(() => buildTriviaOptions(options), [options]);
   const title = useMemo(
@@ -34,18 +35,11 @@ const TriviaQuestionScreen = ({
     .filter(Boolean)
     .map((value) => String(value));
 
-  useEffect(() => {
-    setHasSubmitted(false);
-    setSubmittedAnswer('');
-  }, [question, options, error]);
+  useEffect(reset, [question, error, reset]);
 
   const submitAnswer = useCallback((answer) => {
-    if (hasSubmitted) return;
-    const sent = onAnswer(answer);
-    if (!sent) return;
-    setHasSubmitted(true);
-    setSubmittedAnswer(answer);
-  }, [hasSubmitted, onAnswer]);
+    if (run(onAnswer, answer)) setSubmittedAnswer(answer);
+  }, [onAnswer, run]);
   const submitShortcutAnswer = useCallback(
     (option) => submitAnswer(option.id),
     [submitAnswer]
@@ -86,7 +80,7 @@ const TriviaQuestionScreen = ({
             key={`${option.title}-${index}`}
             eyebrow={option.label}
             title={option.title}
-            submitted={submittedAnswer === option.id}
+            submitted={hasSubmitted && submittedAnswer === option.id}
             onClick={() => submitAnswer(option.id)}
             disabled={hasSubmitted}
           />

@@ -62,7 +62,7 @@ const UsernameScreen = ({ onSubmit, isConnected, error }) => {
       <form className="vertical welcome-form fade-in" onSubmit={handleSubmit} autoComplete="off">
         <h2 className="title">Enter your name</h2>
         <div className="subtitle">Pick a name and jump into the lobby.</div>
-        {error ? <div className="error-text">{error}</div> : null}
+        {error ? <div className="error-text" role="alert">{error}</div> : null}
         <label className="muted-label" htmlFor="username-input">
           Player name
         </label>

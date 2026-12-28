@@ -1,6 +1,6 @@
-require('dotenv').config();
 const path = require('node:path');
-const { createSpotifyAuthApp, resolveRedirectUri } = require('./server/spotifyAuth');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+const { createSpotifyAuthApp, resolveRedirectUri } = require('./server/games/spotify/spotifyAuth');
 
 async function start() {
     const { CLIENT_ID: clientId, CLIENT_SECRET: clientSecret } = process.env;

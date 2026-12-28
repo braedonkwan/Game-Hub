@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const WebSocket = require('ws');
 const { GAME_STATES } = require('./constants');
 const { createGameHubServer } = require('./gameHub');
-const trivia = require('./trivia');
+const trivia = require('./games/trivia/trivia');
 const { validateServerMessage } = require('../shared/serverMessages.mjs');
 
 const playlistId = 'a'.repeat(22);
@@ -24,7 +24,7 @@ function mockSpotify(overrides = {}) {
     };
 }
 function fundedWallet(names, amount) {
-    const wallet = require('./roomWallet').createRoomWallet();
+    const wallet = require('./room/roomWallet').createRoomWallet();
     for (const name of names) wallet.setBalance(name, amount);
     return wallet;
 }
@@ -74,11 +74,13 @@ async function peer(port, name, token, expectedReply = 'session') {
     });
     await once(socket, 'open');
     const send = (message) => socket.send(JSON.stringify(message));
-    if (name === undefined) return { socket, send, wait };
+    // Forget earlier messages so the next wait can only match a new one.
+    const clear = () => { messages.length = 0; };
+    if (name === undefined) return { socket, send, wait, clear };
     send({ type: 'set_username', username: name, resumeToken: token || '' });
     const session = await wait((message) => message.type === 'session' || message.type === 'username_error');
     assert.equal(session.type, expectedReply);
-    return { socket, send, wait, session };
+    return { socket, send, wait, clear, session };
 }
 test('Baccarat allows one draw, keeps totals private, pays the winner and rotates seats', async t => {
     t.mock.method(crypto, 'randomInt', length => length - 1);
@@ -373,7 +375,7 @@ test('the connection cap rejects extra upgrades before adding a room client', as
 });
 
 test('a failed Trivia start preserves the actionable error and allows retry in the same form', async (t) => {
-    const { TriviaError } = require('./triviaErrors');
+    const { TriviaError } = require('./games/trivia/triviaErrors');
     let attempts = 0;
     const { connect } = await room(t, { triviaApi: {
         ...trivia, getTriviaSetupPayload: async () => trivia.buildTriviaSetupPayload(),
@@ -1642,3 +1644,88 @@ for (const partyMode of ['ink', 'word']) {
         assert.equal(replay.maxRounds, 1);
     });
 }
+
+for (const [gameId, roundType] of [['rps_royale', 'party_round'], ['blackjack', 'blackjack_round']]) {
+    test(`a departing visitor or player does not cancel a ${gameId} match that others are still playing`, async t => {
+        const { connect } = await room(t, { timings: { reconnectGraceMs: 40, partyTurnMs: 5000, blackjackTurnMs: 5000 } });
+        const host = await connect('Host');
+        await host.wait(m => m.type === 'game_list');
+        await connect('Guest');
+        const third = await connect('Third');
+        host.send({ type: 'select_game', gameId });
+        await host.wait(m => m.state === GAME_STATES.SETUP);
+        host.send({ type: 'start_game', settings: {} });
+        await host.wait(m => m.type === roundType);
+
+        const visitor = await connect();
+        await host.wait(m => m.type === 'player_list' && m.players.length === 4);
+        host.clear();
+        visitor.socket.close();
+        third.socket.close();
+        await host.wait(m => m.type === 'player_list' && m.players.length === 2);
+        // A command that is always refused marks the point where any cancellation would have arrived.
+        host.send({ type: 'set_username', username: 'Host', resumeToken: '' });
+        const next = await host.wait(m => m.type === 'game_list' || m.type === 'protocol_error');
+        assert.equal(next.type, 'protocol_error');
+    });
+}
+
+test('a match is refunded and closed once nobody who entered it remains', async t => {
+    const { host, guest, connect, wallet } = await startParty(t, 'rps_royale', { reconnectGraceMs: 40, partyTurnMs: 5000 });
+    assert.equal(wallet.balance('Host'), 900);
+    const viewer = await connect('Viewer');
+    host.socket.close();
+    guest.socket.close();
+    await viewer.wait(m => m.type === 'game_list');
+    assert.equal(wallet.balance('Host'), 1000);
+    assert.equal(wallet.balance('Guest'), 1000);
+});
+
+test('a failed Colours start leaves an unnamed visitor able to join', async t => {
+    const { connect, port } = await room(t);
+    const host = await connect('Host');
+    await host.wait(m => m.type === 'game_list');
+    const visitor = await peer(port);
+    host.send({ type: 'select_game', gameId: 'colours' });
+    await host.wait(m => m.type === 'colours_setup');
+    host.send({ type: 'start_game', settings: {} });
+    const failed = await host.wait(m => m.type === 'colours_setup' && m.error);
+    assert.match(failed.error, /positive balance/);
+    visitor.send({ type: 'set_username', username: 'Late', resumeToken: '' });
+    const reply = await visitor.wait(m => m.type === 'session' || m.type === 'protocol_error');
+    assert.equal(reply.type, 'session');
+});
+
+test('guests see which game is being set up after the leader reopens the settings', async t => {
+    const { host, guest, first, play, snapshot } = await startParty(t, 'rps_royale');
+    play(host, first, 'rock');
+    play(guest, first, 'paper');
+    await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
+    await guest.wait(m => m.type === 'player_list' && m.players.some(p => p.status === 'Game over'));
+    guest.clear();
+    host.send({ type: 'setup_game' });
+    const list = await guest.wait(m => m.type === 'player_list' && m.room.setupName);
+    assert.equal(list.room.setupName, 'Rock Paper Scissors Royale');
+    assert.ok(list.players.every(p => p.status !== 'Game over'));
+});
+
+test('a late categories or playlist response keeps the reason a start was rejected', async t => {
+    const pending = [];
+    const later = value => () => new Promise(resolve => pending.push(() => resolve(value)));
+    const { connect } = await room(t, {
+        spotify: mockSpotify({ getUserPlaylists: later([{ name: 'Mix', playlistID: playlistId }]) }),
+        triviaApi: { ...trivia, getTriviaSetupPayload: later(trivia.buildTriviaSetupPayload([{ id: 9, name: 'General' }])) },
+    });
+    const host = await connect('Host');
+    for (const [gameId, type, list] of [['trivia', 'trivia_setup', 'categories'], ['spotify', 'playlist_list', 'playlists']]) {
+        await host.wait(m => m.type === 'game_list');
+        host.send({ type: 'select_game', gameId });
+        await host.wait(m => m.type === type);
+        host.send({ type: 'start_game', settings: { maxRounds: 9999, playlistId } });
+        const rejected = await host.wait(m => m.type === type && m.error);
+        pending.shift()();
+        const loaded = await host.wait(m => m.type === type && m[list].some(entry => entry.name === 'General' || entry.name === 'Mix'));
+        assert.equal(loaded.error, rejected.error);
+        host.send({ type: 'new_game' });
+    }
+});

@@ -1,14 +1,9 @@
+import { isSameUsername } from './username';
+
 const compareNames = (left, right) =>
   left.displayName.localeCompare(right.displayName, undefined, {
     sensitivity: 'base',
   });
-
-const isCurrentUsername = (player, currentUsername) =>
-  Boolean(
-    player?.username &&
-      currentUsername &&
-      player.username.toLowerCase() === currentUsername.toLowerCase()
-  );
 
 export const toPlayerViewModel = (player, currentUsername = '') => {
   const displayName = player?.username || 'Joining...';
@@ -16,7 +11,7 @@ export const toPlayerViewModel = (player, currentUsername = '') => {
   return {
     ...player,
     displayName,
-    isCurrentPlayer: isCurrentUsername(player, currentUsername),
+    isCurrentPlayer: isSameUsername(player?.username, currentUsername),
     isOffline,
     status: player?.status || (isOffline ? 'Reconnecting' : ''),
   };

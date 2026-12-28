@@ -1,4 +1,5 @@
-import { GAME_STATES, partyGame, partyMode, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, colour, matches } from './protocol.mjs';
+import { GAME_STATES, partyGame, partyMode, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, questionType, colour, matches } from './protocol.mjs';
+import { GAME_IDS } from './games.mjs';
 
 /** @typedef {(value: unknown) => boolean} Validator */
 /** @param {unknown} value @returns {value is string} */
@@ -47,8 +48,6 @@ const spotify = (value) => value === 'spotify';
 const guessingGame = (value) => spotify(value) || value === 'trivia';
 /** @param {unknown} value @returns {value is 'colours'} */
 const coloursGame = (value) => value === 'colours';
-/** @param {unknown} value @returns {value is 'multiple' | 'boolean'} */
-const questionType = (value) => value === 'multiple' || value === 'boolean';
 /** @param {unknown} value @returns {value is 'betting' | 'banker_choice'} */
 const phase = (value) => value === 'betting' || value === 'banker_choice';
 /** @param {unknown} value @returns {value is 'banker' | 'eliminated' | 'spectator' | 'submitted' | 'waiting_for_banker' | 'waiting_for_turn' | 'bettor' | 'banker_choosing'} */
@@ -82,7 +81,8 @@ const colourBetResult = shape({ stakes: list(colourStake), totalCents: count, pa
 const player = shape({ id: count, username: text, isLeader: boolean, isConnected: boolean, state, status: text }, {
     balanceCents: count, entryCents: count, spectating: boolean, vote: gameId, scoreboardReady: nullable(boolean),
 });
-const gameChanges = shape({}, { liars_dice: integer, crash: integer, rps_royale: integer, in_between: integer, memory_royale: integer, colour_rush: integer, spotify: integer, trivia: integer, blackjack: integer, baccarat: integer, mines: integer, colours: integer });
+const gameChanges = shape({}, /** @type {Record<import('./games.mjs').GameId, typeof integer>} */ (
+    Object.fromEntries(GAME_IDS.map(id => [id, integer]))));
 const standing = shape({ username, balanceCents: count, openingCents: count, committedCents: count, byGame: gameChanges }, {});
 const room = shape({ mode: nullable(roomMode), running: boolean }, {
     setupName: text, table: list(standing), standings: list(standing), winner: nullable(username), summary: text,

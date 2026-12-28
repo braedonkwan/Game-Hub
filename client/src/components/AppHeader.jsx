@@ -1,6 +1,6 @@
 import React from 'react';
 import { StandingsButton } from './SessionStandings';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 
 const AppHeader = ({ isConnected, currentUsername, balanceCents, room, players, activeTurn, onEnd }) => (
   <header className="app-header">

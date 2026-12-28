@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import useSingleSendAction from '../hooks/useSingleSendAction';
+import { findPlayer } from '../utils/username';
 
 const ScoreboardReady = ({
   players = [], currentUsername = '', scores, onReady, label = 'Ready', startingSong = false,
@@ -8,7 +9,7 @@ const ScoreboardReady = ({
   // A fresh scoreboard also reopens the same round after a failed playback request.
   useEffect(reset, [scores, reset]);
 
-  const me = players.find(player => player.username.toLowerCase() === currentUsername.toLowerCase());
+  const me = findPlayer(players, currentUsername);
   const watching = me?.scoreboardReady === null;
   const confirmed = me?.scoreboardReady === true;
   const participants = players.filter(player => player.isConnected && typeof player.scoreboardReady === 'boolean');

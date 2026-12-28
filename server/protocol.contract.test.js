@@ -1,10 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseClientMessage, MAX_MESSAGE_BYTES } = require('./messages');
+const { parseClientMessage, MAX_MESSAGE_BYTES } = require('./transport/messages');
 const { commandDefinitions, encodeCommand } = require('../shared/protocol.mjs');
 
 test('every command built by the client satisfies the server contract', async () => {
-    const client = await import('../client/src/utils/clientMessages.js');
+    const client = await import('../shared/clientMessages.mjs');
     const messages = [
         client.buildUsernameMessage({ username: 'Player', resumeToken: 'session-token' }),
         client.buildGameSelectMessage('spotify'), client.buildVoteMessage('mines'), client.buildVoteMessage(),

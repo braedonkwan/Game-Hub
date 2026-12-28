@@ -2,7 +2,7 @@ import {
   NEW_GAME_MESSAGE, PLAY_AGAIN_MESSAGE, SETUP_GAME_MESSAGE, buildReadyMessage,
   buildGameSelectMessage, buildGuessMessage, buildStartGameMessage, buildTriviaAnswerMessage,
   buildColoursBetMessage, buildColoursChoiceMessage, buildUsernameMessage,
-} from './clientMessages';
+} from '../../../shared/clientMessages.mjs';
 
 test('all controls use typed JSON messages', () => {
   expect(JSON.parse(NEW_GAME_MESSAGE)).toEqual({ type: 'new_game' });

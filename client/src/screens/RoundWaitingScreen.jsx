@@ -1,6 +1,6 @@
 import React from 'react';
 import PlayerList from '../components/PlayerList';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 import Screen from '../components/Screen';
 import useServerClock from '../hooks/useServerClock';
 import { GAME_STATES } from '../utils/gameState';

@@ -3,17 +3,22 @@ import Screen from '../components/Screen';
 import GameArtwork from '../components/GameArtwork';
 import BuyIn, { useBuyIn } from '../components/BuyIn';
 import useServerClock from '../hooks/useServerClock';
+import useSingleSendAction from '../hooks/useSingleSendAction';
 import { getRemainingMs } from '../utils/roundStatus';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
+import { isSameUsername } from '../utils/username';
+import {
+  DEFAULT_DECKS, DEFAULT_SHUFFLE_EVERY, MAX_DECKS, MAX_SHUFFLE_EVERY, MAX_TABLE_PLAYERS, MIN_TABLE_PLAYERS,
+} from '../../../shared/games.mjs';
 import './CardTable.css';
 
 export function CardTableSetup({ data, players, survival, actions }) {
   const baccarat = data.type === 'baccarat_setup';
-  const [decks, setDecks] = useState(6);
-  const [shuffleEvery, setShuffleEvery] = useState(5);
+  const [decks, setDecks] = useState(DEFAULT_DECKS);
+  const [shuffleEvery, setShuffleEvery] = useState(DEFAULT_SHUFFLE_EVERY);
   const bet = useBuyIn(players, survival);
-  const valid = bet.valid && bet.count >= 2 && bet.count <= 8 &&
-    Number.isInteger(shuffleEvery) && shuffleEvery >= 1 && shuffleEvery <= 100;
+  const valid = bet.valid && bet.count >= MIN_TABLE_PLAYERS && bet.count <= MAX_TABLE_PLAYERS &&
+    Number.isInteger(shuffleEvery) && shuffleEvery >= 1 && shuffleEvery <= MAX_SHUFFLE_EVERY;
   return (
     <Screen contentClassName="vertical fade-in bj">
       <GameArtwork game={baccarat ? 'baccarat' : 'blackjack'} />
@@ -21,15 +26,15 @@ export function CardTableSetup({ data, players, survival, actions }) {
       <div className="bj-settings">
         <label>Number of decks
           <select value={decks} onChange={e => setDecks(Number(e.target.value))}>
-            {Array.from({ length: 8 }, (_, i) => <option key={i}>{i + 1}</option>)}
+            {Array.from({ length: MAX_DECKS }, (_, i) => <option key={i}>{i + 1}</option>)}
           </select>
         </label>
         <label>Turns between shuffles
-          <input type="number" min="1" max="100" step="1" inputMode="numeric" value={shuffleEvery}
+          <input type="number" min="1" max={MAX_SHUFFLE_EVERY} step="1" inputMode="numeric" value={shuffleEvery}
             onChange={e => setShuffleEvery(e.target.value === '' ? '' : Number(e.target.value))} />
         </label>
       </div>
-      <small>One turn is a full hand for the table. Choose 1–100 turns. Cards shuffle sooner if the shoe runs out.</small>
+      <small>One turn is a full hand for the table. Choose 1–{MAX_SHUFFLE_EVERY} turns. Cards shuffle sooner if the shoe runs out.</small>
       <div className="bj-rules">
         {baccarat ? <>
           Closest to 9 wins the pot. Ties split it. Aces count as 1, tens and face cards as 0.
@@ -44,8 +49,8 @@ export function CardTableSetup({ data, players, survival, actions }) {
           You stand automatically after 20 seconds per move.</p>
       </div>
       <BuyIn bet={bet} />
-      {bet.count < 2 && <div role="status">Waiting for a second player</div>}
-      {bet.count > 8 && <div role="alert">Up to 8 players can play.</div>}
+      {bet.count < MIN_TABLE_PLAYERS && <div role="status">Waiting for a second player</div>}
+      {bet.count > MAX_TABLE_PLAYERS && <div role="alert">Up to {MAX_TABLE_PLAYERS} players can play.</div>}
       {data.error && <div role="alert">{data.error}</div>}
       <button className="button" disabled={!valid}
         onClick={() => actions.startGame({ decks, shuffleEvery, buyInCents: bet.cents })}>Deal cards</button>
@@ -73,12 +78,12 @@ export function CardTableRound({ data, actions, username, canMove, leader }) {
     : winners.map(h => h.username).join(', ') + (data.potCents ? ' split the pot' : ' tied');
   const clock = useServerClock({ deadlineAt, serverSentAt, snapshotId: roundId, enabled: !done });
   const seconds = Math.ceil(getRemainingMs({ deadlineAt, serverSentAt, ...clock }) / 1000);
-  const [sent, setSent] = useState(null);
+  const { isLocked, run } = useSingleSendAction(roundId);
   const move = choice => {
     const send = baccarat ? actions.baccaratMove : actions.blackjackMove;
-    if (send(choice, roundId)) setSent(roundId);
+    run(send, choice, roundId);
   };
-  const mine = h => h.username.toLowerCase() === username?.toLowerCase();
+  const mine = h => isSameUsername(h.username, username);
   return (
     <Screen contentClassName="vertical fade-in bj">
       <div className="screen-kicker">{baccarat ? 'Baccarat' : 'Blackjack'} · Hand {round} · Pot {formatCurrency(data.potCents)}</div>
@@ -95,8 +100,8 @@ export function CardTableRound({ data, actions, username, canMove, leader }) {
           </div>
           <Cards cards={h.cards} hidden={h.total === null} />
           {mine(h) && canMove && <div className="bj-actions">
-            <button className="button" disabled={sent === roundId || !seconds} onClick={() => move(baccarat ? 'draw' : 'hit')}>{baccarat ? 'Draw' : 'Hit'}</button>
-            <button className="button" disabled={sent === roundId || !seconds} onClick={() => move('stand')}>Stand</button>
+            <button className="button" disabled={isLocked || !seconds} onClick={() => move(baccarat ? 'draw' : 'hit')}>{baccarat ? 'Draw' : 'Hit'}</button>
+            <button className="button" disabled={isLocked || !seconds} onClick={() => move('stand')}>Stand</button>
           </div>}
         </section>
       ))}

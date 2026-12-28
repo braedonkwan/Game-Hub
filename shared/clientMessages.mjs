@@ -23,9 +23,9 @@ export const buildReadyMessage = (roundId) => encodeCommand('ready', { roundId }
 export const buildUsernameMessage = ({ username, resumeToken = '' }) => encodeCommand('set_username', { username, resumeToken });
 /** @param {import('./types.js').GameSettings} settings */
 export const buildStartGameMessage = (settings) => encodeCommand('start_game', { settings });
-/** @param {'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat' | 'liars_dice' | 'crash' | 'rps_royale' | 'in_between' | 'memory_royale' | 'colour_rush'} gameId */
+/** @param {import('./games.mjs').GameId} gameId */
 export const buildGameSelectMessage = (gameId) => encodeCommand('select_game', { gameId });
-/** @param {'spotify' | 'trivia' | 'colours' | 'mines' | 'blackjack' | 'baccarat' | 'liars_dice' | 'crash' | 'rps_royale' | 'in_between' | 'memory_royale' | 'colour_rush'} [gameId] */
+/** @param {import('./games.mjs').GameId} [gameId] */
 export const buildVoteMessage = gameId => encodeCommand('vote_game', gameId ? { gameId } : {});
 /** @param {string} optionId @param {string} roundId */
 export const buildTriviaAnswerMessage = (optionId, roundId) =>

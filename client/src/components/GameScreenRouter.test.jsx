@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import GameScreenRouter from './GameScreenRouter';
 import { GAME_STATES } from '../utils/gameState';
 
@@ -25,8 +25,6 @@ const baseProps = {
     listData: [],
     playlistError: null,
     playlistSetupConfig: null,
-    isTriviaSetup: false,
-    isTriviaQuestion: false,
     usernameError: null,
     scoreboardPayload: null,
     scoreboardData: null,
@@ -39,6 +37,19 @@ describe('GameScreenRouter', () => {
     render(<GameScreenRouter {...baseProps} gameState={GAME_STATES.SET_USERNAME} />);
 
     expect(screen.getByText('Enter your name')).toBeTruthy();
+  });
+
+  test('shows why a lobby action was rejected', () => {
+    render(
+      <GameScreenRouter
+        {...baseProps}
+        gameState={GAME_STATES.LOBBY}
+        room={{ mode: 'earn', running: false }}
+        actionRejection={{ type: 'protocol_error', message: 'Everyone must confirm a starting balance.' }}
+      />
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe('Everyone must confirm a starting balance.');
   });
 
   test('routes game selection with available games', () => {
@@ -65,6 +76,7 @@ describe('GameScreenRouter', () => {
         screenData={{
           ...baseProps.screenData,
           scoreboardPayload: {
+            roundId: 'second-round',
             round: 2,
             total: 5,
             roundResult: { answer: 'Mercury' },
@@ -89,6 +101,8 @@ describe('GameScreenRouter', () => {
     expect(screen.getByText('0.7s')).toBeTruthy();
     expect(screen.getByText('Fastest')).toBeTruthy();
     expect(screen.getByText('2 streak')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+    expect(actions.sendReady).toHaveBeenLastCalledWith('second-round');
   });
 
   test('routes Colours betting payloads', () => {
@@ -108,10 +122,6 @@ describe('GameScreenRouter', () => {
         {...baseProps}
         gameState={GAME_STATES.SELECT_ANSWER}
         gameData={coloursRound}
-        screenData={{
-          ...baseProps.screenData,
-          isColoursRound: true,
-        }}
       />
     );
     expect(screen.getByText('Colours')).toBeTruthy();

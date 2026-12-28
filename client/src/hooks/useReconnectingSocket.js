@@ -51,14 +51,11 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
     /** @param {string} payload */
     (payload) => {
       const socket = socketRef.current;
-      if (!socket || !isSocketOpen(socket)) {
-        setConnectionStatus(getInitialConnectionStatus(url));
-        return false;
-      }
+      if (!socket || !isSocketOpen(socket)) return false;
       socket.send(payload);
       return true;
     },
-    [url]
+    []
   );
 
   useEffect(() => {
@@ -66,6 +63,20 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
       setIsConnected(false);
       setConnectionStatus(getInitialConnectionStatus(url));
       setReconnectDelayMs(0);
+    };
+
+    const scheduleReconnect = () => {
+      if (!shouldReconnectRef.current) return;
+      if (!canUseNetwork()) {
+        setConnectionStatus('offline');
+        setReconnectDelayMs(0);
+        return;
+      }
+      const delay = reconnectDelayRef.current;
+      setConnectionStatus('reconnecting');
+      setReconnectDelayMs(delay);
+      reconnectDelayRef.current = getNextReconnectDelay(delay);
+      reconnectTimeoutRef.current = setTimeout(connect, delay);
     };
 
     const connect = () => {
@@ -84,7 +95,13 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
         status === 'reconnecting' ? status : 'connecting'
       );
       const socketId = ++socketIdRef.current;
-      const socket = new WebSocket(url);
+      let socket;
+      try {
+        socket = new WebSocket(url);
+      } catch {
+        scheduleReconnect();
+        return;
+      }
       socketRef.current = socket;
       const isCurrent = () =>
         socketRef.current === socket && socketIdRef.current === socketId;
@@ -123,22 +140,12 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
         clearTimer(connectTimeoutRef);
         setIsConnected(false);
         socketRef.current = null;
-        if (!shouldReconnectRef.current) return;
-        if (!canUseNetwork()) {
-          setConnectionStatus('offline');
-          setReconnectDelayMs(0);
-          return;
-        }
-        const delay = reconnectDelayRef.current;
-        setConnectionStatus('reconnecting');
-        setReconnectDelayMs(delay);
-        reconnectDelayRef.current = getNextReconnectDelay(delay);
-        reconnectTimeoutRef.current = setTimeout(connect, delay);
+        scheduleReconnect();
       };
     };
 
     const retryNow = () => {
-      if (!url || !shouldReconnectRef.current || !canUseNetwork()) return;
+      if (!url || !shouldReconnectRef.current || !canUseNetwork() || isSocketActive(socketRef.current)) return;
       clearTimer(reconnectTimeoutRef);
       reconnectDelayRef.current = INITIAL_RECONNECT_DELAY;
       setReconnectDelayMs(0);
@@ -169,6 +176,7 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
     };
 
     shouldReconnectRef.current = true;
+    setIsConnected(false);
     connect();
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('online', handleOnline);
@@ -183,8 +191,9 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('beforeunload', handleBeforeUnload);
-      socketRef.current?.close();
+      const socket = socketRef.current;
       socketRef.current = null;
+      closeActiveSocket(socket, 1000, 'Connection disposed');
     };
   }, [connectVersion, onMessageRef, onOpenRef, url]);
 
@@ -193,11 +202,12 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
     clearTimer(connectTimeoutRef);
     shouldReconnectRef.current = true;
     reconnectDelayRef.current = INITIAL_RECONNECT_DELAY;
+    setIsConnected(false);
     setReconnectDelayMs(0);
     setConnectionStatus(getInitialConnectionStatus(url));
-    if (closeActiveSocket(socketRef.current, 1000, 'Manual reconnect')) {
-      socketRef.current = null;
-    }
+    const socket = socketRef.current;
+    socketRef.current = null;
+    closeActiveSocket(socket, 1000, 'Manual reconnect');
     setConnectVersion((version) => version + 1);
   }, [url]);
 

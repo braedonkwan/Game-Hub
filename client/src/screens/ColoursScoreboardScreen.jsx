@@ -4,7 +4,8 @@ import Screen from '../components/Screen';
 import ScoreboardReady from '../components/ScoreboardReady';
 import { COLOURS_GROSS_PAYOUT_MULTIPLIER } from '../../../shared/protocol.mjs';
 import { getColoursBetTotals } from '../../../shared/coloursBet.mjs';
-import { buildColoursScoreRows, COLOUR_LABELS, formatCurrency } from '../utils/colours';
+import { buildColoursScoreRows, COLOUR_LABELS } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
 
 const BetReveal = ({ bet, colour, bettor }) => {
   if (bet === undefined) return null;

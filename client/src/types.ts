@@ -6,4 +6,4 @@ export interface SocketCallbacks {
     onMessage?: (message: ServerMessage) => void;
     onOpen?: (socket: WebSocket) => void;
 }
-export type GameData = Exclude<ServerMessage, { type: 'state' | 'session' | 'player_list' }> & { error?: string };
+export type GameData = Exclude<ServerMessage, { type: 'state' | 'session' | 'player_list' | 'protocol_error' }>;

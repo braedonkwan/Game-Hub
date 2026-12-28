@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { formatCurrency } from '../utils/colours';
+import { formatCurrency } from '../utils/currency';
+import { GAME_NAMES } from '../../../shared/games.mjs';
 import './SessionStandings.css';
 
-const games = { memory_royale: 'Memory Royale', colour_rush: 'Colour Rush', liars_dice: "Liar's Dice", crash: 'Crash', rps_royale: 'Rock Paper Scissors Royale',
-  in_between: 'In Between', baccarat: 'Baccarat', blackjack: 'Blackjack', mines: 'Mines', colours: 'Colours', trivia: 'Trivia', spotify: 'Guess the Song' };
+// Any new game appears here automatically. Only the longer names need a short label.
+const games = { ...GAME_NAMES, spotify: 'Guess the Song', trivia: 'Trivia' };
 const key = name => name?.toLowerCase();
 const total = row => row.balanceCents + row.committedCents;
 
