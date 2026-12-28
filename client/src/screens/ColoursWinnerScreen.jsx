@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import ColoursScoreboardTable from '../components/ColoursScoreboardTable';
 import Fireworks from '../components/Fireworks';
 import Screen from '../components/Screen';
-import ColourChips from '../components/ColourChips';
+import Podium from '../components/Podium';
 import { buildColoursScoreRows } from '../utils/colours';
 import { formatCurrency } from '../utils/currency';
 
@@ -32,7 +32,7 @@ const ColoursWinnerScreen = ({ payload, currentUsername }) => {
     <>
       {winner ? <Fireworks /> : null}
       <Screen containerClassName="winner-screen">
-        <ColourChips />
+        {winner ? <Podium rows={rows} /> : null}
         <div className="text-container">{announcement}</div>
         <div className="scoreboard winner-board">
           <div className="title">Final balances</div>

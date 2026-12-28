@@ -110,6 +110,8 @@ async function key(keyValue, code, virtualKey, modifiers = 0) {
 }
 async function capture(screen, size) {
     await viewport(size);
+    // Measure where one-shot entrance animations land, not a frame along the way.
+    await evaluate('document.getAnimations().forEach(motion => { if (Number.isFinite(motion.effect?.getComputedTiming().endTime)) motion.finish(); })');
     const layout = await evaluate(`(() => {
       const visible = element => { const r = element.getBoundingClientRect(); return r.width && r.height && getComputedStyle(element).visibility !== 'hidden'; };
       const controls = [...document.querySelectorAll('button,input,select')].filter(visible);

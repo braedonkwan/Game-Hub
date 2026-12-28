@@ -1,4 +1,5 @@
 import React from 'react';
+import PlayerCritter from './PlayerCritter';
 import { formatCurrency } from '../utils/currency';
 import { buildPlayerListView, getPlayerListSummary } from '../utils/playerList';
 
@@ -29,7 +30,7 @@ const PlayerList = ({
                   player.isLeader ? ' player-chip--leader' : ''
                 }${player.isOffline ? ' player-chip--offline' : ''}`}
               >
-                <span className="player-avatar" aria-hidden="true">{player.displayName.slice(0, 1).toUpperCase()}</span>
+                <PlayerCritter name={player.displayName} className="player-avatar" />
                 {isLocked?.(player) ? <span className="player-check" aria-hidden="true">✓</span> : null}
                 <span className="player-name">{player.displayName}</span>
                 {player.isCurrentPlayer ? (

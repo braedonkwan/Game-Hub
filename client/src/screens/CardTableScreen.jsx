@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Screen from '../components/Screen';
+import PlayerCritter from '../components/PlayerCritter';
 import GameArtwork from '../components/GameArtwork';
 import BuyIn, { useBuyIn } from '../components/BuyIn';
 import useServerClock from '../hooks/useServerClock';
@@ -94,7 +95,8 @@ export function CardTableRound({ data, actions, username, canMove, leader }) {
       </section>
       {[...hands].sort((a, b) => Number(mine(b)) - Number(mine(a))).map(h => (
         <section className={'bj-seat' + (h.winner || h.username === current ? ' active' : '')} key={h.username}>
-          <div><strong>{h.username}{mine(h) && ' (you)'}{h.total !== null && ' · ' + h.total}</strong>
+          <PlayerCritter name={h.username} />
+          <div className="bj-player"><strong>{h.username}{mine(h) && ' (you)'}{h.total !== null && ' · ' + h.total}</strong>
             <div>{h.result || (h.username === current ? 'Playing' : 'Waiting')}
               {h.payoutCents > 0 && ' · Paid ' + formatCurrency(h.payoutCents)}</div>
           </div>

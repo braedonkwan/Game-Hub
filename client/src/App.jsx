@@ -35,7 +35,6 @@ const App = () => {
   return (
     <main className={`app-shell theme-${backgroundTheme}`}>
       <GameBackground theme={backgroundTheme} />
-      <div className="bg-particles" aria-hidden="true" />
       <AppHeader room={room} players={players}
         activeTurn={gameState === GAME_STATES.SELECT_ANSWER ? gameData?.roundId : null}
         isConnected={isConnected} currentUsername={currentUsername} balanceCents={me?.balanceCents}

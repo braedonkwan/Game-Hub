@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import SessionStandings from '../components/SessionStandings';
+import PlayerCritter from '../components/PlayerCritter';
 import Screen from '../components/Screen';
 import { formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/currency';
 import { copyRoomUrl, getRoomUrl } from '../utils/shareRoom';
@@ -72,6 +73,7 @@ export default function RoomScreen({ room, players, me, actions, connected, fini
         <ol>
           {active.map(p => (
             <li key={p.username}>
+              <PlayerCritter name={p.username} />
               <span>{p.username}
                 {p.username === me?.username && ' (you)'}{p.isLeader && <small>Leader</small>}
               </span>

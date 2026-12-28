@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import OptionCard from '../components/OptionCard';
+import GameCard from '../components/GameCard';
 import PlayerList from '../components/PlayerList';
 import Screen from '../components/Screen';
 import ControlHint from '../components/ControlHint';
@@ -80,18 +80,10 @@ const GameSelectScreen = ({ games, survival, voting = false, onSelect, players =
                   const isSelected = voting ? myVote === game.id : hasSelected && selectedGameId === game.id;
                   const count = votes.filter(player => player.vote === game.id).length;
                   return (
-                    <OptionCard
+                    <GameCard
                       key={game.id}
-                      gameId={game.id}
-                      title={game.name}
-                      description={game.description}
-                      eyebrow={game.eyebrow}
-                      voting={voting}
-                      meta={count ? { ...game.meta, votes: count + (count === 1 ? ' vote' : ' votes') + (voting && isSelected ? ' · Yours' : '') } : game.meta}
-                      highlights={game.highlights}
-                      status={
-                        game.available === false ? game.unavailableReason : null
-                      }
+                      game={game}
+                      votes={count ? count + (count === 1 ? ' vote' : ' votes') + (voting && isSelected ? ' · Yours' : '') : ''}
                       selected={isSelected}
                       onClick={() => handleSelect(game.id)}
                       disabled={hasSelected || game.available === false}

@@ -1,146 +1,194 @@
 import React from 'react';
 
+const INK = '#170d33';
+const CREAM = '#fff4dc';
+const line = { stroke: INK, strokeWidth: 5, strokeLinejoin: 'round', strokeLinecap: 'round' };
+const display = { fontFamily: "'Bowlby One', 'Arial Black', sans-serif", textAnchor: 'middle' };
+
+const suits = {
+  spade: 'M0-20C7-10 20-4 20 7C20 17 8 19 3 12L7 22H-7L-3 12C-8 19-20 17-20 7C-20-4-7-10 0-20Z',
+  heart: 'M0 20C-8 11-21 3-21-8C-21-21-5-22 0-10C5-22 21-21 21-8C21 3 8 11 0 20Z',
+};
+
+const Card = ({ x, y, turn = 0, rank, suit, red, fill = CREAM }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn})`}>
+    <rect x="-36" y="-51" width="72" height="102" rx="11" fill={fill} {...line} />
+    {suit ? (
+      <>
+        <text x="-20" y="-24" fontSize="23" fill={red ? '#e0314f' : INK} {...display}>{rank}</text>
+        <path d={suits[suit]} transform="translate(4 14) scale(1.15)" fill={red ? '#e0314f' : INK} />
+      </>
+    ) : (
+      <text y="17" fontSize="46" fill={red ? '#e0314f' : INK} {...display}>{rank}</text>
+    )}
+  </g>
+);
+
+const Die = ({ x, y, turn, pips, fill, shade }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn})`}>
+    <rect x="-37" y="-37" width="74" height="74" rx="17" fill={fill} {...line} />
+    <path d="M-34 20V22A12 12 0 0 0-22 34H22A12 12 0 0 0 34 22V14C20 27-14 29-34 20Z" fill={shade} />
+    {pips.map(([px, py]) => <circle key={`${px}${py}`} cx={px * 19} cy={py * 19} r="7.5" fill={INK} />)}
+  </g>
+);
+
+// Each object sits on a 240 by 160 stage so it can fill a poster or a setup header.
 const artwork = {
   spotify: (
     <>
-      <circle cx="133" cy="78" r="58" className="art-record" />
-      <circle cx="133" cy="78" r="43" className="art-record-groove" />
-      <circle cx="133" cy="78" r="30" className="art-record-groove" />
-      <circle cx="133" cy="78" r="17" fill="currentColor" />
-      <circle cx="133" cy="78" r="5" className="art-record-hole" />
-      <rect x="39" y="65" width="9" height="35" rx="4.5" fill="currentColor" />
-      <rect x="54" y="48" width="9" height="69" rx="4.5" fill="currentColor" />
-      <rect x="69" y="36" width="9" height="93" rx="4.5" fill="currentColor" />
-      <rect x="84" y="57" width="9" height="50" rx="4.5" fill="currentColor" />
-      <path d="m181 25 14-8m-3 31 15 2" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="120" cy="80" r="73" fill="#2a1a5e" {...line} />
+      {[60, 49, 38].map(r => <circle key={r} cx="120" cy="80" r={r} stroke="#5b3fb8" strokeWidth="3" />)}
+      <path d="M77 37A61 61 0 0 1 106 20L111 42A39 39 0 0 0 93 53ZM163 123A61 61 0 0 1 134 140L129 118A39 39 0 0 0 147 107Z" fill="#a992ff" opacity=".75" />
+      <circle cx="120" cy="80" r="27" fill="#ff5fa8" {...line} />
+      <path d="M97 87A24 24 0 0 0 143 87Z" fill="#ffc53d" />
+      <circle cx="120" cy="80" r="6" fill={INK} />
+      <g className="art-arm">
+        <path d="M204 18V67L163 101" stroke={INK} strokeWidth="15" strokeLinejoin="round" strokeLinecap="round" />
+        <path d="M204 18V67L163 101" stroke={CREAM} strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx="204" cy="18" r="11" fill="#ffc53d" {...line} />
+        <rect x="149" y="92" width="25" height="17" rx="5" transform="rotate(-40 161 100)" fill="#ffc53d" {...line} />
+      </g>
     </>
   ),
   trivia: (
-    <>
-      <rect x="43" y="34" width="143" height="101" rx="24" className="art-trivia-shadow" transform="rotate(-9 43 34)" />
-      <path d="M63 29h113a18 18 0 0 1 18 18v65a18 18 0 0 1-18 18h-53l-26 18v-18H63a18 18 0 0 1-18-18V47a18 18 0 0 1 18-18Z" fill="currentColor" />
-      <path d="M107 66c0-19 30-20 30-1 0 13-17 13-17 25" className="art-trivia-ink" strokeWidth="9" strokeLinecap="round" />
-      <circle cx="120" cy="107" r="5" className="art-trivia-dot" />
-      <path d="m197 19 3 8 9 3-9 3-3 9-3-9-9-3 9-3 3-8Z" fill="currentColor" />
-      <circle cx="28" cy="98" r="5" fill="currentColor" />
-    </>
-  ),
-  liars_dice: (
-    <g transform="rotate(-14 120 80)">
-      <rect x="48" y="14" width="126" height="126" rx="25" fill="#ffc76b" />
-      <rect x="58" y="24" width="126" height="126" rx="25" fill="#fff3cc" />
-      {[[88,54],[154,54],[121,87],[88,120],[154,120]].map(([x,y]) =>
-        <circle key={x + '-' + y} cx={x} cy={y} r="12" fill="#492764" />)}
-    </g>
-  ),
-  crash: (
-    <g strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 134Q122 130 174 37" stroke="#6ffad4" strokeWidth="13"/>
-      <path d="M147 42L186 18L180 65Z" fill="#6ffad4" />
-      <path d="M183 80L193 115L205 98L219 138" stroke="#ff7790" strokeWidth="9"/>
-    </g>
-  ),
-  rps_royale: (
-    <g fontSize="61" fontFamily="Segoe UI Emoji, sans-serif" fill="#ffcc77" textAnchor="middle">
-      <text x="57" y="105">✊</text><text x="120" y="75">✋</text><text x="183" y="105">✌️</text>
-    </g>
-  ),
-  memory_royale: (
-    <g transform="rotate(-8 120 80)" textAnchor="middle" fontSize="46" fontWeight="900">
-      {['7','A','?'].map((symbol,i) => <g key={symbol} transform={'translate(' + (14 + i*73) + ' 36)'}>
-        <rect width="65" height="88" rx="14" fill={i === 2 ? '#ffc776' : '#e5dbff'} />
-        <text x="32" y="60" fill="#392460">{symbol}</text>
-      </g>)}
-    </g>
-  ),
-  colour_rush: (
-    <g transform="rotate(10 120 80)">
-      {['#ff717e','#65acff','#51e59e','#ffda58'].map((fill,i) =>
-        <rect key={fill} x={51 + i%2*73} y={11 + Math.floor(i/2)*73} width="65" height="65" rx="17" fill={fill} />)}
-      <path d="M113 68l14 62 12-18 23 22 11-12-22-21 20-9Z" fill="white" stroke="#172449" strokeWidth="5" strokeLinejoin="round"/>
-    </g>
-  ),
-  in_between: (
-    <g textAnchor="middle" fontSize="46" fontWeight="bold">
-      {['2','?','K'].map((rank, i) => <g key={rank} transform={'translate(' + (7 + i * 77) + ' ' + (i === 1 ? 15 : 37) + ')'}>
-        <rect width="70" height="103" rx="10" fill={i === 1 ? '#9874fa' : '#fff8eb'} />
-        <text x="35" y="67" fill={['#b53050','#fff','#25234d'][i]}>{rank}</text>
-      </g>)}
-    </g>
-  ),
-  baccarat: (
-    <g transform="rotate(-12 120 80)">
-      <circle cx="120" cy="80" r="68" fill="#722047" stroke="#f8cb7f" strokeWidth="5" />
-      <circle cx="120" cy="80" r="58" stroke="#ffe0a1" strokeWidth="10" strokeDasharray="13 13" />
-      <circle cx="120" cy="80" r="46" fill="#481530" stroke="#ffc7d9" strokeWidth="2" />
-      <text x="120" y="106" fontFamily="Georgia,serif" fontSize="84" fontWeight="bold" textAnchor="middle" fill="#ffe0a1">9</text>
-    </g>
-  ),
-  blackjack: (
-    <>
-      {['♠', '♥'].map((suit, i) => (
-        <g key={suit} transform={i ? 'translate(114 14) rotate(13 40 60)' : 'translate(43 23) rotate(-14 40 60)'}>
-          <rect width="84" height="114" rx="10" fill="#fff9e9" stroke="#19364b" strokeWidth="3" />
-          <g fill={i ? '#c53255' : '#19364b'} fontWeight="bold">
-            <text x="8" y="25" fontSize="21">{i ? 'A' : 'K'}</text>
-            <text x="42" y="81" textAnchor="middle" fontSize="58">{suit}</text>
-          </g>
+    <g transform="rotate(-7 120 80)">
+      {[['#ff5fa8', 9], ['#8b5cff', 0]].map(([fill, shift]) => (
+        <g key={fill} transform={`translate(${shift} ${shift})`} fill={fill} {...line} strokeWidth="6">
+          <path d="M72 58C69 18 96 3 125 4C157 5 176 23 174 50C172 74 155 82 142 90V104H100V82C100 66 134 66 134 50C134 37 109 37 109 58Z" />
+          <circle cx="121" cy="134" r="20" />
         </g>
       ))}
-    </>
-  ),
-  mines: (
-    <g transform="rotate(-15 120 80)">
-      <path d="M120 49V35Q120 12 153 26" stroke="currentColor" strokeWidth="7" />
-      <path d="M168 5l4 14 15 5-15 4-4 15-5-15-15-4 15-5Z" fill="currentColor" />
-      <rect x="101" y="36" width="38" height="22" rx="6" fill="currentColor" />
-      <circle cx="120" cy="95" r="50" fill="currentColor" />
-      <path d="M87 89q3-17 20-23" stroke="#fff" strokeWidth="9" strokeLinecap="round" />
-      <path d="M107 116l28-28m-28 0 28 28" stroke="#131539" strokeWidth="10" strokeLinecap="round" />
+      <path d="M87 45C88 26 102 17 120 16" stroke="#d9c7ff" strokeWidth="8" strokeLinecap="round" />
+      <path d="M111 129A11 11 0 0 1 119 122" stroke="#d9c7ff" strokeWidth="6" strokeLinecap="round" />
     </g>
   ),
   colours: (
-    <g transform="translate(120 80) rotate(-12) translate(-120 -80)">
-      {[1, .8, .6, .6, .8, 1].map((opacity, i) => (
-        <rect key={i} x={53 + (i % 3) * 46} y={34 + Math.floor(i / 3) * 47} width="38" height="38" rx="11" fill="currentColor" opacity={opacity} />
+    <g transform="rotate(-10 120 80)">
+      <circle cx="120" cy="87" r="70" fill={INK} />
+      <circle cx="120" cy="80" r="70" fill={CREAM} {...line} />
+      {['#ff5d5d', '#ff8a3c', '#ffc53d', '#2ee6a6', '#38b6ff', '#8b5cff'].map((fill, i) => (
+        <path key={fill} d="M120 80L87.5 23.7A65 65 0 0 1 152.5 23.7Z" transform={`rotate(${i * 60} 120 80)`} fill={fill} />
       ))}
-      <circle cx="180" cy="111" r="24" className="art-chip" />
-      <circle cx="180" cy="111" r="16" stroke="currentColor" strokeWidth="2" strokeDasharray="4 4" />
-      <path d="m178 103 5 8-5 8-5-8 5-8Z" fill="currentColor" />
+      {[0, 60, 120, 180, 240, 300].map(turn => (
+        <rect key={turn} x="113" y="12" width="14" height="19" rx="3" transform={`rotate(${turn + 30} 120 80)`} fill={CREAM} />
+      ))}
+      <circle cx="120" cy="80" r="31" fill={CREAM} {...line} />
+      <path d="M120 58l6.5 14.5 15.5 1.6-11.7 10.3 3.4 15.3-13.7-8-13.7 8 3.4-15.3L98 74.1l15.5-1.6Z" fill={INK} />
     </g>
   ),
-  hub: (
+  mines: (
     <>
-      <defs>
-        <linearGradient id="pad-shell" x2=".35" y2="1">
-          <stop stopColor="#fff" /><stop offset=".55" stopColor="#ddd8ff" /><stop offset="1" stopColor="#9890ff" />
-        </linearGradient>
-      </defs>
-      <ellipse cx="119" cy="84" rx="116" ry="35" transform="rotate(13 119 84)" stroke="#bb92ff" strokeWidth="1.6" />
-      <g transform="rotate(-12 120 80)">
-        <path id="pad-edge" d="M51 65Q57 28 89 34Q121 40 151 34Q184 29 190 66L201 116Q203 146 179 141Q170 140 149 114H91Q72 141 60 141Q34 144 40 113Z" fill="#7255de" stroke="#26164e" strokeWidth="4" />
-        <use href="#pad-edge" y="-9" style={{ filter: 'brightness(1.1)' }} />
-        <path d="M51 56Q57 19 89 25Q121 31 151 25Q184 20 190 57L201 107Q203 137 179 132Q170 131 149 105H91Q72 132 60 132Q34 135 40 104Z" fill="url(#pad-shell)" stroke="#fff" strokeWidth="2" />
-        <circle cx="83" cy="64" r="24" fill="#9188e4" />
-        <path d="M83 50v28M69 64h28" stroke="#23194a" strokeWidth="12" strokeLinecap="round" />
-        <rect x="111" y="45" width="18" height="6" rx="3" fill="#6446c2" />
-        {['#9873ff','#d4c1ff','#7751eb','#b397ff'].map((fill,i) => (
-          <g key={fill} transform={`translate(${[157,171,157,143][i]} ${[49,63,77,63][i]})`}>
-            <circle r="9" cy="2" fill="#322565" /><circle r="8" fill={fill} /><circle r="2" cx="-2" cy="-3" fill="#fff9" />
-          </g>
-        ))}
-        {[106,134].map(x => <g key={x}><circle cx={x} cy="91" r="12" fill="#6c5eb8" /><circle cx={x} cy="88" r="10" fill="#2d225c" /></g>)}
+      {[0, 45, 90, 135].map(turn => (
+        <path key={turn} d="M120 17V159" transform={`rotate(${turn + 12} 120 88)`} stroke={INK} strokeWidth="19" strokeLinecap="round" />
+      ))}
+      <path d="M139 40C145 18 160 14 176 23" stroke={INK} strokeWidth="13" strokeLinecap="round" />
+      <path d="M139 40C145 18 160 14 176 23" stroke={CREAM} strokeWidth="5" strokeLinecap="round" />
+      <circle cx="120" cy="88" r="54" fill="#3b2a80" {...line} />
+      <path d="M71 102A51 51 0 0 0 169 102C151 125 96 128 71 102Z" fill="#241654" />
+      <path d="M83 77C86 63 95 55 106 52" stroke="#a992ff" strokeWidth="9" strokeLinecap="round" />
+      <path d="M103 81l14 14m0-14-14 14M130 81l14 14m0-14-14 14" stroke="#ff5d5d" strokeWidth="6.5" strokeLinecap="round" />
+      <path d="M107 114Q123 104 139 114" stroke="#ff5d5d" strokeWidth="6" strokeLinecap="round" />
+      <g className="art-spark">
+        <path d="M182 2l6 13 14-5-5 14 13 6-13 6 5 14-14-5-6 13-6-13-14 5 5-14-13-6 13-6-5-14 14 5Z" fill="#ffc53d" {...line} strokeWidth="4" />
+        <circle cx="182" cy="30" r="8" fill="#fff" />
       </g>
-      <path d="M31 19v22M20 30h22M211 121v16M203 129h16" stroke="#eee6ff" strokeWidth="5" strokeLinecap="round" />
-      <path d="M197 2l4 12 12 4-12 4-4 12-4-12-12-4 12-4Z" fill="#d2bdff" />
-      <circle cx="18" cy="98" r="6" stroke="#ac88ff" strokeWidth="4" />
+    </>
+  ),
+  blackjack: (
+    <>
+      <Card x={86} y={84} turn={-15} rank="A" suit="spade" />
+      <Card x={150} y={80} turn={11} rank="J" suit="heart" red />
+    </>
+  ),
+  baccarat: (
+    <>
+      <ellipse cx="120" cy="138" rx="66" ry="15" fill={INK} opacity=".35" />
+      <g transform="rotate(-9 120 78)">
+        <circle cx="120" cy="86" r="66" fill="#a86407" {...line} />
+        <circle cx="120" cy="77" r="66" fill="#ffc53d" {...line} />
+        {[0, 45, 90, 135, 180, 225, 270, 315].map(turn => (
+          <rect key={turn} x="111" y="14" width="18" height="15" rx="2" transform={`rotate(${turn} 120 77)`} fill="#d3223f" />
+        ))}
+        <circle cx="120" cy="77" r="46" fill={CREAM} {...line} />
+        <text x="120" y="102" fontSize="70" fill="#d3223f" {...display}>9</text>
+      </g>
+    </>
+  ),
+  liars_dice: (
+    <>
+      <Die x={78} y={91} turn={-15} fill={CREAM} shade="#ecc9a1" pips={[[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]} />
+      <Die x={162} y={74} turn={13} fill="#ff5d5d" shade="#c92f55" pips={[[-1, -1], [0, 0], [1, 1]]} />
+    </>
+  ),
+  crash: (
+    <>
+      <path d="M14 142C70 143 112 122 138 88" stroke={INK} strokeWidth="20" strokeLinecap="round" />
+      <path d="M14 142C70 143 112 122 138 88" stroke="#ffc53d" strokeWidth="10" strokeLinecap="round" />
+      <g transform="translate(163 61) rotate(43)">
+        <path className="art-flame" d="M-17 39Q-19 64 0 82Q19 64 17 39Z" fill="#ff8a3c" {...line} />
+        <path d="M-8 40Q-8 54 0 62Q8 54 8 40Z" fill="#fff0a8" />
+        <path d="M-23 10L-43 32V48L-20 38ZM23 10L43 32V48L20 38Z" fill="#ff5d5d" {...line} />
+        <path d="M0-57C23-37 29-9 22 40H-22C-29-9-23-37 0-57Z" fill={CREAM} {...line} />
+        <path d="M0-57C12-47 19-35 23-20H-23C-19-35-12-47 0-57Z" fill="#ff5d5d" {...line} />
+        <circle cy="3" r="12" fill="#38b6ff" {...line} />
+      </g>
+    </>
+  ),
+  rps_royale: (
+    <>
+      <path d="M22 106L31 72L61 56L93 69L101 101L83 128L43 131Z" fill="#a992ff" {...line} />
+      <path d="M31 72L61 56L93 69L65 84Z" fill="#d9c7ff" />
+      <path d="M65 84L83 128L43 131L24 107Z" fill="#7f62e0" />
+      <g transform="rotate(9 128 52)">
+        <path d="M96 10H143L163 30V97H96Z" fill={CREAM} {...line} />
+        <path d="M143 10V30H163Z" fill="#ffc53d" {...line} />
+        <path d="M109 46H149M109 61H149M109 76H134" stroke="#38b6ff" strokeWidth="5" strokeLinecap="round" />
+      </g>
+      <g transform="translate(183 95) rotate(24)">
+        <path d="M-8 12L15-60L4-64L-15 6ZM8 12L-15-60L-4-64L15 6Z" fill="#eef4ff" {...line} />
+        <circle cx="-16" cy="27" r="14" fill="none" stroke={INK} strokeWidth="18" />
+        <circle cx="16" cy="27" r="14" fill="none" stroke={INK} strokeWidth="18" />
+        <circle cx="-16" cy="27" r="14" fill="none" stroke="#ff5d5d" strokeWidth="9" />
+        <circle cx="16" cy="27" r="14" fill="none" stroke="#ff5d5d" strokeWidth="9" />
+        <circle r="5" fill={INK} />
+      </g>
+    </>
+  ),
+  memory_royale: (
+    <>
+      <Card x={62} y={98} turn={-13} rank="7" fill="#ffc53d" />
+      <Card x={178} y={98} turn={13} rank="K" fill="#2ee6a6" />
+      <Card x={120} y={92} rank="?" />
+      <path d="M82 45L77 8L100 25L120 1L140 25L163 8L158 45Z" fill="#ffc53d" {...line} />
+      <path d="M85 37H155" stroke="#ff5fa8" strokeWidth="7" />
+    </>
+  ),
+  colour_rush: (
+    <>
+      <g transform="rotate(-8 120 80)">
+        {['#ff5d5d', '#38b6ff', '#2ee6a6', '#ffc53d'].map((fill, i) => (
+          <rect key={fill} x={49 + (i % 2) * 74} y={9 + Math.floor(i / 2) * 74} width="68" height="68" rx="16" fill={fill} {...line} />
+        ))}
+      </g>
+      <path d="M137 5L79 90H112L98 157L165 65H128Z" fill={CREAM} {...line} strokeWidth="6" />
+    </>
+  ),
+  in_between: (
+    <>
+      <Card x={49} y={88} turn={-7} rank="2" red />
+      <Card x={191} y={88} turn={7} rank="K" />
+      <g transform="translate(120 72)">
+        <rect x="-41" y="-59" width="82" height="118" rx="13" fill="#8b5cff" {...line} />
+        <rect x="-30" y="-48" width="60" height="96" rx="7" stroke="#d9c7ff" strokeWidth="4" strokeDasharray="7 7" />
+        <text y="22" fontSize="58" fill="#ffc53d" {...display}>?</text>
+      </g>
     </>
   ),
 };
 
-const GameArtwork = ({ game = 'hub', className = '' }) => (
+const GameArtwork = ({ game, className = '' }) => (
   <span className={`game-artwork game-artwork--${game} ${className}`.trim()} aria-hidden="true">
-    <svg viewBox="0 0 240 160" fill="none">{artwork[game] ?? artwork.hub}</svg>
+    <svg viewBox="0 0 240 160" fill="none">{artwork[game]}</svg>
   </span>
 );
 

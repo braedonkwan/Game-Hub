@@ -1,5 +1,6 @@
 import React from 'react';
 import BuyIn, { useBuyIn } from '../components/BuyIn';
+import PlayerCritter from '../components/PlayerCritter';
 import Screen from '../components/Screen';
 import GameArtwork from '../components/GameArtwork';
 import useServerClock from '../hooks/useServerClock';
@@ -129,6 +130,7 @@ export function MinesRound({ data, username, canPick, onPick, onPass, replayActi
         <ol>
           {balances.map(({ username: name, balanceCents, winningsCents, passUsed }) => (
             <li key={name} aria-current={current === name ? 'step' : undefined}>
+              <PlayerCritter name={name} />
               <span>
                 {name}{isMe(name) && ' (you)'}
                 {current === name && ' \u00b7 Picking'}

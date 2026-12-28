@@ -1,4 +1,5 @@
 import React from 'react';
+import PlayerCritter from '../../components/PlayerCritter';
 import Screen from '../../components/Screen';
 import useServerClock from '../../hooks/useServerClock';
 import { formatCurrency } from '../../utils/currency';
@@ -66,6 +67,7 @@ export function PartyRound({ data, actions, username, canMove, leader, done }) {
       {!self?.active ? 'Spectating' : crash ? 'Cashed out at ' + exitTime(self.score) : 'Choice locked · Waiting for the table'}
     </small>}
     <ul>{players.map(p => <li key={p.username} className={p.winner || p.username === current ? 'featured' : ''}>
+      <PlayerCritter name={p.username} />
       <b>{p.username}{mine(p) && ' (you)'}</b>
       <span>{playerStatus(p, gameId, show, current)}{p.payoutCents > 0 && ' · Paid ' + formatCurrency(p.payoutCents)}</span>
       {show && p.dice.length > 0 && <Dice dice={p.dice} />}

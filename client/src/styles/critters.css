@@ -1,0 +1,64 @@
+/* Every name grows its own sprite, so players are easy to spot in any list. */
+.critter {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--critter) 26%, #120a30);
+    color: var(--critter);
+}
+.critter svg { display: block; width: 82%; }
+
+.app-shell .player-avatar { background: color-mix(in srgb, var(--critter) 26%, #120a30); color: var(--critter); }
+
+.scoreboard-table .critter { width: 32px; height: 32px; }
+@media (max-width: 520px) {
+    .scoreboard-table .critter { width: 24px; height: 24px; border-radius: 7px; }
+}
+
+.podium {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 6px;
+    width: min(100%, 460px);
+}
+.podium-place {
+    --place: #c9c4e6;
+    --rise: 46px;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 112px;
+    display: grid;
+    justify-items: center;
+}
+.podium-place--1 { --place: #ffc53d; --rise: 84px; }
+.podium-place--3 { --place: #ff9a4d; --rise: 26px; }
+.podium-place > span:last-child {
+    width: 100%;
+    height: var(--rise);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 9px 9px 0 0;
+    background: var(--place);
+    box-shadow: inset 0 5px #ffffff73;
+    color: #170d33;
+    font: 400 clamp(1rem, 4vw, 1.7rem)/1 var(--display);
+    animation: podium-rise .55s cubic-bezier(.2, .9, .3, 1.15) backwards;
+}
+.podium .critter { width: min(100%, 60px); height: auto; aspect-ratio: 1; background: none; animation: critter-hop .5s ease-in-out .6s infinite alternate; }
+.podium-place--1 .critter { width: min(100%, 84px); }
+.podium-place:not(.podium-place--1) .critter { animation: none; }
+@keyframes podium-rise { from { height: 0; } }
+@keyframes critter-hop { to { transform: translateY(-9px); } }
+
+@media (max-height: 880px) {
+    .podium-place { --rise: 30px; }
+    .podium-place--1 { --rise: 54px; }
+    .podium-place--3 { --rise: 18px; }
+    .podium .critter { width: min(100%, 44px); }
+    .podium-place--1 .critter { width: min(100%, 60px); }
+}

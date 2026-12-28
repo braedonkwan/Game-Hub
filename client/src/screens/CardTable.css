@@ -1,33 +1,35 @@
 .theme-blackjack {
-    --accent: #75efc2;
-    --secondary: #ffe1a1;
-    --light: #167761;
+    --accent: #ffc53d;
+    --secondary: #2ee6a6;
+    --light: #0b9a63;
     --glow: #106457;
-    --panel: #0d2529;
-    --line: #32605a;
-    --muted: #b4dcd6;
+    --panel: #0b3b33;
+    --well: #062824;
+    --line: #1d6d5b;
+    --edge: #031613;
+    --muted: #b9e3d6;
 }
 .theme-baccarat {
-    --accent: #ffcf83;
-    --secondary: #ff9ab8;
-    --light: #983855;
+    --accent: #ffc53d;
+    --secondary: #ff7ab8;
+    --light: #c81f4b;
     --glow: #792349;
-    --panel: #301629;
-    --line: #80475b;
-    --muted: #f4cad6;
+    --panel: #4b0f2c;
+    --well: #330820;
+    --line: #8a2a50;
+    --edge: #1c0411;
+    --muted: #f6cbd8;
 }
-.theme-baccarat .bj-felt { background: radial-gradient(ellipse at top, #8b3554, #51142e); }
-.theme-baccarat .bj-seat.active { background: #591c38; }
-.theme-baccarat .bj-cards .bj-back { background: repeating-linear-gradient(45deg,#742143 0 4px,#b34a61 4px 6px); }
-.theme-baccarat .bj-settings :is(input, select) { background: #301629; }
+.theme-baccarat .bj-felt { background: #a31b42; }
+.theme-baccarat .bj-cards .bj-back { background: repeating-conic-gradient(#ff5d5d 0 25%, #a31b42 0 50%) 0 0 / 12px 12px; }
 :is(.theme-baccarat, .theme-blackjack) .bj {
-    max-width: 540px;
+    max-width: 600px;
     padding: clamp(14px, 4vw, 26px);
     gap: 14px;
     text-align: center;
     overflow-wrap: anywhere;
 }
-.bj .game-artwork { width: 140px; height: 90px; }
+.bj .game-artwork { width: 190px; height: 122px; }
 .bj h1, .bj p { margin: 0; }
 .bj small { line-height: 1.5; color: var(--muted); }
 .bj-settings, .bj-actions {
@@ -39,27 +41,34 @@
 .bj-settings label { display: flex; flex-direction: column; justify-content: end; gap: 8px; }
 .bj-settings :is(input, select) {
     width: 100%; height: 46px; border-radius: 10px; font: inherit; font-weight: 700;
-    color: white; border: 1px solid var(--line); text-align: center; background: #092126;
+    color: white; border: 1px solid var(--line); text-align: center; background: var(--well);
 }
 .bj-rules, .bj-seat, .bj-felt {
-    width: 100%; border: 1px solid var(--line); background: #071a20ba;
+    width: 100%; border: 2px solid transparent; background: var(--well);
     border-radius: 16px; padding: 14px; line-height: 1.45;
 }
 .bj-rules, .bj-seat { text-align: left; }
 .bj-rules p { margin-top: .6em; }
-.bj-felt { background: radial-gradient(ellipse at top, #14674f, #092f30); color: #ffdf9b; }
-.bj-seat { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.bj-seat.active { border-color: var(--accent); background: #104039; }
+.bj-felt { background: #0b7a52; color: #fff4dc; }
+.bj-felt strong { display: block; font: 400 1.25rem/1.25 var(--display); }
+.bj-seat { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bj-seat .critter { width: 40px; height: 40px; }
+.bj-player { flex: 1 1 110px; min-width: 0; }
+.bj-seat.active { border-color: var(--accent); }
 .bj-seat strong { color: var(--accent); }
 .bj-cards { display: flex; justify-content: center; flex-wrap: wrap; row-gap: 5px; }
 .bj-felt .bj-cards { margin-top: 10px; }
 .bj-cards span {
-    width: 48px; height: 68px; background: #fffaf0; border: 2px solid white;
-    border-radius: 7px; color: #162338; box-shadow: 0 3px 7px #0005;
-    font: bold 19px/1.1 Georgia, serif; padding: 4px; text-align: left;
+    width: 54px; height: 76px; background: #fff9ec; border-radius: 8px;
+    color: #170d33; box-shadow: 0 0 0 1px #170d3333, 0 4px 0 #0000004d;
+    font: 400 17px/1.1 var(--display); padding: 6px; text-align: left;
+    transform-origin: 50% 120%;
+    animation: card-deal .4s cubic-bezier(.2, .9, .3, 1.1) backwards;
 }
-.bj-cards span + span { margin-left: -10px; }
-.bj-cards b { display: block; text-align: center; font-size: 26px; }
-.bj-cards .red { color: #b22142; }
-.bj-cards .bj-back { background: repeating-linear-gradient(45deg,#263b78 0 4px,#4263aa 4px 6px); }
+.bj-cards span:nth-child(2) { animation-delay: .1s; }
+@keyframes card-deal { from { opacity: 0; transform: translate(60px, -90px) rotate(38deg); } }
+.bj-cards span + span { margin-left: -12px; }
+.bj-cards b { display: block; text-align: center; font: 700 34px/1.05 'Segoe UI Symbol', system-ui, sans-serif; }
+.bj-cards .red { color: #d3223f; }
+.bj-cards .bj-back { background: repeating-conic-gradient(#38b6ff 0 25%, #2a4fd0 0 50%) 0 0 / 12px 12px; box-shadow: inset 0 0 0 4px #fff9ec, 0 4px 0 #0000004d; }
 .bj-actions .button { width: 100%; min-width: 0; white-space: normal; }

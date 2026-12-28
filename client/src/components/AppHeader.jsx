@@ -6,7 +6,7 @@ const AppHeader = ({ isConnected, currentUsername, balanceCents, room, players, 
   <header className="app-header">
     <div className="app-brand" aria-label="Game Hub">
       <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-      <span>game<span className="brand-word-accent">hub</span><span className="brand-period">.</span></span>
+      <span>game<span className="brand-word-accent">hub</span></span>
     </div>
     <div className="app-header-right">
       {room?.running && currentUsername ? (

@@ -1,4 +1,5 @@
 import React from 'react';
+import PlayerCritter from './PlayerCritter';
 import { formatCurrency } from '../utils/currency';
 
 const ScoreboardTable = ({ rows }) => (
@@ -29,6 +30,7 @@ const ScoreboardTable = ({ rows }) => (
               <div className="scoreboard-entry">
                 <div className="scoreboard-player">
                   <span className="scoreboard-rank">{entry.rank}</span>
+                  <PlayerCritter name={entry.username} />
                   <span className="scoreboard-name">{entry.username}</span>
                   {entry.isCurrentPlayer ? (
                     <span className="scoreboard-you">You</span>

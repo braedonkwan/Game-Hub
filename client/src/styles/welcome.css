@@ -8,53 +8,17 @@
     width: 100%;
 }
 
+.welcome-intro { text-align: center; }
+
 .welcome-intro h1 {
-    font-size: clamp(2.5rem, 5.3vw, 4.2rem);
-    font-weight: 750;
-    letter-spacing: -.065em;
-    line-height: 1.12;
+    font-size: clamp(3rem, 5.6vw, 5.4rem);
+    line-height: 1;
+    text-shadow: 0 .035em #a886ff, 0 .07em #7b3cff, 0 .105em #4a1bb0, 0 .14em #170d33, 0 .3em .35em #05021580;
 }
 
 .welcome-intro h1 > span {
-    color: var(--accent);
-}
-
-.welcome-intro p {
-    max-width: 43ch;
-    margin-top: 24px;
-    color: var(--muted);
-    font-size: 1rem;
-    line-height: 1.8;
-}
-
-.welcome-intro .screen-kicker {
-    margin-bottom: 24px;
-}
-
-.welcome-games {
-    display: flex;
-    gap: 14px;
-    margin-top: 38px;
-}
-
-.welcome-games > div {
-    flex: 1;
-    min-width: 0;
-    color: var(--muted);
-    font-size: .7rem;
-    text-align: center;
-}
-
-.welcome-games .game-artwork {
-    height: 100px;
-    margin-bottom: 9px;
-    border: 1px solid #ffffff0b;
-    border-radius: 18px;
-    background: #ffffff03;
-}
-
-.welcome-games .game-artwork svg {
-    width: 135px;
+    color: #ffc53d;
+    text-shadow: 0 .035em #ff8a3c, 0 .07em #ff5fa8, 0 .105em #a81e63, 0 .14em #170d33, 0 .3em .35em #05021580;
 }
 
 .welcome-form {
@@ -62,13 +26,12 @@
     align-items: stretch;
     padding: 32px;
     gap: 17px;
-    border-color: #3b4760;
 }
 
 .welcome-form .title {
     margin-top: 6px;
     text-align: left;
-    font-size: 1.9rem;
+    font-size: 1.7rem;
 }
 
 .welcome-form .subtitle {
@@ -93,7 +56,17 @@
     font-size: .73rem;
 }
 
-.form-step {
-    color: var(--muted);
-    font-size: .62rem;
+@media (min-width: 761px) and (max-width: 980px) {
+    .welcome-layout { grid-template-columns: minmax(0, 1fr) minmax(320px, .9fr); gap: 24px; }
+    .welcome-form { padding: 24px; }
+}
+
+@media (min-width: 761px) and (max-height: 720px) {
+    .welcome-intro h1 { font-size: clamp(3rem, 5vw, 4.2rem); }
+    .poster-fan { --card: clamp(90px, 9vw, 128px); }
+}
+
+@media (max-height: 520px) {
+    .poster-fan { --card: 74px; }
+    .welcome-intro h1 { font-size: 2.4rem; }
 }

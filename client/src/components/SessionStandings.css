@@ -4,9 +4,9 @@
     align-items: center;
     justify-content: center;
     padding: 4px 12px;
-    background: #110f29;
+    background: var(--panel);
     color: var(--accent);
-    border: 1px solid var(--line);
+    border: 2px solid var(--line);
     border-radius: 12px;
     min-height: 44px;
     cursor: pointer;
@@ -22,9 +22,9 @@
 .standings-dialog {
     margin: auto;
     padding: 0;
-    border: 1px solid var(--line);
+    border: 2px solid var(--line);
     border-radius: 22px;
-    background: linear-gradient(155deg, #29214c, #100f27 65%);
+    background: var(--panel);
     color: var(--ink);
     width: min(540px, calc(100% - 24px));
     max-height: 88dvh;
@@ -42,7 +42,7 @@ body:has(.standings-dialog[open]) { overflow: hidden; }
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: #211d40;
+    background: var(--panel);
 }
 .standings-dialog header button { width: 44px; font-size: 1.4rem; }
 .standings-dialog h2 { font-size: 1.5rem; margin: 4px 0 0; }
@@ -59,7 +59,7 @@ body:has(.standings-dialog[open]) { overflow: hidden; }
     font-size: .8rem;
     color: var(--muted);
     border-radius: 14px;
-    background: #09081e88;
+    background: var(--well);
 }
 .standings-totals strong { display: block; font-size: 1.15rem; margin-top: 3px; color: var(--accent); }
 .standings ol { padding: 0; margin: 0; list-style: none; }
@@ -96,7 +96,7 @@ button.standing-columns:is(:hover, :focus-visible) { background: #ffffff0a; }
 .standings-net { color: var(--muted); }
 .standings-net[data-sign="1"] { color: #86fbd3; }
 .standings-net[data-sign="-1"] { color: #ffa6bc; }
-.standing-details { background: #07061d80; padding: 12px; border-radius: 10px; margin: 0 4px 8px; }
+.standing-details { background: var(--well); padding: 12px; border-radius: 10px; margin: 0 4px 8px; }
 .standing-details div { display: flex; justify-content: space-between; gap: 12px; font-size: .83rem; }
 .standing-details div + div { margin-top: 7px; }
 .standing-details dd { margin: 0; }

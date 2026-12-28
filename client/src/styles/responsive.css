@@ -2,18 +2,14 @@
     .selection-box:hover:not(:disabled) {
         transform: translateY(-3px);
         border-color: var(--accent-2);
-        background: #202c43;
+
         box-shadow: 0 12px 25px #0002;
     }
-    .selection-box--game:hover:not(:disabled) {
-        border-color: var(--game-accent);
-    }
     .button:hover:not(:disabled) {
-        background: #e3ffa4;
         transform: translateY(-1px);
     }
     .button-small:hover:not(:disabled) {
-        background: #2d3b56;
+        color: var(--ink);
     }
     .colour-choice-button:hover:not(:disabled) {
         background: #24334b;
@@ -40,9 +36,6 @@
     .hub-card .player-chip {
         width: auto;
     }
-    .selection-box--game {
-        min-height: 380px;
-    }
     .welcome-layout {
         gap: 40px;
     }
@@ -64,56 +57,18 @@
     }
     .welcome-layout {
         grid-template-columns: 1fr;
-        gap: 30px;
+        gap: 22px;
         max-width: 520px;
         margin: 10px auto;
     }
     .welcome-intro h1 {
-        font-size: clamp(2.2rem, 7vw, 3.4rem);
+        font-size: clamp(2.3rem, 11.5vw, 3.6rem);
     }
-    .welcome-intro p {
-        margin-top: 16px;
-        font-size: .94rem;
-    }
-    .welcome-intro .screen-kicker {
-        margin-bottom: 18px;
-    }
-    .welcome-games {
-        display: none;
+    .poster-fan {
+        --card: clamp(82px, 25vw, 116px);
     }
     .welcome-form {
         padding: 28px;
-    }
-    .hub-grid {
-        grid-template-columns: 1fr;
-    }
-    .selection-box--game {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 120px;
-        gap: 10px 12px;
-        min-height: 200px;
-        padding: 22px;
-    }
-    .selection-box--game .game-artwork {
-        grid-column: 2;
-        grid-row: 1 / span 3;
-        height: 112px;
-        align-self: center;
-    }
-    .selection-box--game .selection-eyebrow, .selection-box--game > .selection, .selection-box--game .selection-meta, .selection-box--game .selection-status {
-        grid-column: 1;
-        justify-self: start;
-    }
-    .selection-box--game .selection-meta {
-        grid-column: 1 / -1;
-        margin-top: 3px;
-        padding-top: 0;
-    }
-    .selection-box--game .game-card-action {
-        grid-column: 1 / -1;
-    }
-    .selection-box--game .selection strong {
-        font-size: 1.2rem;
     }
     .hub-summary {
         margin-top: 28px;
@@ -160,16 +115,6 @@
     .welcome-form {
         padding: 24px;
     }
-    .welcome-intro h1 {
-        font-size: clamp(2.1rem, 8vw, 2.8rem);
-    }
-    .welcome-intro p {
-        font-size: .87rem;
-    }
-    .welcome-intro .screen-kicker {
-        font-size: .58rem;
-        letter-spacing: .12em;
-    }
     .welcome-form .title {
         font-size: 1.65rem;
     }
@@ -194,20 +139,6 @@
     .game-hub .subtitle {
         margin-top: 9px;
         font-size: .84rem;
-    }
-    .selection-box--game {
-        grid-template-columns: minmax(0, 1fr) 100px;
-        padding: 18px;
-        border-radius: 16px;
-    }
-    .selection-box--game .game-artwork {
-        height: 90px;
-    }
-    .selection-box--game .selection strong {
-        font-size: 1.08rem;
-    }
-    .selection-box--game .selection-description {
-        font-size: .79rem;
     }
     .grid, .action-grid {
         grid-template-columns: 1fr;
@@ -380,10 +311,6 @@
     .app-shell {
         padding-left: 12px;
         padding-right: 12px;
-    }
-    .selection-box--game {
-        grid-template-columns: minmax(0, 1fr) 76px;
-        padding: 16px;
     }
     .round-status > span:last-child {
         flex-basis: 100%;

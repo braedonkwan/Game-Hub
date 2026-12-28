@@ -4,7 +4,6 @@
     z-index: 0;
     overflow: hidden;
     pointer-events: none;
-    mix-blend-mode: multiply;
 }
 
 .firework {
@@ -55,9 +54,10 @@
         -3.4rem -1.8rem 0 -0.32rem currentColor;
 }
 
-.firework, .firework-sparkle {
-    color: var(--warn);
-}
+.firework, .firework-sparkle { color: #ffc53d; }
+.firework--coral { color: #ff5fa8; }
+.firework--cyan { color: #38b6ff; }
+.firework--green { color: #2ee6a6; }
 
 .firework-sparkle {
     position: absolute;

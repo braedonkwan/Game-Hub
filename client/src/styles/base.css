@@ -1,6 +1,6 @@
 :root {
     color-scheme: dark;
-    --bg: #0c101b;
+    --bg: #0d0626;
     --surface: #171e2e;
     --surface-soft: #1d2639;
     --ink: #f4f6fc;
@@ -33,7 +33,7 @@ body {
     margin: 0;
     background: var(--bg);
     color: var(--ink);
-    font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-family: 'Rubik Variable', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     line-height: 1.5;
 }
@@ -59,8 +59,8 @@ h1, h2, p {
 }
 
 ::selection {
-    background: #d6f58b;
-    color: #0c101b;
+    background: #ffc53d;
+    color: #170d33;
 }
 
 :focus-visible {
@@ -83,27 +83,19 @@ h1, h2, p {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    width: min(1184px, 100%);
+    width: min(1360px, 100%);
     margin: 0 auto 40px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid #ffffff0d;
 }
 
 .app-brand {
     display: flex;
     align-items: center;
     gap: 11px;
-    font-size: 1.7rem;
-    font-weight: 800;
-    letter-spacing: -1.2px;
+    font-family: var(--display);
+    font-size: 1.55rem;
 }
 
 .brand-word-accent {
-    color: var(--ink);
-    font-weight: 400;
-}
-
-.brand-period {
     color: var(--accent);
 }
 
@@ -121,9 +113,10 @@ h1, h2, p {
     background: var(--accent);
 }
 
-.brand-mark i:nth-child(2), .brand-mark i:nth-child(3) {
-    opacity: .65;
-}
+.brand-mark i:nth-child(1) { background: #ff5fa8; }
+.brand-mark i:nth-child(2) { background: #ffc53d; }
+.brand-mark i:nth-child(3) { background: #38b6ff; }
+.brand-mark i:nth-child(4) { background: #2ee6a6; }
 
 .app-header-right {
     display: flex;
@@ -159,85 +152,8 @@ h1, h2, p {
     background: var(--warn);
 }
 
-.room-connection--online .status-dot, .welcome-intro .status-dot {
-    background: var(--accent);
-    box-shadow: 0 0 12px #d6f53b33;
-}
-
-.game-background, .bg-particles {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    overflow: hidden;
-}
-
-.game-background {
-    --backdrop-one: #7987c91c;
-    --backdrop-two: #749e8b16;
-}
-
-.game-background__aurora {
-    position: absolute;
-    width: min(65vw, 900px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    filter: blur(44px);
-    opacity: .9;
-}
-
-.game-background__aurora--one {
-    top: -35%;
-    left: -20%;
-    background: radial-gradient(circle, var(--backdrop-one), transparent 68%);
-}
-
-.game-background__aurora--two {
-    right: -25%;
-    bottom: -55%;
-    background: radial-gradient(circle, var(--backdrop-two), transparent 68%);
-}
-
-.game-background__aurora--three {
-    display: none;
-}
-
-.game-background--music {
-    --backdrop-one: #469d841e;
-    --backdrop-two: #8a72ca15;
-}
-
-.game-background--trivia {
-    --backdrop-one: #8776c521;
-    --backdrop-two: #4c608116;
-}
-
-.game-background--colours {
-    --backdrop-one: #c7896d1c;
-    --backdrop-two: #6b80b31c;
-}
-
-.game-background__particles span {
-    position: absolute;
-    top: var(--particle-top);
-    left: var(--particle-left);
-    width: var(--particle-size);
-    height: var(--particle-size);
-    border: 1px solid #b1bedd18;
-    border-radius: 5px;
-    color: transparent;
-    transform: rotate(20deg);
-}
-
-.game-background--colours .game-background__particles span {
-    border-radius: 50%;
-}
-
-.bg-particles {
-    opacity: .13;
-    background-image: radial-gradient(#b8c6e3 .6px, transparent .6px);
-    background-size: 28px 28px;
-    mask-image: linear-gradient(#0004, transparent 60%);
+.room-connection--online .status-dot {
+    background: #2ee6a6;
 }
 
 .game-container {
@@ -246,7 +162,7 @@ h1, h2, p {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: min(1184px, 100%);
+    width: min(1360px, 100%);
     min-width: 0;
     min-height: calc(100svh - 170px);
     margin: 0 auto;
@@ -276,9 +192,7 @@ h1, h2, p {
 
 .title {
     font-size: clamp(1.75rem, 3.5vw, 2.65rem);
-    font-weight: 750;
     line-height: 1.15;
-    letter-spacing: -.055em;
     text-align: center;
     text-wrap: balance;
 }
@@ -292,15 +206,15 @@ h1, h2, p {
     overflow-wrap: anywhere;
 }
 
-.screen-kicker, .form-step {
+.screen-kicker {
     display: flex;
     align-items: center;
     gap: 9px;
     color: var(--accent);
-    font-size: .67rem;
-    font-weight: 750;
+    font-size: .78rem;
+    font-weight: 700;
     line-height: 1.5;
-    letter-spacing: .17em;
+    letter-spacing: .06em;
 }
 
 .screen-kicker {
@@ -340,7 +254,7 @@ h1, h2, p {
     gap: 8px;
 }
 
-.question-meta span, .selection-pill {
+.question-meta span {
     padding: 5px 9px;
     border: 1px solid #ffffff0d;
     border-radius: 7px;

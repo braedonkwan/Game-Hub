@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Screen from '../components/Screen';
-import GameArtwork from '../components/GameArtwork';
+import GamePoster from '../components/GamePoster';
 import {
   canSubmitUsername,
   getUsernameCharactersRemaining,
@@ -8,6 +8,8 @@ import {
   MAX_USERNAME_LENGTH,
   normalizeUsername,
 } from '../utils/usernameForm';
+
+const FAN = ['blackjack', 'spotify', 'mines', 'trivia', 'crash'];
 
 const UsernameScreen = ({ onSubmit, isConnected, error }) => {
   const [username, setUsername] = useState('');
@@ -50,14 +52,14 @@ const UsernameScreen = ({ onSubmit, isConnected, error }) => {
   return (
     <Screen containerClassName="welcome-container" contentClassName="welcome-layout">
       <section className="welcome-intro">
-        <GameArtwork game="hub" />
-        <h1>Game night<br /><span>starts here.</span></h1>
-        <div className="welcome-games" aria-label="Music, trivia, colours and mines games">
-          <div><GameArtwork game="spotify" /><span>Guess the Song</span></div>
-          <div><GameArtwork game="trivia" /><span>Trivia Challenge</span></div>
-          <div><GameArtwork game="colours" /><span>Colours</span></div>
-          <div><GameArtwork game="mines" /><span>Mines</span></div>
+        <div className="poster-fan" aria-hidden="true">
+          {FAN.map((game, i) => (
+            <div key={game} style={{ '--spot': i - (FAN.length - 1) / 2, '--order': i }}>
+              <GamePoster game={game} />
+            </div>
+          ))}
         </div>
+        <h1>Game night<br /><span>starts here.</span></h1>
       </section>
       <form className="vertical welcome-form fade-in" onSubmit={handleSubmit} autoComplete="off">
         <h2 className="title">Enter your name</h2>

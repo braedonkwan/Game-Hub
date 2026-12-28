@@ -1,0 +1,53 @@
+/* A blacklight arcade: dark walls, with neon carpet running to the horizon. */
+.game-background, .game-background__room {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.game-background__room {
+    position: absolute;
+    background:
+        radial-gradient(ellipse 75% 42% at 50% 47%, color-mix(in srgb, var(--light) 62%, transparent), transparent),
+        linear-gradient(#0d0626, #1b0c4b 47%, #0d0626 47%);
+    animation: room-enter .7s ease both;
+}
+
+.game-background__floor {
+    position: absolute;
+    top: 47%;
+    left: -85%;
+    width: 270%;
+    height: 120%;
+    overflow: hidden;
+    /* The oversized floor is scaled down so the nearest carpet stays sharp. */
+    transform: perspective(420px) rotateX(58deg) scale(.38);
+    transform-origin: 50% 0;
+}
+
+.game-background__floor > div {
+    position: absolute;
+    inset: -480px 0 0;
+    background-position: 50% 0;
+    animation: carpet-roll 24s linear infinite;
+}
+
+/* Fades the far edge of the carpet into the room light. */
+.game-background__haze {
+    position: absolute;
+    inset: 47% 0 0;
+    background:
+        linear-gradient(color-mix(in srgb, var(--light) 55%, #0d0626), transparent 40%),
+        linear-gradient(#0d062680, #0d062626);
+}
+
+@keyframes carpet-roll { to { transform: translateY(480px); } }
+@keyframes room-enter { from { opacity: 0; } }
+
+@media (max-width: 760px) {
+    .game-background__room { background:
+        radial-gradient(ellipse 130% 34% at 50% 47%, color-mix(in srgb, var(--light) 55%, transparent), transparent),
+        linear-gradient(#0d0626, #1b0c4b 47%, #0d0626 47%); }
+}

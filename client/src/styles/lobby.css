@@ -12,7 +12,7 @@
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    gap: 30px;
+    gap: 20px;
 }
 
 .hub-header {
@@ -38,18 +38,18 @@
 .hub-summary {
     flex: 0 0 auto;
     align-self: flex-start;
-    margin-top: 28px;
+    margin-top: 0;
     padding: 7px 11px;
-    border: 1px solid #d6f58b30;
     border-radius: 8px;
-    background: #d6f58b08;
+    background: var(--panel);
     color: var(--accent);
+    font-weight: 600;
     font-size: .72rem;
 }
 
 .hub-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 244px;
+    grid-template-columns: minmax(0, 1fr) 256px;
     align-items: start;
     gap: 24px;
     min-width: 0;
@@ -86,12 +86,6 @@
     min-width: 0;
 }
 
-.hub-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-    align-items: stretch;
-}
-
 .selection-box {
     position: relative;
     display: flex;
@@ -117,7 +111,7 @@
     transform: scale(.98);
 }
 
-.selection-box--selected, .selection-box--submitted {
+.selection-box--submitted {
     border-color: var(--accent);
     background: #26332b;
     box-shadow: inset 0 0 0 1px var(--accent);
@@ -125,11 +119,6 @@
 
 .selection-box--submitted:disabled {
     opacity: 1;
-}
-
-.selection-box--placeholder {
-    border-style: dashed;
-    box-shadow: none;
 }
 
 .selection {
@@ -162,93 +151,6 @@
     font-weight: 750;
 }
 
-.selection-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: auto;
-}
-
-.selection-highlights {
-    color: var(--muted);
-    font-size: .72rem;
-    line-height: 1.6;
-}
-
-.selection-status {
-    display: block;
-    color: var(--danger);
-    font-size: .75rem;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-}
-
-.selection-box--game {
-    --game-accent: #9fe7dc;
-    justify-content: flex-start;
-    gap: 14px;
-    padding: 22px;
-    min-height: 405px;
-    overflow: hidden;
-    border-color: #35435b;
-    border-radius: 20px;
-}
-
-.selection-box--trivia {
-    --game-accent: #c0b0f4;
-}
-
-.selection-box--colours {
-    --game-accent: #ffbd99;
-}
-
-.selection-box--game .selection-eyebrow {
-    align-self: flex-start;
-    color: var(--game-accent);
-    border-color: #ffffff15;
-    background: #ffffff05;
-    font-size: .64rem;
-    letter-spacing: .02em;
-}
-
-.selection-box--game .selection strong {
-    font-size: 1.2rem;
-}
-
-.selection-box--game .selection-description {
-    font-size: .82rem;
-}
-
-.selection-box--game .selection-meta {
-    padding-top: 8px;
-}
-
-.selection-box--game .selection-highlights {
-    display: none;
-}
-
-.selection-box--game:disabled {
-    opacity: .66;
-}
-
-.game-card-action {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    margin-top: 3px;
-    padding-top: 15px;
-    border-top: 1px solid #ffffff12;
-    color: var(--game-accent);
-    font-size: .78rem;
-    font-weight: 650;
-}
-
-.game-card-action > span {
-    font-size: 1.2rem;
-    line-height: 1;
-}
-
 .game-artwork {
     display: flex;
     flex-shrink: 0;
@@ -265,47 +167,4 @@
     max-width: 230px;
     height: 100%;
     overflow: visible;
-}
-
-.game-artwork--trivia {
-    color: #c0b0f4;
-}
-
-.game-artwork--colours {
-    color: #ffbd99;
-}
-
-.art-record {
-    fill: #0d1b22;
-    stroke: #65b8a880;
-    stroke-width: 2px;
-}
-
-.art-record-groove {
-    stroke: #9fe7dc25;
-    stroke-width: 1.5px;
-}
-
-.art-record-hole {
-    fill: #0c1920;
-}
-
-.art-trivia-shadow {
-    fill: #302845;
-    stroke: #c0b0f4;
-    stroke-opacity: .4;
-}
-
-.art-trivia-ink {
-    stroke: #29253e;
-}
-
-.art-trivia-dot {
-    fill: #29253e;
-}
-
-.art-chip {
-    fill: #302d3f;
-    stroke: #ffbd99;
-    stroke-width: 2px;
 }
