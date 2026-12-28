@@ -64,9 +64,6 @@
     .welcome-intro h1 {
         font-size: clamp(2.3rem, 11.5vw, 3.6rem);
     }
-    .poster-fan {
-        --card: clamp(82px, 25vw, 116px);
-    }
     .welcome-form {
         padding: 28px;
     }

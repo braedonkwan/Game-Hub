@@ -10,17 +10,17 @@ const MINES_GAME_ID = 'mines';
 const MINES_SURVIVAL_DESCRIPTION = 'Dodge the mine. The last survivor takes the entire pot.';
 
 const PARTY_GAMES = [
-    { id: 'liars_dice', name: GAME_NAMES.liars_dice, tag: 'Bluff', badge: 'LD',
+    { id: 'liars_dice', name: GAME_NAMES.liars_dice, tag: 'Bluff', badge: 'LD', time: '20s turns',
         description: 'Raise the bid or call a bluff. Keep your last die.' },
-    { id: 'crash', name: GAME_NAMES.crash, tag: 'Timing', badge: 'X',
+    { id: 'crash', name: GAME_NAMES.crash, tag: 'Timing', badge: 'X', time: '15s max',
         description: 'Cash out before the crash. Last safe exit wins.' },
-    { id: 'rps_royale', name: GAME_NAMES.rps_royale, tag: 'Survival', badge: 'RPS',
+    { id: 'rps_royale', name: GAME_NAMES.rps_royale, tag: 'Survival', badge: 'RPS', time: '12s turns',
         description: 'Lock in your throw and survive the knockout rounds.' },
-    { id: 'in_between', name: GAME_NAMES.in_between, tag: 'Cards', badge: 'IB',
+    { id: 'in_between', name: GAME_NAMES.in_between, tag: 'Cards', badge: 'IB', time: '12s bets',
         description: 'Bet on the middle card. Highest total wins the pot.' },
-    { id: 'memory_royale', name: GAME_NAMES.memory_royale, tag: 'Recall', badge: 'MR',
+    { id: 'memory_royale', name: GAME_NAMES.memory_royale, tag: 'Recall', badge: 'MR', time: '12s recall',
         description: 'Recall a longer sequence each round. Last player standing wins.' },
-    { id: 'colour_rush', name: GAME_NAMES.colour_rush, tag: 'Speed', badge: 'CR',
+    { id: 'colour_rush', name: GAME_NAMES.colour_rush, tag: 'Speed', badge: 'CR', time: '5s picks',
         description: 'Match the ink or read the word. Faster picks score more.' },
 ];
 
@@ -92,8 +92,8 @@ const GAME_CATALOG = [
         meta: { players: '2-8', rounds: 'Host deals', time: '20s per move', difficulty: 'Easy' },
         highlights: ['Private first card', 'Shared pot'],
     },
-    ...PARTY_GAMES.map(game => ({
-        ...game, type: 'game', meta: { players: '2-8', difficulty: 'Easy' }, highlights: [],
+    ...PARTY_GAMES.map(({ time, ...game }) => ({
+        ...game, type: 'game', meta: { players: '2-8', time, difficulty: 'Easy' }, highlights: [],
     })),
 ];
 

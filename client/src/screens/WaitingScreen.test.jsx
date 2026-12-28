@@ -61,6 +61,13 @@ describe('WaitingScreen', () => {
     expect(await screen.findByText('Copy unavailable')).toBeTruthy();
   });
 
+  test('teaches guests the game while the leader sets it up', () => {
+    render(<WaitingScreen message="Setting up" gameId="liars_dice" roomUrl="" players={[]} />);
+
+    expect(screen.getByRole('heading', { name: 'How to play' })).toBeTruthy();
+    expect(screen.getByText(/five private dice/)).toBeTruthy();
+  });
+
   test('omits room link controls when no room url is available', () => {
     render(<WaitingScreen message="Waiting" roomUrl="" players={[]} />);
 

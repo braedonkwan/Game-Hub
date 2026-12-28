@@ -11,6 +11,8 @@ The leader can use **End session** at any time. Unfinished match buy-ins are ref
 
 Guests can vote for a game while the leader chooses. Pick another game to switch your vote, or select the same game again to withdraw it. The leader can choose any available game. Votes clear when the room returns to game selection.
 
+While the leader sets up a game, guests see how to play it.
+
 Open **Standings** from the header to see current balances and net gains. Expand a player to see results for each game. A buy-in moves money from the available balance into the pot. Rank and net change only when the pot is settled. The panel closes when your next timed turn starts.
 
 ## Games
@@ -30,6 +32,12 @@ Open **Standings** from the header to see current balances and net gains. Expand
 - **Spotify Guess the Song** — identify tracks playing through a connected Spotify account.
 
 Players share one virtual balance across game switches and rematches in a room. For Trivia and Guess the Song, the leader chooses one buy-in per player for the match ($0 for practice in Earn in Mines). All participating players must afford it. The highest score takes the pot, with ties splitting it. Any leftover cents go to tied winners in their original buy-in order. Late arrivals watch paid matches.
+
+## Sound and turn alerts
+
+A chime plays when it is your turn, with ticks for the last three seconds and a short tune for the result. The browser tab also shows **Your turn**, and Android phones may vibrate. Use the speaker button in the header to turn sound off. Each browser remembers its own choice. Guess the Song stays silent so nothing covers the music.
+
+Browsers block sound until you click or press a key on the page. After a refresh, click anywhere to turn it back on.
 
 ## Checking balances after a disconnect or restart
 
@@ -146,7 +154,9 @@ By default, the server listens on all network interfaces. Other devices can norm
 http://192.168.1.20:8888/game
 ```
 
-If needed, set `IP_ADDRESS` in `.env` to the specific interface address:
+The waiting room shows this address with a QR code, so other players can scan it to join. This works even if you opened Game Hub on `localhost`. The server also prints the address when it starts.
+
+If the computer has several networks and the wrong address appears, set `IP_ADDRESS` in `.env` to the specific interface address:
 
 ```dotenv
 IP_ADDRESS=192.168.1.20
@@ -173,7 +183,7 @@ Allow the configured port through the host firewall. Everyone connecting to one 
 | `npm run typecheck:app` | Check the typed application interfaces and JavaScript files marked `@ts-check`. |
 | `npm run typecheck` | Run both protocol and application type checks. |
 | `npm --prefix client run build` | Create the production client in `client/build`. |
-| `npm run check:responsive` | Check the built client in desktop and mobile browser layouts. |
+| `npm run check:responsive` | Check the built client in desktop and mobile browser layouts. Add `-- --party` for the party games. |
 
 ## Environment variables
 

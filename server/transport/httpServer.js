@@ -2,17 +2,24 @@ const http = require('node:http');
 const path = require('node:path');
 const express = require('express');
 const WebSocket = require('ws');
+const { isLoopbackHost } = require('./lanAddress');
 const { MAX_MESSAGE_BYTES } = require('./messages');
 
 const CLIENT_BUILD = path.join(__dirname, '../../client/build');
 
 /**
  * Serves the built client and health check, and accepts WebSocket upgrades up to the connection limit.
- * @param {{getHealth: () => unknown, isClosing: () => boolean, maxConnections: number}} options
+ * @param {{getHealth: () => unknown, getInviteHost: () => string | null, isClosing: () => boolean, maxConnections: number}} options
  */
-function createHttpServer({ getHealth, isClosing, maxConnections }) {
+function createHttpServer({ getHealth, getInviteHost, isClosing, maxConnections }) {
     const app = express();
     app.get('/health', (_req, res) => { res.json(getHealth()); });
+    // The host opens Game Hub on localhost, which no other device can reach. Anyone who
+    // arrived by another address already has a working link, so the LAN address stays private.
+    app.get('/game/invite', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        res.json({ host: isLoopbackHost(req.hostname) ? getInviteHost() : null });
+    });
     app.use('/game', express.static(CLIENT_BUILD));
     app.get('/game/*', (_req, res) => { res.sendFile(path.join(CLIENT_BUILD, 'index.html')); });
 

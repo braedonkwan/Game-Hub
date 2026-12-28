@@ -45,6 +45,9 @@ jobs:
       - name: Desktop and mobile browser checks
         if: runner.os == 'Linux'
         run: npm run check:responsive
+      - name: Party game browser checks
+        if: runner.os == 'Linux'
+        run: npm run check:responsive -- --party
       - name: Browser report and screenshots
         if: always() && runner.os == 'Linux'
         uses: actions/upload-artifact@v7

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import SessionStandings from '../components/SessionStandings';
 import PlayerCritter from '../components/PlayerCritter';
+import RoomInvite from '../components/RoomInvite';
 import Screen from '../components/Screen';
 import { formatCurrency, isPartialStake, parseCurrencyCents } from '../utils/currency';
-import { copyRoomUrl, getRoomUrl } from '../utils/shareRoom';
 import './Room.css';
 
 const modes = [
@@ -32,7 +32,6 @@ function EntryForm({ me, onSave, connected }) {
 }
 
 export default function RoomScreen({ room, players, me, actions, connected, finished, error }) {
-  const [share, setShare] = useState('Copy invite link');
   const leader = me?.isLeader;
   const active = players.filter(p => p.username && p.isConnected);
   const survival = room.mode === 'survival';
@@ -46,14 +45,7 @@ export default function RoomScreen({ room, players, me, actions, connected, fini
       <div className="screen-kicker">{finished ? 'FINAL BALANCES' : 'GAME HUB · LOBBY'}</div>
       <h1 className="title">{finished ? (room.winner ? room.winner + ' wins!' : 'Session ended') : 'Waiting room'}</h1>
       {finished ? <p>{room.summary}</p> : <>
-        <div className="room-invite">
-          <span>{leader ? 'Start when everyone is here.' : 'The leader starts the session.'}</span>
-          <button type="button" onClick={async () => {
-            const url = getRoomUrl();
-            if (await copyRoomUrl(url)) setShare('Link copied');
-            else window.prompt('Copy this link to invite players', url);
-          }}>{share}</button>
-        </div>
+        <RoomInvite />
         <div className="room-modes" role="group" aria-label="Session mode">
           {modes.map(mode => (
             <button key={mode.id} type="button" data-mode={mode.id} aria-pressed={room.mode === mode.id}

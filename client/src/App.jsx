@@ -5,6 +5,7 @@ import AppHeader from './components/AppHeader';
 import GameBackground from './components/GameBackground';
 import GameScreenRouter from './components/GameScreenRouter';
 import useGameConnection from './hooks/useGameConnection';
+import useGameCues from './hooks/useGameCues';
 import { getGameBackgroundTheme } from './utils/backgroundTheme';
 import { GAME_STATES } from './utils/gameState';
 import { getScreenData } from './utils/screenData';
@@ -26,6 +27,7 @@ const App = () => {
   } = useGameConnection(websocketUrl);
 
   const me = findPlayer(players, currentUsername);
+  const { muted, toggleMuted } = useGameCues({ gameState, gameData, username: currentUsername });
   const screenData = useMemo(() => getScreenData(gameData), [gameData]);
   const backgroundTheme = useMemo(
     () => getGameBackgroundTheme(gameData),
@@ -37,6 +39,7 @@ const App = () => {
       <GameBackground theme={backgroundTheme} />
       <AppHeader room={room} players={players}
         activeTurn={gameState === GAME_STATES.SELECT_ANSWER ? gameData?.roundId : null}
+        muted={muted} onToggleSound={toggleMuted}
         isConnected={isConnected} currentUsername={currentUsername} balanceCents={me?.balanceCents}
         onEnd={room.running && me?.isLeader && isConnected ? actions.endSession : null} />
       <ConnectionBanner

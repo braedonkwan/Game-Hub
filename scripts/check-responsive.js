@@ -31,7 +31,7 @@ const wallet = require('../server/room/roomWallet').createRoomWallet();
 for (const name of ['Alex', 'Blake', 'Casey', 'Drew', 'EmeryWithALongPlayerName']) wallet.setBalance(name, 10000);
 const hub = createGameHubServer({
     wallet,
-    config: { port: 0, host: '127.0.0.1', spotifyConfigured: false },
+    config: { port: 0, host: '127.0.0.1', inviteHost: '192.168.1.20', spotifyConfigured: false },
     spotify: {
         isSpotifyReady: () => true, getSpotifyUnavailableReason: () => '',
         getUserPlaylists: async () => [{ name: 'Friday night favourites', playlistID: playlistId }],
@@ -45,7 +45,7 @@ const hub = createGameHubServer({
         loadTriviaQuestions: async () => [{ question: 'Which planet in our solar system has the most spectacular rings?',
             category: 'Science & nature', difficulty: 'easy', type: 'multiple', correctAnswer: 'Saturn', incorrectAnswers: ['Jupiter', 'Neptune', 'Mars'] }],
     },
-    timings: { ...(partyOnly ? { partyTurnMs: 60000, crashFlightMs: 15000 } : {}), answerTimeoutMs: 60000, gameOverDisplayMs: 3000, minesRevealMs: 250 },
+    timings: { ...(partyOnly ? { partyTurnMs: 60000, crashFlightMs: 15000, memoryPreviewMs: 300 } : {}), answerTimeoutMs: 60000, gameOverDisplayMs: 3000, minesRevealMs: 250 },
 });
 const sizes = [
     { name: 'desktop', width: 1440, height: 1000, mobile: false },
@@ -134,7 +134,8 @@ async function capture(screen, size) {
         keyboardHintVisible: [...document.querySelectorAll('.keyboard-hint')].some(visible),
         touchHintVisible: [...document.querySelectorAll('.touch-hint')].some(visible) };
     })()`);
-    assert.ok(layout.pageWidth <= layout.width + 1, `${screen}/${size.name}: horizontal overflow ${JSON.stringify(layout)}`);
+    // On mobile, innerWidth grows with overflowing content, so compare with the device itself.
+    assert.ok(layout.pageWidth <= size.width + 1, `${screen}/${size.name}: horizontal overflow ${JSON.stringify(layout)}`);
     assert.deepEqual(layout.smallControls, [], `${screen}/${size.name}: controls smaller than 44px`);
     assert.deepEqual(layout.overlappingLabels, [], `${screen}/${size.name}: overlapping field labels`);
     if (['trivia', 'music', 'mines'].includes(screen)) {
@@ -142,7 +143,7 @@ async function capture(screen, size) {
         assert.deepEqual(layout.blocked, [], `${screen}/${size.name}: timed controls covered or off screen`);
     }
     if (['laptop', 'notebook', 'desktop', 'hd'].includes(size.name) &&
-        ['lobby', 'trivia-setup', 'music-setup', 'colours', 'scoreboard'].includes(screen)) {
+        ['waiting-room', 'lobby', 'trivia-setup', 'music-setup', 'colours', 'scoreboard'].includes(screen)) {
         assert.ok(layout.lastControl <= size.height, `${screen}/${size.name}: control ends at ${layout.lastControl}px`);
     }
     if (size.mobile) assert.equal(layout.smallInputs, 0, `${screen}/${size.name}: small input text`);
@@ -241,18 +242,23 @@ async function checkPartyScreens() {
     for (const [id, selector] of Object.entries({
         liars_dice: '.party-bid button', rps_royale: '.party-actions button',
         in_between: '.party-actions button:last-child', crash: '.party-table > button:enabled',
+        memory_royale: '.party-recall button', colour_rush: '.rush-pick:enabled',
     })) {
         await viewport(sizes[2]);
         await click('.selection-box--' + id, true);
         await waitFor('.party-setup');
         await captureSizes(id + '-setup');
         await click('.party-setup > .button', true);
-        await waitFor('.party-table');
+        await waitFor(id === 'memory_royale' ? '.party-recall' : '.party-table');
         await captureSizes(id + '-turn');
         await viewport(sizes[2]);
+        if (id === 'memory_royale') {
+            await click('.party-recall input', true);
+            await call('Input.insertText', { text: '000' });
+        }
         await waitFor(selector);
         await click(selector, true);
-        await until('!document.querySelector(".party-table button")');
+        await until('!document.querySelector(".party-table button:enabled")');
         await click('.end-session', true);
         await waitFor('.room-screen > .button:enabled');
         await click('.room-screen > .button', true);
@@ -311,6 +317,8 @@ async function main() {
     await until('document.querySelectorAll(".room-roster li").length === 5');
     await click('[data-mode="survival"]', true);
     await waitFor('#entry-amount');
+    await until('document.querySelector(".room-invite code").textContent.startsWith("http://192.168.1.20:")');
+    await waitFor('.room-invite .qr-code');
     await captureSizes('waiting-room');
     await click('[data-mode="earn"]', true);
     await waitFor('.room-screen > .button:enabled');

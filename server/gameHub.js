@@ -9,13 +9,14 @@ const { createRoomWallet } = require('./room/roomWallet');
 const { createTaskQueue } = require('./room/taskQueue');
 const { acceptConnections } = require('./transport/connections');
 const { createHttpServer } = require('./transport/httpServer');
+const { findLanAddress } = require('./transport/lanAddress');
 const { startHeartbeat } = require('./transport/wsHeartbeat');
 const { resolveServerLimits } = require('./transport/wsLimits');
 const { createWsTransport } = require('./transport/wsTransport');
 
 /**
  * @param {{
- *   config?: {port?: number, host?: string, spotifyConfigured?: boolean, spotifyDisabled?: boolean, limits?: Partial<import('./transport/wsLimits.js').ServerLimits>},
+ *   config?: {port?: number, host?: string, inviteHost?: string, spotifyConfigured?: boolean, spotifyDisabled?: boolean, limits?: Partial<import('./transport/wsLimits.js').ServerLimits>},
  *   spotify?: any,
  *   musicProvider?: import('./types.js').MusicProvider,
  *   triviaApi?: any,
@@ -35,6 +36,9 @@ function createGameHubServer({
 } = {}) {
     const spotifyConfigured = config.spotifyConfigured ?? SPOTIFY_CONFIGURED;
     const spotifyDisabled = config.spotifyDisabled ?? SPOTIFY_DISABLED;
+    const host = config.host ?? HOST;
+    // Looked up on demand because the host may change networks while the server runs.
+    const getInviteHost = () => config.inviteHost ?? findLanAddress(host);
     const limits = resolveServerLimits({ ...SERVER_LIMITS, ...config.limits });
     const music = musicProvider ?? createSpotifyMusicProvider(spotify, { playbackTimeoutMs: timings.playbackTimeoutMs });
     let closing = false;
@@ -52,6 +56,7 @@ function createGameHubServer({
     const http = createHttpServer({
         maxConnections: limits.maxConnections,
         isClosing: () => closing,
+        getInviteHost,
         getHealth: () => buildHealthPayload({
             activeClientCount: [...room.clients.values()].filter(room.isActiveClient).length,
             clientCount: room.clients.size,
@@ -77,7 +82,12 @@ function createGameHubServer({
     }
 
     async function start() {
-        await http.listen(config.port ?? PORT, config.host ?? HOST);
+        await http.listen(config.port ?? PORT, host);
+        const inviteHost = getInviteHost();
+        const address = http.server.address();
+        if (inviteHost && address && typeof address === 'object') {
+            console.log(`[server] Invite players on your network: http://${inviteHost}:${address.port}/game`);
+        }
         if (!spotifyConfigured || musicProvider || closing) return;
         refreshSpotify();
         refreshInterval = setInterval(refreshSpotify, timings.spotifyRefreshMs ?? REFRESH_FREQUENCY_MINUTES * 60 * 1000);

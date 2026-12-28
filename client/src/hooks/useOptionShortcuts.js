@@ -4,7 +4,7 @@ const FORM_CONTROL_TAGS = ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'];
 
 const isFormControlFocused = () =>
   FORM_CONTROL_TAGS.includes(document.activeElement?.tagName) &&
-  !document.activeElement?.classList.contains('standings-button');
+  !document.activeElement?.matches('.standings-button, .sound-toggle');
 
 const useOptionShortcuts = ({
   disabled = false,

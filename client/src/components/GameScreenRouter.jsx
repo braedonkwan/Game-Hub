@@ -21,6 +21,7 @@ import ColoursSetupScreen from '../screens/ColoursSetupScreen';
 import ColoursWinnerScreen from '../screens/ColoursWinnerScreen';
 import { GameActionContext } from '../hooks/gameActionContext';
 import { GAME_STATES } from '../utils/gameState';
+import { findGameId } from '../utils/gameRules';
 import { findPlayer } from '../utils/username';
 
 const {
@@ -140,6 +141,7 @@ const GameScreen = ({
       return (
         <WaitingScreen
           message={room.setupName ? 'The leader is setting up ' + room.setupName + '.' : 'Waiting for the game leader…'}
+          gameId={findGameId(room.setupName)}
           players={players}
           currentUsername={currentUsername}
         />

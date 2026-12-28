@@ -1,30 +1,35 @@
 import React, { useState } from 'react';
 import PlayerList from '../components/PlayerList';
 import Screen from '../components/Screen';
-import { copyRoomUrl, getRoomUrl } from '../utils/shareRoom';
+import GameRules from '../components/GameRules';
+import useInviteUrl from '../hooks/useInviteUrl';
+import { copyRoomUrl } from '../utils/shareRoom';
 
 const WaitingScreen = ({
   message,
   players,
   currentUsername = '',
-  roomUrl = getRoomUrl(),
+  gameId,
+  roomUrl,
   copyRoomUrlFn = copyRoomUrl,
 }) => {
   const [copyStatus, setCopyStatus] = useState('');
+  const { url: inviteUrl } = useInviteUrl(roomUrl);
 
   const handleCopyRoomUrl = async () => {
-    const copied = await copyRoomUrlFn(roomUrl);
+    const copied = await copyRoomUrlFn(inviteUrl);
     setCopyStatus(copied ? 'Copied' : 'Copy unavailable');
   };
 
   return (
     <Screen>
       <div className="text-container slide-up">{message}</div>
-      {roomUrl ? (
+      <GameRules gameId={gameId} />
+      {inviteUrl ? (
         <div className="room-share">
           <div>
             <span>Room link</span>
-            <code>{roomUrl}</code>
+            <code>{inviteUrl}</code>
           </div>
           <button type="button" className="button button-small" onClick={handleCopyRoomUrl}>
             Copy

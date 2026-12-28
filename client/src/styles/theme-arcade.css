@@ -362,7 +362,8 @@
     .betting-scoreboard th:last-child, .betting-scoreboard td:last-child { width: 95px; }
 }
 @media (max-width: 420px) {
-    .app-header-right:has(.header-wallet) .room-connection { font-size: .6rem; }
+    /* The dot shows the status here. The banner explains any connection problem. */
+    .app-header-right:has(.header-wallet) .room-connection { font-size: 0; gap: 0; }
     .app-header-right:has(.header-wallet) { gap: 6px; }
 }
 
