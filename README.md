@@ -249,7 +249,7 @@ Authenticated reconnects during setup or replay cancel work owned by the old lea
 
 Trivia setup IDs identify a form session and stay stable while categories refresh or a start is rejected. Entered settings survive those updates; choosing a new setup resets them. Colours setup requires two connected, named players, preserves entered values after rejection, and uses existing room balances. Colours player and bet dictionaries have no prototypes, allowing names such as `constructor` and `__proto__` to play normally.
 
-Spotify rounds require an active, controllable device. After playback starts or advances, the server waits up to eight seconds for Spotify to confirm a playable song from the selected playlist; advances must report a different song before the round starts.
+Spotify rounds require an active, controllable device. After playback starts or advances, the server waits up to 20 seconds for Spotify to confirm a playable song from the selected playlist; advances must report a different song before the round starts.
 
 `npm test` includes multiplayer tests over actual local WebSocket connections with mocked Spotify and Trivia services, so the suite does not control your Spotify account. The tests cover scoring, answer privacy, stale messages, reconnects, leader changes, deadlines, errors, and port release on shutdown.
 

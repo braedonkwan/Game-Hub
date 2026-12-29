@@ -65,3 +65,25 @@ test('the playback deadline also bounds a request that never resolves', async ()
     await assert.rejects(waitForPlayback({ playlistId: 'mix', trackIds: new Set(['new']),
         readPlayback: () => new Promise(() => {}), timeoutMs: 15 }), /in time/);
 });
+
+test('a stuck playback check is cancelled and tried again', async () => {
+    const signals = [];
+    const result = await waitForPlayback({ playlistId: 'mix', previousTrackId: 'old', trackIds: new Set(['old', 'new']),
+        readPlayback: (signal) => {
+            signals.push(signal);
+            return signals.length === 1 ? new Promise(() => {}) : Promise.resolve(state('new'));
+        }, checkTimeoutMs: 15, pollMs: 1 });
+    assert.equal(result.id, 'new');
+    assert.deepEqual(signals.map((signal) => signal.aborted), [true, false]);
+});
+
+test('a song confirmed after 15 seconds still starts the round without constant polling', async () => {
+    let now = 0;
+    let checks = 0;
+    const result = await waitForPlayback({ playlistId: 'mix', previousTrackId: 'old', trackIds: new Set(['old', 'new']),
+        readPlayback: async () => { checks++; return state(now >= 15000 ? 'new' : 'old'); },
+        now: () => now, pause: async (ms) => { now += ms; } });
+    assert.equal(result.id, 'new');
+    assert.equal(now, 15000);
+    assert.equal(checks, 25);
+});

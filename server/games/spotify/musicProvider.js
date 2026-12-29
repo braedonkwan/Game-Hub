@@ -21,8 +21,9 @@ const { getPlaybackIssue, requireActiveDevice, waitForPlayback } = require('./pl
 function createSpotifyMusicProvider(spotify, { playbackTimeoutMs } = {}) {
     /** @param {string} playlistId @param {import('../../types.js').Track[]} tracks @param {string | undefined} previousTrackId @param {AbortSignal} signal */
     const confirm = (playlistId, tracks, previousTrackId, signal) => waitForPlayback({
-        readPlayback: () => spotify.getPlaybackState({ signal }), playlistId, requireShuffle: true,
-        readCurrentlyPlaying: spotify.getCurrentlyPlaying?.bind(spotify, { signal }),
+        readPlayback: (/** @type {AbortSignal} */ requestSignal) => spotify.getPlaybackState({ signal: requestSignal }),
+        playlistId, requireShuffle: true,
+        readCurrentlyPlaying: (/** @type {AbortSignal} */ requestSignal) => spotify.getCurrentlyPlaying?.({ signal: requestSignal }),
         trackIds: new Set(tracks.map((track) => track.id)), previousTrackId,
         signal, timeoutMs: playbackTimeoutMs,
     });

@@ -1,3 +1,10 @@
+const CONFIRM_TIMEOUT_MS = 20000;
+const CHECK_TIMEOUT_MS = 3000;
+// Poll quickly at first, then ease off so a slow song change does not hit Spotify's rate limit.
+const FAST_POLL_WINDOW_MS = 3000;
+const SLOW_POLL_MS = 1000;
+const CHECK_TIMED_OUT = Symbol('playback check timed out');
+
 function playbackTimeout(detail) {
     return new Error(`Spotify did not confirm the expected song in time. ${detail} Resume the selected playlist on the host device and try again.`);
 }
@@ -15,10 +22,12 @@ function requireActiveDevice(state) {
     if (state.device.is_restricted) throw new Error('This Spotify device cannot be controlled. Choose another device.');
 }
 
-function readBeforeDeadline(readPlayback, remainingMs, signal) {
+// Resolves to CHECK_TIMED_OUT and cancels the request when one check takes too long.
+function readWithTimeout(read, timeoutMs, signal) {
     return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => finish(playbackTimeout('The last playback check did not finish.')), remainingMs);
-        const aborted = () => finish(new Error('Playback check cancelled.'));
+        const request = new AbortController();
+        const timer = setTimeout(() => { finish(null, CHECK_TIMED_OUT); request.abort(); }, timeoutMs);
+        const aborted = () => { finish(new Error('Playback check cancelled.')); request.abort(); };
         function finish(error, value) {
             clearTimeout(timer);
             signal?.removeEventListener('abort', aborted);
@@ -26,7 +35,7 @@ function readBeforeDeadline(readPlayback, remainingMs, signal) {
         }
         if (signal?.aborted) { aborted(); return; }
         signal?.addEventListener('abort', aborted, { once: true });
-        Promise.resolve().then(readPlayback).then((value) => finish(null, value), finish);
+        Promise.resolve().then(() => read(request.signal)).then((value) => finish(null, value), finish);
     });
 }
 
@@ -44,15 +53,27 @@ function getPlaybackIssue(state, playlistUri, trackIds, previousTrackId) {
 }
 
 async function waitForPlayback({ readPlayback, readCurrentlyPlaying, playlistId, trackIds, previousTrackId,
-    signal, requireShuffle = false, timeoutMs = 8000, pollMs = 250, now = Date.now, pause = wait }) {
-    const deadline = now() + timeoutMs;
+    signal, requireShuffle = false, timeoutMs = CONFIRM_TIMEOUT_MS, checkTimeoutMs = CHECK_TIMEOUT_MS,
+    pollMs = 250, now = Date.now, pause = wait }) {
+    const startedAt = now();
+    const deadline = startedAt + timeoutMs;
+    const read = (request) => readWithTimeout(request, Math.min(checkTimeoutMs, Math.max(0, deadline - now())), signal);
+    const pauseBeforeNextCheck = () => {
+        const interval = now() - startedAt < FAST_POLL_WINDOW_MS ? pollMs : Math.max(pollMs, SLOW_POLL_MS);
+        return pause(Math.min(interval, Math.max(0, deadline - now())), signal);
+    };
     const playlistUri = `spotify:playlist:${playlistId}`;
     let issue = 'Spotify returned no playback state.';
     let checkedCurrentSong = false;
     let reads = 0;
     while (now() < deadline) {
         if (signal?.aborted) throw new Error('Playback check cancelled.');
-        const state = await readBeforeDeadline(readPlayback, deadline - now(), signal);
+        const state = await read(readPlayback);
+        if (state === CHECK_TIMED_OUT) {
+            issue = 'The last playback check did not finish.';
+            await pauseBeforeNextCheck();
+            continue;
+        }
         // An advance can identify a new playlist track from its ID when Spotify omits the context.
         issue = getPlaybackIssue(state, playlistUri, trackIds, previousTrackId);
         const shuffleReady = !requireShuffle || state?.shuffle_state === true;
@@ -63,19 +84,20 @@ async function waitForPlayback({ readPlayback, readCurrentlyPlaying, playlistId,
         if (shuffleReady && readCurrentlyPlaying && !checkedCurrentSong && reads >= 2 && previousTrackId
             && state?.item?.id === previousTrackId && state.device?.is_active && !state.device.is_restricted) {
             checkedCurrentSong = true;
-            const current = await readBeforeDeadline(async () => {
+            const current = await read(async (requestSignal) => {
                 try {
-                    return await readCurrentlyPlaying();
+                    return await readCurrentlyPlaying(requestSignal);
                 } catch (error) {
                     if (signal?.aborted || error.status === 429 || error.status === 401) throw error;
                     return null;
                 }
-            }, deadline - now(), signal);
-            if (current && !getPlaybackIssue({ ...current, device: state.device }, playlistUri, trackIds, previousTrackId)) {
+            });
+            if (current && current !== CHECK_TIMED_OUT
+                && !getPlaybackIssue({ ...current, device: state.device }, playlistUri, trackIds, previousTrackId)) {
                 return current.item;
             }
         }
-        await pause(Math.min(pollMs, Math.max(0, deadline - now())), signal);
+        await pauseBeforeNextCheck();
     }
     throw playbackTimeout(issue);
 }
