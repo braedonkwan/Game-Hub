@@ -18,7 +18,7 @@ export const PARTY_GAMES = {
   },
   liars_dice: {
     title: GAME_NAMES.liars_dice,
-    rules: ['Seats are drawn at random. Start with five private dice. Bid how many dice across the table show a face. Ones count as ones.',
+    rules: ['Seats are drawn at random. Start with up to five private dice. Fewer dice make a quicker game for a full table. Bid how many dice across the table show a face. Ones count as ones.',
       'Raise the quantity or keep it and raise the face. Challenge if you think there are fewer matches.',
       'A false bid costs the bidder one die. Otherwise the challenger loses one. Last player with dice wins.',
       'After 20 seconds you challenge automatically or open with one 1.'],
@@ -32,8 +32,8 @@ export const PARTY_GAMES = {
   rps_royale: {
     title: GAME_NAMES.rps_royale,
     rules: ['Choose secretly within 12 seconds. A timeout picks a random throw.',
-      'Rock beats scissors, scissors beat paper, paper beats rock. If one or all three throws appear, everyone still in plays again.',
-      'Losing throws are eliminated. Last player wins. Survivors split the pot after 20 rounds.'],
+      'Rock beats scissors, scissors beat paper, paper beats rock. When all three appear, each throw scores the players it beats minus the players who beat it, and the lowest is out.',
+      'Level throws play again. Last player wins. Survivors split the pot after 20 rounds.'],
   },
   in_between: {
     title: GAME_NAMES.in_between,

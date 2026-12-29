@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const { createShoe } = require('../cards/cardShoe');
 const { shuffleArray } = require('../../utils');
-const { DEFAULT_GAP_ROUNDS, RUSH_COLOURS, RUSH_MISS_POINTS, RUSH_MS } = require('../../../shared/protocol.mjs');
+const { DEFAULT_GAP_ROUNDS, MAX_DICE_EACH, RUSH_COLOURS, RUSH_MISS_POINTS, RUSH_MS } = require('../../../shared/protocol.mjs');
 const { exitScore } = require('../../../shared/crash.mjs');
 
 const throws = ['rock', 'paper', 'scissors'];
@@ -25,26 +25,32 @@ function gapResult([low, high, third]) {
     return value > rank(low) && value < rank(high) ? 1 : -1;
 }
 
+// Each throw scores the players it beats minus the players who beat it. The lowest score is out.
 function resolveThrows(players) {
-    const choices = new Set(players.map(p => p.choice));
-    if (choices.size !== 2) return 'Draw! Everyone still in throws again.';
-    const win = [...choices].find(choice => choices.has(beats[choice]));
+    const count = Object.fromEntries(throws.map(choice => [choice, players.filter(p => p.choice === choice).length]));
+    const margin = choice => count[beats[choice]] - count[throws.find(other => beats[other] === choice)];
+    const shown = throws.filter(choice => count[choice]);
+    const worst = Math.min(...shown.map(margin));
+    const out = shown.filter(choice => margin(choice) === worst);
+    if (out.length === shown.length) return 'Draw! Everyone still in throws again.';
     for (const p of players) {
-        p.active = p.choice === win;
+        p.active = !out.includes(p.choice);
         p.score = Number(p.active);
     }
-    return win + ' beats ' + beats[win] + '.';
+    const [win] = shown.filter(choice => !out.includes(choice));
+    if (shown.length === 2) return win + ' beats ' + out[0] + '.';
+    return out.join(' and ') + (out.length === 1 ? ' loses' : ' lose') + ' to more players than anyone else.';
 }
 
-function createMatch(id, names, maxRounds = DEFAULT_GAP_ROUNDS, partyMode) {
+function createMatch(id, names, maxRounds = DEFAULT_GAP_ROUNDS, partyMode, diceEach = MAX_DICE_EACH) {
     const dice = id === 'liars_dice';
     // Turn order matters here, so joining first must not decide who opens.
     const seats = dice ? shuffleArray(names, length => crypto.randomInt(length)) : names;
     const players = seats.map(username => ({
-        username, score: dice ? 5 : Number(id === 'rps_royale'), active: true,
+        username, score: dice ? diceEach : Number(id === 'rps_royale'), active: true,
         choice: null, result: '', dice: [],
     }));
-    const match = { id, players, maxRounds, partyMode, round: 0, bid: null, current: dice ? players[0] : null,
+    const match = { id, players, maxRounds, partyMode, diceEach, round: 0, bid: null, current: dice ? players[0] : null,
         cards: [], message: '', revealing: false, finalists: null };
     return match;
 }

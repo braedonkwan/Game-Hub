@@ -13,6 +13,7 @@ export const COLOUR_NAMES = Object.freeze(['red', 'orange', 'yellow', 'green', '
 export const ROOM_STARTING_BALANCE_CENTS = 0;
 export const DEFAULT_GAP_ROUNDS = 5;
 export const MAX_GAP_ROUNDS = 20;
+export const MAX_DICE_EACH = 5;
 export const RUSH_MISS_POINTS = 250;
 export const MINES_REWARD_CENTS = 500;
 export const COLOURS_GROSS_PAYOUT_MULTIPLIER = 6;
@@ -55,7 +56,7 @@ export const partyMode = value => value === 'numbers' || value === 'alphanumeric
 
 export const setupFields = Object.freeze({
     decks: integer, shuffleEvery: integer, buyInCents: integer, maxRounds: integer, playlistId, guessSeconds: integer, category, difficulty,
-    partyMode, type: questionType, betSeconds: integer,
+    partyMode, diceEach: integer, type: questionType, betSeconds: integer,
 });
 /** @typedef {(value: unknown) => boolean} Validator */
 /** @param {unknown} value @param {Record<string, Validator>} required @param {Record<string, Validator>} [optional] */

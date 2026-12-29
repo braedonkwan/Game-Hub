@@ -1406,7 +1406,12 @@ test('room balances settle winner-take-all pots and carry through all four games
     assert.deepEqual(hostRow.byGame, { spotify: 725, trivia: -600, colours: bettor === host ? 500 : -500 });
     assert.equal(hostRow.committedCents, 0);
     assert.equal(hostRow.openingCents + Object.values(hostRow.byGame).reduce((sum, n) => sum + n, 0), hostRow.balanceCents);
-    await nextGame(coloursResult);
+    // A one-bet limit still gives the second player a turn. They pass.
+    ready(host, coloursResult);
+    ready(guest, coloursResult);
+    const reply = await banker.wait(m => m.type === 'colours_round' && m.canBet);
+    banker.send({ type: 'colours_bet', roundId: reply.roundId, bets: {} });
+    await nextGame(await host.wait(m => m.type === 'scoreboard' && m.gameId === 'colours' && m.round === 2));
 
     host.send({ type: 'select_game', gameId: 'mines' });
     await host.wait(m => m.type === 'mines_setup');

@@ -44,6 +44,7 @@ const ColoursSetupScreen = ({ config, onStart, onNewGame, players = [], survival
   );
   const isQuickMatch = matchMode === 'quick';
   const parsedBetLimit = parseSetupNumber(betLimit, minBetLimit, maxBetLimit);
+  const laps = Math.ceil((parsedBetLimit || 0) / connectedPlayerCount);
   const canSubmit = hasEnoughPlayers && Boolean(parsedBetSeconds) &&
     (!isQuickMatch || Boolean(parsedBetLimit)) && !isLocked;
 
@@ -64,6 +65,9 @@ const ColoursSetupScreen = ({ config, onStart, onNewGame, players = [], survival
       {isQuickMatch ? (
         <>
           <NumberField label="Bet limit" value={betLimit} min={minBetLimit} max={maxBetLimit} onChange={setBetLimit} />
+          {hasEnoughPlayers && laps > 0 && <p className="field-help">
+            {laps * connectedPlayerCount} bets with {connectedPlayerCount} players. Everyone bets and banks {laps === 1 ? 'once' : laps + ' times'}.
+          </p>}
           <p className="field-help">Highest balance wins. Passes and skipped turns count. The match ends early if only one player remains.</p>
         </>
       ) : null}

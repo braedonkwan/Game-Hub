@@ -28,7 +28,10 @@ let finishColoursTurn;
 let driveMines = false;
 let firstGuestPick;
 const wallet = require('../server/room/roomWallet').createRoomWallet();
-for (const name of ['Alex', 'Blake', 'Casey', 'Drew', 'EmeryWithALongPlayerName']) wallet.setBalance(name, 10000);
+// A full table, with names long enough to test wrapping.
+const guests = ['Blake', 'Casey', 'Drew', 'EmeryWithALongPlayerName', 'Frankie', 'Gray', 'HarperWithALongUsername'];
+const seats = guests.length + 1;
+for (const name of ['Alex', ...guests]) wallet.setBalance(name, 10000);
 const hub = createGameHubServer({
     wallet,
     config: { port: 0, host: '127.0.0.1', inviteHost: '192.168.1.20', spotifyConfigured: false },
@@ -318,8 +321,8 @@ async function main() {
     await call('Input.insertText', { text: 'Alex' });
     await click('input[type="submit"]');
     await waitFor('.room-modes');
-    for (const name of ['Blake', 'Casey', 'Drew', 'EmeryWithALongPlayerName']) await guest(port, name);
-    await until('document.querySelectorAll(".room-roster li").length === 5');
+    for (const name of guests) await guest(port, name);
+    await until('document.querySelectorAll(".room-roster li").length === ' + seats);
     await click('[data-mode="survival"]', true);
     await waitFor('#entry-amount');
     await until('document.querySelector(".room-invite code").textContent.startsWith("http://192.168.1.20:")');
@@ -361,7 +364,7 @@ async function main() {
     await waitFor('.theme-baccarat .bj-settings');
     await captureSizes('baccarat-setup');
     try {
-        crypto.randomInt = () => 0;
+        crypto.randomInt = length => length - 1;
         await click('.bj > .button', true);
         await waitFor('.bj-seat.active .button');
     } finally { crypto.randomInt = shuffle; }
@@ -381,11 +384,11 @@ async function main() {
     await viewport(sizes[0]);
     await evaluate('document.activeElement?.blur()');
     await key('a', 'KeyA', 65);
-    await until('document.getElementById("round-lock-count")?.textContent === "4 of 5 locked in"');
+    await until('document.getElementById("round-lock-count")?.textContent === "' + guests.length + ' of ' + seats + ' locked in"');
     await captureSizes('round-waiting');
     finishTriviaRound();
     await until('!!document.querySelector(".scoreboard-table")');
-    await until('document.querySelector(".ready-summary strong")?.textContent === "4 of 5 ready"');
+    await until('document.querySelector(".ready-summary strong")?.textContent === "' + guests.length + ' of ' + seats + ' ready"');
     await captureSizes('scoreboard');
     await viewport(sizes[0]); await backToLobby(true);
     await viewport(sizes[2]);
@@ -448,9 +451,19 @@ async function main() {
     await captureSizes('colours-watching');
     finishColoursTurn();
     await waitFor('.colour-bet-reveal');
-    await until('document.querySelector(".ready-summary strong")?.textContent === "4 of 5 ready"');
+    await until('document.querySelector(".ready-summary strong")?.textContent === "' + guests.length + ' of ' + seats + ' ready"');
     assert.ok((await evaluate('document.querySelector(".colour-payout-formula").textContent')).startsWith(String.fromCharCode(36) + maxStake + ' on Red'));
     await captureSizes('colours-result');
+    // Quick Match plays a full lap, so the rest of the table passes in turn.
+    for (let turn = 2; turn <= seats; turn++) {
+        await click('.scoreboard-container input[type="button"]', true);
+        // The banker who went broke leaves a spare turn, which can fall to the browser player.
+        await until(`(() => {
+            document.querySelector('.colour-actions .button:enabled')?.click();
+            const text = document.body.innerText;
+            return text.includes('Bet ${turn} of ${seats}') && text.includes('Colours bet result');
+        })()`);
+    }
     await click('input[value="See final balances"]', true);
     await until('document.body.innerText.includes("Alex wins Quick Match with ' + expectedWallet + '!")');
     await waitFor('input[value="New Game"]');
@@ -504,10 +517,11 @@ async function main() {
     await call('Input.insertText', { text: '5' });
     await click('.mines-setup .button', true);
     await waitFor('.mine-cell:enabled');
-    assert.ok(await evaluate('document.querySelector(".mine-earnings").textContent.includes("$25.00")'));
+    const fullPot = String.fromCharCode(36) + (5 * seats).toFixed(2);
+    assert.ok(await evaluate('document.querySelector(".mine-earnings").textContent.includes("' + fullPot + '")'));
     await click('.standings-button', true);
     await waitFor('.standings-dialog[open] .standings-totals');
-    assert.ok(await evaluate('document.querySelector(".standings-totals").textContent.includes("In the pot$25.00")'));
+    assert.ok(await evaluate('document.querySelector(".standings-totals").textContent.includes("In the pot' + fullPot + '")'));
     await key('Escape', 'Escape', 27);
     await until('!document.querySelector("dialog[open]")');
     driveMines = true;
@@ -516,7 +530,7 @@ async function main() {
         document.querySelector('.mine-cell:enabled')?.click();
         return false;
     })()`);
-    assert.equal(await evaluate('document.querySelector(".standings li b").textContent'), '$25.00');
+    assert.equal(await evaluate('document.querySelector(".standings li b").textContent'), fullPot);
     crypto.randomInt = originalRandomInt;
     await captureSizes('session-results');
     await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

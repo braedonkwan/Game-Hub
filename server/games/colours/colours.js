@@ -48,6 +48,9 @@ const buildColoursSetupPayload = (error) => ({
 const createColoursState = (overrides = {}) => ({
     betTimeoutMs: COLOURS_BET_TIMEOUT_MS,
     betLimit: null,
+    // Quick Match only. Bets rounded up so that everyone bets and banks equally often.
+    totalTurns: null,
+    turns: [],
     playerOrder: [],
     players: Object.create(null),
     bankerKey: null,
@@ -98,6 +101,8 @@ const initializeColoursGame = (
     if (state.playerOrder.length < 2) {
         throw new Error('At least two players are required to start Colours.');
     }
+    const seats = state.playerOrder.length;
+    if (betLimit !== null) state.totalTurns = Math.ceil(betLimit / seats) * seats;
     const selectedIndex = chooseIndex(state.playerOrder.length);
     if (!Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= state.playerOrder.length) {
         throw new Error('Unable to select the initial banker.');
@@ -116,6 +121,14 @@ const getNextColoursBettorKey = (state) => {
     if (!state.bankerKey || !state.playerOrder.length) return null;
     const bankerIndex = state.playerOrder.indexOf(state.bankerKey);
     if (bankerIndex < 0) return null;
+    if (state.totalTurns !== null) {
+        // The player with the fewest bets goes next, then whoever has faced this banker least.
+        const others = [...state.playerOrder.slice(bankerIndex + 1), ...state.playerOrder.slice(0, bankerIndex)]
+            .filter(key => getActivePlayerKeys(state).includes(key));
+        const bets = key => state.turns.filter(turn => turn.bettor === key).length;
+        const meetings = key => state.turns.filter(turn => turn.bettor === key && turn.banker === state.bankerKey).length;
+        return others.sort((a, b) => bets(a) - bets(b) || meetings(a) - meetings(b))[0] ?? null;
+    }
     const completed = new Set(state.completedBettorKeys);
     for (let offset = 1; offset < state.playerOrder.length; offset += 1) {
         const key = state.playerOrder[(bankerIndex + offset) % state.playerOrder.length];
@@ -261,6 +274,7 @@ const advanceColoursTurn = (state) => {
         state.bankerAdvancedForRemoval = false;
         return true;
     }
+    state.turns.push({ banker: state.roundBankerKey, bettor: state.roundBettorKey });
     if (
         state.roundBettorKey &&
         !state.completedBettorKeys.includes(state.roundBettorKey)
@@ -271,7 +285,7 @@ const advanceColoursTurn = (state) => {
     const banker = state.players[state.bankerKey];
     const bankerCanContinue =
         banker && !banker.eliminated && banker.balanceCents > 0;
-    if (bankerCanContinue && getNextColoursBettorKey(state)) {
+    if (state.totalTurns === null && bankerCanContinue && getNextColoursBettorKey(state)) {
         return false;
     }
 
@@ -284,6 +298,7 @@ const getColoursNextTurn = (state) => {
     const preview = {
         ...state,
         completedBettorKeys: [...state.completedBettorKeys],
+        turns: [...state.turns],
     };
     const bankerRotates = advanceColoursTurn(preview);
     const bankerKey = preview.bankerKey;
@@ -336,7 +351,7 @@ const getColoursWinner = (state) => {
 };
 
 const isColoursMatchOver = (state) =>
-    (state.betLimit !== null && state.round >= state.betLimit) || getActivePlayerKeys(state).length <= 1;
+    (state.totalTurns !== null && state.round >= state.totalTurns) || getActivePlayerKeys(state).length <= 1;
 
 module.exports = {
     COLOUR_NAMES,

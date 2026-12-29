@@ -37,13 +37,16 @@ test('dice bids must rise, respect the remaining dice and count exact faces', t 
     assert.equal(m.current.score, 3);
 });
 
-test('royale replays one or three throws and eliminates only the beaten group', () => {
+test('royale replays level throws and eliminates the group beaten by the most players', () => {
     for (const [choices, expected] of [
         [['rock','paper','scissors'], [true,true,true]],
         [['paper','paper','paper'], [true,true,true]],
         [['rock','scissors','rock'], [true,false,true]],
         [['rock','paper','rock'], [false,true,false]],
         [['scissors','paper','paper'], [true,false,false]],
+        [['rock','rock','paper','scissors'], [true,true,true,false]],
+        [['rock','rock','rock','paper','paper','scissors'], [false,false,false,true,true,false]],
+        [['rock','rock','paper','paper','scissors','scissors'], [true,true,true,true,true,true]],
     ]) {
         const players = choices.map(choice => ({ choice, active: true }));
         resolveThrows(players);

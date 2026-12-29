@@ -76,7 +76,7 @@ function createColoursController({ game, clients, wallet, isActiveClient, isPart
             gameId: COLOURS_GAME_ID,
             roundId: game.roundId,
             round: game.colours.round,
-            ...(game.colours.betLimit === null ? {} : { total: game.colours.betLimit }),
+            ...(game.colours.totalTurns === null ? {} : { total: game.colours.totalTurns }),
             banker: banker
                 ? { username: banker.username, balanceCents: banker.balanceCents }
                 : null,
@@ -125,7 +125,7 @@ function createColoursController({ game, clients, wallet, isActiveClient, isPart
             gameId: COLOURS_GAME_ID,
             roundId: game.roundId,
             round: game.colours.round,
-            total: game.colours.betLimit,
+            total: game.colours.totalTurns,
             banker: game.colours.roundBankerUsername,
             bettor: game.colours.roundBettorUsername,
             nextBanker: nextBanker?.username || null,

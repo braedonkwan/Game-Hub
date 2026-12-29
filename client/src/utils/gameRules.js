@@ -10,7 +10,7 @@ const RULES = {
     'Highest total takes the pot. Ties split it.'],
   colours: ['Players take turns betting on six colours against the banker, who picks the winning colour without seeing the bets.',
     'A stake on the winning colour returns 6\u00d7 in total. Every other stake goes to the banker.',
-    'The banker rotates after facing the table. Last player with money wins, or the highest balance in Quick Match.'],
+    'The banker rotates after facing the table. Last player with money wins. In Quick Match the banker changes every bet, everyone gets equal turns and the highest balance wins.'],
   mines: ['Take turns opening one square on a shared board. One square hides a mine.',
     'Hit the mine and you are out. The survivors start a fresh board in a new order.',
     'You can pass once per match. After 20 seconds a random square opens for you. Last player left wins.'],

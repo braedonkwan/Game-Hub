@@ -4,7 +4,7 @@ const { playerKey } = require('../../utils');
 const { MIN_TABLE_PLAYERS, MAX_TABLE_PLAYERS } = require('../../../shared/games.mjs');
 const { createGameController } = require('../gameController');
 const { createMatch, beginRound, move, expire } = require('./partyRules');
-const { DEFAULT_GAP_ROUNDS, MAX_GAP_ROUNDS, RUSH_MS } = require('../../../shared/protocol.mjs');
+const { DEFAULT_GAP_ROUNDS, MAX_DICE_EACH, MAX_GAP_ROUNDS, RUSH_MS } = require('../../../shared/protocol.mjs');
 const { SAFE_MS, MAX_FLIGHT_MS } = require('../../../shared/crash.mjs');
 const { SETUP, SELECT_ANSWER, WAITING, GAME_OVER } = GAME_STATES;
 
@@ -101,7 +101,7 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
         publish();
     }
 
-    function start(predicate, maxRounds = DEFAULT_GAP_ROUNDS, partyMode) {
+    function start(predicate, { maxRounds = DEFAULT_GAP_ROUNDS, partyMode, diceEach = MAX_DICE_EACH }) {
         if (memory || rush) {
             const modes = memory ? ['numbers', 'alphanumeric'] : ['ink', 'word'];
             partyMode ??= modes[0];
@@ -110,13 +110,16 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
         if (configurableRounds && (!Number.isInteger(maxRounds) || maxRounds < 1 || maxRounds > MAX_GAP_ROUNDS)) {
             return resetToSetupWithError('Choose 1 to ' + MAX_GAP_ROUNDS + ' rounds.');
         }
+        if (id === 'liars_dice' && (!Number.isInteger(diceEach) || diceEach < 1 || diceEach > MAX_DICE_EACH)) {
+            return resetToSetupWithError('Choose 1 to ' + MAX_DICE_EACH + ' dice each.');
+        }
         const names = matchPlayers(predicate);
         if (names.length < MIN_TABLE_PLAYERS || names.length > MAX_TABLE_PLAYERS) {
             return resetToSetupWithError(`${name} needs ${MIN_TABLE_PLAYERS} to ${MAX_TABLE_PLAYERS} players.`);
         }
         pot = openPot(names);
         if (!pot) return resetToSetupWithError('Check the buy-in and balances.');
-        match = createMatch(id, names, maxRounds, partyMode);
+        match = createMatch(id, names, maxRounds, partyMode, diceEach);
         game.phase = SELECT_ANSWER;
         // The leader knows when they press Start. Give everyone the same notice before a speed round.
         transition(rush ? 'ready' : 'start');
@@ -138,8 +141,8 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
         // Exits stay private until the crash, including in the player list.
         concealedStatus: crash ? 'In flight' : '',
         sendSetup, sync, handleAnswer,
-        setup: (_, settings, predicate) => start(predicate, settings.maxRounds, settings.partyMode),
-        replay: (_, predicate) => start(predicate, match.maxRounds, match.partyMode),
+        setup: (_, settings, predicate) => start(predicate, settings),
+        replay: (_, predicate) => start(predicate, match),
         hasPlayer: username => Boolean(find(username)?.active),
         // Knocked-out players still belong to the match and see it through.
         isEntrant: client => Boolean(find(client.username)),

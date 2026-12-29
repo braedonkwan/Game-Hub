@@ -43,6 +43,8 @@ describe('ColoursSetupScreen', () => {
     expect(betLimit).toHaveValue('10');
     fireEvent.change(betLimit, { target: { value: '51' } });
     expect(screen.getByRole('button', { name: 'Start Colours' })).toBeDisabled();
+    fireEvent.change(betLimit, { target: { value: '5' } });
+    expect(screen.getByText('6 bets with 2 players. Everyone bets and banks 3 times.')).toBeTruthy();
     fireEvent.change(betLimit, { target: { value: '6' } });
     fireEvent.click(screen.getByRole('button', { name: 'Start Colours' }));
     expect(onStart).toHaveBeenCalledWith({ betSeconds: 30, maxRounds: 6 });

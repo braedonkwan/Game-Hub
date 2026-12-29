@@ -10,6 +10,7 @@ const {
     getColoursWinner,
     haveAllEligiblePlayersBet,
     initializeColoursGame,
+    isColoursMatchOver,
     prepareColoursRound,
     removeColoursPlayer,
     rotateColoursBanker,
@@ -298,4 +299,33 @@ test('winner detection and permanent removal cannot leave a stale banker', () =>
     assert.equal(state.bankerKey, 'cam');
     removeColoursPlayer(state, 'Cam');
     assert.equal(getColoursWinner(state).username, 'Ada');
+});
+
+test('Quick Match gives every player equal turns as bettor and banker', () => {
+    for (let players = 2; players <= 8; players++) {
+        const names = Array.from({ length: players }, (_, i) => 'P' + i);
+        const state = initializeColoursGame(names, () => 10000, () => 0, 30000, 10);
+        const bets = {};
+        const banks = {};
+        const pairs = new Set();
+        for (;;) {
+            prepareColoursRound(state);
+            const { bankerKey, bettorKey } = state;
+            assert.notEqual(bankerKey, bettorKey);
+            bets[bettorKey] = (bets[bettorKey] ?? 0) + 1;
+            banks[bankerKey] = (banks[bankerKey] ?? 0) + 1;
+            pairs.add(bankerKey + bettorKey);
+            if (isColoursMatchOver(state)) break;
+            const next = getColoursNextTurn(state);
+            assert.equal(advanceColoursTurn(state), true);
+            assert.equal(state.bankerKey, next.bankerKey);
+        }
+        const laps = Math.ceil(10 / players);
+        assert.equal(state.round, laps * players);
+        for (const counts of [bets, banks]) {
+            assert.equal(Object.keys(counts).length, players);
+            assert.ok(Object.values(counts).every(count => count === laps));
+        }
+        assert.equal(pairs.size, Math.min(laps, players - 1) * players, players + ' players should meet new opponents');
+    }
 });

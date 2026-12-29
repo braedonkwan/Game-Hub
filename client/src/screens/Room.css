@@ -91,6 +91,8 @@
     .app-shell .vertical.room-screen { padding: 16px 22px; gap: 10px 20px; }
     .room-invite { padding: 8px 12px; }
     .qr-code { width: 104px; }
+    /* Eight players fit beside the invite on a laptop. */
+    .room-roster li { margin-top: 6px; padding-top: 6px; }
     .room-screen .title { font-size: 2rem; }
     .room-screen button.standing-columns { min-height: 44px; }
     .room-screen .standings-totals { margin: 0 0 6px; }

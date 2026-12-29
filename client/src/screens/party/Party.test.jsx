@@ -76,3 +76,12 @@ test('Colour Rush counts everyone in before showing the first word', () => {
   expect(screen.getByText('Starts in 3s')).toBeTruthy();
   expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
+
+test("Liar's Dice sends the chosen number of dice", () => {
+  const startGame = vi.fn();
+  render(<PartySetup data={{ gameId: 'liars_dice' }} players={players} actions={{ startGame }} />);
+  expect(screen.getByLabelText('Dice each').value).toBe('5');
+  fireEvent.change(screen.getByLabelText('Dice each'), { target: { value: '3' } });
+  fireEvent.click(screen.getByText('Start game'));
+  expect(startGame).toHaveBeenCalledWith({ buyInCents: 0, diceEach: 3 });
+});
