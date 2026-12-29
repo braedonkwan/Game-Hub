@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { createShoe } = require('../cards/cardShoe');
-const { DEFAULT_GAP_ROUNDS, RUSH_COLOURS, RUSH_MS } = require('../../../shared/protocol.mjs');
+const { shuffleArray } = require('../../utils');
+const { DEFAULT_GAP_ROUNDS, RUSH_COLOURS, RUSH_MISS_POINTS, RUSH_MS } = require('../../../shared/protocol.mjs');
 const { exitScore } = require('../../../shared/crash.mjs');
 
 const throws = ['rock', 'paper', 'scissors'];
@@ -37,12 +38,14 @@ function resolveThrows(players) {
 
 function createMatch(id, names, maxRounds = DEFAULT_GAP_ROUNDS, partyMode) {
     const dice = id === 'liars_dice';
-    const players = names.map(username => ({
+    // Turn order matters here, so joining first must not decide who opens.
+    const seats = dice ? shuffleArray(names, length => crypto.randomInt(length)) : names;
+    const players = seats.map(username => ({
         username, score: dice ? 5 : Number(id === 'rps_royale'), active: true,
         choice: null, result: '', dice: [],
     }));
     const match = { id, players, maxRounds, partyMode, round: 0, bid: null, current: dice ? players[0] : null,
-        cards: [], message: '', revealing: false };
+        cards: [], message: '', revealing: false, finalists: null };
     return match;
 }
 
@@ -96,6 +99,15 @@ function diceTurn(m, command) {
     return m.players.filter(p => p.active).length === 1 ? 'finish' : 'reveal';
 }
 
+// When the last players all miss together, the closest answer wins.
+function breakMemoryTie(m, live) {
+    const correct = p => [...m.sequence].filter((character, i) => p.choice?.[i] === character).length;
+    const best = Math.max(...live.map(correct));
+    for (const p of live) if (p.choice) p.result = 'Missed · ' + correct(p) + '/' + m.sequence.length + ' in place';
+    m.finalists = live.filter(p => correct(p) === best);
+    m.message += m.finalists.length === 1 ? ' ' + m.finalists[0].username + ' was closest.' : ' The closest players tied.';
+}
+
 function resolveChoices(m) {
     const live = m.players.filter(p => p.active);
     if (m.id === 'memory_royale') {
@@ -105,17 +117,19 @@ function resolveChoices(m) {
             p.result = p.active ? 'Correct' : p.choice ? 'Missed' : 'Time up';
         }
         const left = live.filter(p => p.active).length;
-        m.message = 'Sequence: ' + m.sequence + (left === 0 ? '. Remaining players tied.' : '');
+        m.message = 'Sequence: ' + m.sequence + '.';
+        if (left === 0) breakMemoryTie(m, live);
         return left <= 1 || m.round === 20 ? 'finish' : 'reveal';
     }
     if (m.id === 'colour_rush') {
         const target = m[m.partyMode];
         m.message = (m.partyMode === 'ink' ? 'Ink' : 'Word') + ' was ' + target + '.';
         for (const p of live) {
-            const points = p.choice === target ? Math.max(1, Math.ceil((RUSH_MS - p.elapsed) / 5)) : 0;
+            const points = p.choice === target ? Math.max(1, Math.ceil((RUSH_MS - p.elapsed) / 5)) :
+                p.choice ? -RUSH_MISS_POINTS : 0;
             p.score += points;
-            p.result = points ? '+' + points + ' in ' + (p.elapsed / 1000).toFixed(2) + 's' :
-                p.choice ? 'Picked ' + p.choice : 'Time up';
+            p.result = points > 0 ? '+' + points + ' in ' + (p.elapsed / 1000).toFixed(2) + 's' :
+                p.choice ? points + ' for ' + p.choice : 'Time up';
         }
         return m.round === m.maxRounds ? 'finish' : 'reveal';
     }

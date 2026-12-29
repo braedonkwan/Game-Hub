@@ -19,13 +19,13 @@ test('scoreRound scores only correct submitted trivia answers', () => {
         scoreboard,
     });
 
-    assert.deepEqual(result.deltas, { 1: 990, 2: 0, 3: 0 });
+    assert.deepEqual(result.deltas, { 1: 998, 2: 0, 3: 0 });
     assert.deepEqual(result.outcomes, {
         1: { answered: true, answerTimeMs: 100, correct: true },
         2: { answered: true, answerTimeMs: 100, correct: false },
         3: { answered: false, correct: false },
     });
-    assert.equal(result.scoreboard[1].score, 1090);
+    assert.equal(result.scoreboard[1].score, 1098);
     assert.equal(result.scoreboard[2].score, 200);
     assert.equal(result.scoreboard[3].score, 300);
     assert.equal(result.scoreboard[1].streak, 3);

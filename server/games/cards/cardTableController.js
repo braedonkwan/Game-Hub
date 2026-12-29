@@ -1,6 +1,6 @@
-const { randomUUID } = require('node:crypto');
+const crypto = require('node:crypto');
 const { GAME_STATES } = require('../../constants');
-const { playerKey } = require('../../utils');
+const { playerKey, shuffleArray } = require('../../utils');
 const { MIN_TABLE_PLAYERS, MAX_TABLE_PLAYERS, MAX_DECKS, DEFAULT_DECKS, MAX_SHUFFLE_EVERY, DEFAULT_SHUFFLE_EVERY } = require('../../../shared/games.mjs');
 const { createGameController } = require('../gameController');
 const { createShoe } = require('./cardShoe');
@@ -54,7 +54,7 @@ function createCardTableController({ rules, game, matchPlayers, openPot, broadca
 
     function advance() {
         clearRoundTimeout();
-        const id = game.roundId = randomUUID();
+        const id = game.roundId = crypto.randomUUID();
         current = hands.find(hand => !hand.result);
         if (!current) return finish();
         deadlineAt = Date.now() + turnMs;
@@ -71,7 +71,7 @@ function createCardTableController({ rules, game, matchPlayers, openPot, broadca
         if (entrants.length < MIN_TABLE_PLAYERS || entrants.length > MAX_TABLE_PLAYERS) {
             return resetToSetupWithError(`${name} needs ${MIN_TABLE_PLAYERS} to ${MAX_TABLE_PLAYERS} players.`);
         }
-        // Preserve seat order across reconnects and put new arrivals at the end.
+        // A new shoe draws random seats. Later hands rotate them and put new arrivals at the end.
         const remaining = new Map(entrants.map(name => [playerKey(name), name]));
         const names = [];
         if (shoe.round) {
@@ -81,7 +81,8 @@ function createCardTableController({ rules, game, matchPlayers, openPot, broadca
                 remaining.delete(key);
             }
         }
-        names.push(...remaining.values());
+        const unseated = [...remaining.values()];
+        names.push(...(shoe.round ? unseated : shuffleArray(unseated, length => crypto.randomInt(length))));
         pot = openPot(names);
         if (!pot) return resetToSetupWithError('Check the buy-in and player balances.');
         shoe.begin(names.length);

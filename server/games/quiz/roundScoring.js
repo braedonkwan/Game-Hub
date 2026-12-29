@@ -3,14 +3,14 @@ const { playerKey } = require('../../utils');
 
 // Accepted answers belong to the round and can outlive their socket.
 /**
- * @param {{correctOptionId: string | null, submissions: Map<string, {optionId: string, answerTime: number}>, scoreboard: import('../../types.js').RoomState['scoreboard']}} round
+ * @param {{correctOptionId: string | null, limitMs?: number, submissions: Map<string, {optionId: string, answerTime: number}>, scoreboard: import('../../types.js').RoomState['scoreboard']}} round
  * @returns {{
  *   scoreboard: import('../../types.js').RoomState['scoreboard'],
  *   deltas: NonNullable<import('../../types.js').RoomState['lastRoundDeltas']>,
  *   outcomes: NonNullable<import('../../types.js').RoomState['lastRoundOutcomes']>
  * }}
  */
-function scoreRound({ correctOptionId, submissions, scoreboard }) {
+function scoreRound({ correctOptionId, limitMs, submissions, scoreboard }) {
     const deltas = {};
     const outcomes = {};
     const scores = {};
@@ -18,7 +18,7 @@ function scoreRound({ correctOptionId, submissions, scoreboard }) {
         const submission = submissions.get(playerKey(row.username));
         const answered = Boolean(submission?.optionId);
         const correct = answered && submission.optionId === correctOptionId;
-        const points = correct ? calculateRoundScore(submission.answerTime) : 0;
+        const points = correct ? calculateRoundScore(submission.answerTime, limitMs) : 0;
         deltas[id] = points;
         outcomes[id] = {
             answered, correct,

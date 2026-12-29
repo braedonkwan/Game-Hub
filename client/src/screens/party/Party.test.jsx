@@ -68,3 +68,11 @@ test('Colour Rush shows the ink and sends the clicked colour', () => {
   fireEvent.click(screen.getByRole('button', { name: /red/i }));
   expect(partyMove).toHaveBeenCalledWith('red', 'turn');
 });
+
+test('Colour Rush counts everyone in before showing the first word', () => {
+  render(<PartyRound data={{ ...data, gameId: 'colour_rush', partyMode: 'ink', revealing: true, message: 'Get ready!',
+    serverSentAt: 17100 }} username="Alex" actions={{}} />);
+  expect(screen.getByText('Get ready!')).toBeTruthy();
+  expect(screen.getByText('Starts in 3s')).toBeTruthy();
+  expect(screen.queryAllByRole('button')).toHaveLength(0);
+});

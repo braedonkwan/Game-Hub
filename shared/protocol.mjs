@@ -13,6 +13,7 @@ export const COLOUR_NAMES = Object.freeze(['red', 'orange', 'yellow', 'green', '
 export const ROOM_STARTING_BALANCE_CENTS = 0;
 export const DEFAULT_GAP_ROUNDS = 5;
 export const MAX_GAP_ROUNDS = 20;
+export const RUSH_MISS_POINTS = 250;
 export const MINES_REWARD_CENTS = 500;
 export const COLOURS_GROSS_PAYOUT_MULTIPLIER = 6;
 

@@ -83,7 +83,10 @@ function createQuizMatch({ game, clients, timings, isActiveClient, isParticipant
     function finalizeRound() {
         if (game.phase !== SELECT_ANSWER) return;
         clearRoundTimeout();
-        const result = scoreRound({ correctOptionId: game.correctOptionId, submissions, scoreboard: game.scoreboard });
+        const result = scoreRound({
+            correctOptionId: game.correctOptionId, limitMs: game.answerDeadlineAt - game.startTime,
+            submissions, scoreboard: game.scoreboard,
+        });
         game.scoreboard = result.scoreboard;
         game.lastRoundDeltas = result.deltas;
         game.lastRoundOutcomes = result.outcomes;

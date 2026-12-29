@@ -1,7 +1,11 @@
 export const MAX_ROUND_SCORE = 1000;
+const DEFAULT_LIMIT_MS = 30000;
 
-/** @param {number} elapsedMs @param {number} [maxScore] */
-export function calculateRoundScore(elapsedMs, maxScore = MAX_ROUND_SCORE) {
+// Points fall evenly from full to half across the time limit. Every second costs the same,
+// so a slow connection loses little and a correct answer always beats a wrong one.
+/** @param {number} elapsedMs @param {number} [limitMs] @param {number} [maxScore] */
+export function calculateRoundScore(elapsedMs, limitMs = DEFAULT_LIMIT_MS, maxScore = MAX_ROUND_SCORE) {
     if (!Number.isFinite(elapsedMs)) return 0;
-    return Math.max(0, maxScore - Math.round(Math.sqrt(Math.max(0, elapsedMs))));
+    const used = Math.max(0, Math.min(1, elapsedMs / limitMs));
+    return Math.round(maxScore * (1 - used / 2));
 }

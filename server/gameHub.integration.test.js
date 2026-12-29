@@ -222,7 +222,8 @@ async function startParty(t, gameId, timings = {}, settings = {}) {
 }
 
 test("Liar's Dice protects rolls, rejects lower bids and pays the last player", async t => {
-    t.mock.method(crypto, 'randomInt', () => 0);
+    // Keep the two seats in joining order and roll only ones.
+    t.mock.method(crypto, 'randomInt', length => length === 2 ? 1 : 0);
     const { host, guest, connect, wallet, snapshot, first, play } = await startParty(t, 'liars_dice');
     assert.deepEqual(first.players.map(p => p.dice.length), [5, 0]);
     const watcher = await connect('Observer');
@@ -1627,16 +1628,47 @@ test('Memory Royale hides the sequence, grows it and eliminates a miss', async t
     assert.equal(final.players[1].active, false);
 });
 
+test('Memory Royale pays only the closest player when everyone left misses', async t => {
+    t.mock.method(crypto, 'randomInt', () => 0);
+    const { host, guest, wallet, snapshot, play } = await startParty(t, 'memory_royale', { memoryPreviewMs: 20 });
+    const recall = await host.wait(m => snapshot(m) && m.state === GAME_STATES.SELECT_ANSWER);
+    play(host, recall, '011');
+    play(guest, recall, '001');
+    const final = await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
+    assert.deepEqual(final.players.map(p => p.payoutCents), [0, 200]);
+    assert.deepEqual(final.players.map(p => p.winner), [false, true]);
+    assert.equal(wallet.balance('Host'), 900);
+    assert.equal(wallet.balance('Guest'), 1100);
+});
+
+test('card games draw the first seat at random', async t => {
+    t.mock.method(crypto, 'randomInt', () => 0);
+    const { connect } = await room(t);
+    const host = await connect('Host');
+    await host.wait(m => m.type === 'game_list');
+    await connect('Guest');
+    host.send({ type: 'select_game', gameId: 'blackjack' });
+    await host.wait(m => m.type === 'blackjack_setup');
+    host.send({ type: 'start_game', settings: {} });
+    const first = await host.wait(m => m.type === 'blackjack_round');
+    assert.deepEqual(first.hands.map(h => h.username), ['Guest', 'Host']);
+});
+
 for (const partyMode of ['ink', 'word']) {
     test('Colour Rush scores ' + partyMode + ' and keeps settings on replay', async t => {
-        const { host, guest, snapshot, first, play } = await startParty(t, 'colour_rush', {},
+        const { host, guest, snapshot, first, play } = await startParty(t, 'colour_rush', { rushReadyMs: 50 },
             { partyMode, maxRounds: 1 });
-        const answer = first[partyMode];
-        play(host, first, answer);
-        play(guest, first, answer === 'red' ? 'green' : 'red');
+        assert.equal(first.state, GAME_STATES.WAITING);
+        assert.equal(first.word, undefined);
+        assert.equal(first.ink, undefined);
+        const turn = await host.wait(m => snapshot(m) && m.state === GAME_STATES.SELECT_ANSWER);
+        assert.equal(turn.round, 1);
+        const answer = turn[partyMode];
+        play(host, turn, answer);
+        play(guest, turn, answer === 'red' ? 'green' : 'red');
         const final = await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
         assert.ok(final.players[0].score > 0 && final.players[0].score <= 1000);
-        assert.equal(final.players[1].score, 0);
+        assert.equal(final.players[1].score, -250);
         assert.equal(final.players[0].payoutCents, 200);
         host.send({ type: 'play_again' });
         const replay = await host.wait(snapshot);

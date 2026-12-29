@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const { createMatch, beginRound, move, expire, gapResult, resolveThrows } = require('./partyRules');
 
 function match(id) {
@@ -8,7 +9,15 @@ function match(id) {
     return m;
 }
 
-test('dice bids must rise, respect the remaining dice and count exact faces', () => {
+test("Liar's Dice draws seats at random", t => {
+    t.mock.method(crypto, 'randomInt', () => 0);
+    const m = createMatch('liars_dice', ['Ada', 'Bea', 'Cal']);
+    assert.deepEqual(m.players.map(p => p.username), ['Bea', 'Cal', 'Ada']);
+    assert.equal(m.current.username, 'Bea');
+});
+
+test('dice bids must rise, respect the remaining dice and count exact faces', t => {
+    t.mock.method(crypto, 'randomInt', length => length - 1);
     const m = match('liars_dice');
     const bid = (quantity, face) => move(m, m.current, { type: 'dice_bid', quantity, face });
     assert.equal(bid(16, 1), 'invalid');
@@ -75,15 +84,17 @@ test('Crash displays the cumulative probability across the full flight', () => {
     assert.equal(crashRisk(16000), 1);
 });
 
-test('Colour Rush rewards faster correct picks and gives zero on timeout', () => {
-    const m = createMatch('colour_rush', ['A','B','C'], 1, 'word');
+test('Colour Rush rewards faster correct picks, penalizes misses and gives zero on timeout', () => {
+    const m = createMatch('colour_rush', ['A','B','C','D'], 1, 'word');
     beginRound(m);
     m.ink = 'green';
     m.word = 'blue';
     move(m, m.players[0], { move: 'blue' }, 500);
     move(m, m.players[1], { move: 'blue' }, 2000);
+    move(m, m.players[2], { move: 'green' }, 100);
     assert.equal(expire(m), 'finish');
-    assert.deepEqual(m.players.map(p => p.score), [900, 600, 0]);
+    assert.deepEqual(m.players.map(p => p.score), [900, 600, -250, 0]);
+    assert.equal(m.players[2].result, '-250 for green');
 });
 
 test('Numeric memory rejects letters and keeps survivors tied if all time out', () => {
@@ -95,4 +106,19 @@ test('Numeric memory rejects letters and keeps survivors tied if all time out', 
     assert.equal(move(m, m.players[0], { move: 'ABC' }), 'invalid');
     assert.equal(expire(m), 'finish');
     assert.deepEqual(m.players.map(p => p.score), [0, 0]);
+});
+
+test('Memory breaks a shared miss by characters in the right place', () => {
+    const play = (...answers) => {
+        const m = createMatch('memory_royale', ['A','B','C'], 5, 'numbers');
+        beginRound(m);
+        m.sequence = '123';
+        m.memorizing = false;
+        answers.forEach((answer, i) => answer && move(m, m.players[i], { move: answer }));
+        if (answers.includes(null)) expire(m);
+        return m.finalists?.map(p => p.username) ?? null;
+    };
+    assert.deepEqual(play('124', '199', null), ['A']);
+    assert.deepEqual(play('124', '923', '111'), ['A', 'B']);
+    assert.equal(play('123', '124', '124'), null);
 });

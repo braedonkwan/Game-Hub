@@ -25,7 +25,7 @@ describe('round status view model', () => {
     ).toEqual({
       label: '1.0s elapsed',
       progressPercent: null,
-      score: 968,
+      score: 983,
       urgencyLevel: 'elapsed',
     });
   });
@@ -43,7 +43,7 @@ describe('round status view model', () => {
     ).toEqual({
       label: '7s left',
       progressPercent: 70,
-      score: 945,
+      score: 850,
       urgencyLevel: 'normal',
     });
   });
@@ -61,7 +61,7 @@ describe('round status view model', () => {
     ).toEqual({
       label: '4s left',
       progressPercent: 40,
-      score: 923,
+      score: 700,
       urgencyLevel: 'warning',
     });
   });
@@ -79,7 +79,7 @@ describe('round status view model', () => {
     ).toEqual({
       label: "Time's up",
       progressPercent: 0,
-      score: 937,
+      score: 500,
       urgencyLevel: 'expired',
     });
   });

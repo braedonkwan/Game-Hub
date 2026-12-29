@@ -12,7 +12,7 @@ import './Party.css';
 
 function playerStatus(p, gameId, show, current) {
   if (gameId === 'memory_royale') return p.result || (p.locked ? 'Locked' : 'In play');
-  if (gameId === 'colour_rush') return p.score + ' pts \u00b7 ' + (p.result || (p.locked ? 'Locked' : 'Choosing'));
+  if (gameId === 'colour_rush') return p.score + ' pts \u00b7 ' + (p.result || (p.locked ? 'Locked' : show ? 'Ready' : 'Choosing'));
   if (gameId === 'crash') return p.score ? 'Out at ' + exitTime(p.score) : show ? 'Crashed' : 'In flight';
   if (gameId === 'liars_dice') return p.score + (p.score === 1 ? ' die' : ' dice') +
     (p.result ? ' · ' + p.result : current === p.username ? ' · Bidding' : '');
@@ -38,7 +38,7 @@ export function PartyRound({ data, actions, username, canMove, leader, done }) {
     <div className="party-info">
       <strong>Pot {formatCurrency(data.potCents)}</strong>
       {!crash && <span>Round {round}{data.maxRounds ? ' / ' + data.maxRounds : ''}</span>}
-      {!done && !crash && <span>{revealing ? 'Next in ' : ''}{seconds}s</span>}
+      {!done && !crash && <span>{!revealing ? '' : gameId === 'colour_rush' && !data.word ? 'Starts in ' : 'Next in '}{seconds}s</span>}
     </div>
     {done && winners.length > 0 && <h2>{winners.map(p => p.username).join(', ')}{winners.length === 1 ? ' wins!' : ' tied'}</h2>}
     {dice && <div className="party-focus">
@@ -57,7 +57,7 @@ export function PartyRound({ data, actions, username, canMove, leader, done }) {
       <strong className="memory-sequence">{data.sequence}</strong>
     </div>}
     {canMove && gameId === 'memory_royale' && <Recall key={roundId} data={data} move={move} />}
-    {gameId === 'colour_rush' && <Rush data={data} canMove={canMove} move={move} />}
+    {gameId === 'colour_rush' && data.word && <Rush data={data} canMove={canMove} move={move} />}
     {canMove && !dice && !crash && !PARTY_GAMES[gameId].modes && <>
       <strong>{gameId === 'in_between' ? 'Bet on the gap · Ace low' : 'Choose your throw'}</strong>
       <div className="party-actions">{Object.entries(choices).map(([key, text]) =>

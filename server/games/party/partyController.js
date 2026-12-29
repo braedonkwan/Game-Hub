@@ -30,7 +30,7 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
         const done = game.phase === GAME_OVER;
         const show = done || match.revealing;
         updateClientState(client, done ? GAME_OVER : canPlay(self) ? SELECT_ANSWER : WAITING, {
-            type: 'party_round', gameId: id, roundId: game.roundId, round: match.round, potCents: pot.total,
+            type: 'party_round', gameId: id, roundId: game.roundId, round: Math.max(1, match.round), potCents: pot.total,
             ...(configurableRounds ? { maxRounds: match.maxRounds } : {}),
             ...(rush ? { partyMode: match.partyMode, word: match.word, ink: match.ink } : {}),
             ...(memory ? { partyMode: match.partyMode, ...(match.memorizing ? { sequence: match.sequence } : {}) } : {}),
@@ -65,10 +65,10 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
             match.message = 'Crashed at ' + point + 's.' + (refund ? ' Nobody cashed out. Buy-ins refunded.' : '');
             for (const p of match.players) p.result = p.score ? 'Cashed out' : 'Crashed';
         }
-        const winners = match.players.filter(p => !refund && p.score === best);
+        const winners = match.finalists ?? match.players.filter(p => !refund && p.score === best);
         for (const p of winners) p.winner = true;
         if (refund) pot.refund();
-        else pot.update(match.players, true);
+        else pot.update(winners, true);
         if (!settleGame(id)) return;
         game.phase = GAME_OVER;
         publish();
@@ -82,10 +82,13 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
         const token = game.roundId = crypto.randomUUID();
         if (next === 'start') beginRound(match);
         if (next === 'recall') match.memorizing = false;
-        match.revealing = next === 'reveal';
+        const ready = next === 'ready';
+        if (ready) match.message = 'Get ready!';
+        match.revealing = ready || next === 'reveal';
         const now = Date.now();
         startedAt = now + (crash ? timings.crashCountdownMs ?? 3000 : 0);
-        const duration = match.revealing ? timings.partyRevealMs ?? (rush ? 1600 : 3500) :
+        const duration = ready ? timings.rushReadyMs ?? 3000 :
+            match.revealing ? timings.partyRevealMs ?? (rush ? 1600 : 3500) :
             match.memorizing ? timings.memoryPreviewMs ?? 2000 + match.sequence.length * 400 :
             rush ? RUSH_MS :
             crash ? timings.crashFlightMs ?? crypto.randomInt(SAFE_MS + 1, MAX_FLIGHT_MS + 1) :
@@ -115,7 +118,8 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
         if (!pot) return resetToSetupWithError('Check the buy-in and balances.');
         match = createMatch(id, names, maxRounds, partyMode);
         game.phase = SELECT_ANSWER;
-        transition('start');
+        // The leader knows when they press Start. Give everyone the same notice before a speed round.
+        transition(rush ? 'ready' : 'start');
     }
 
     function handleAnswer(client, command, receivedAt) {

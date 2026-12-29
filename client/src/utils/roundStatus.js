@@ -27,9 +27,10 @@ export const buildRoundTimer = ({
   }
 
   const elapsedMs = Math.max(0, serverSentAt - roundStartedAt) + (now - receivedAt);
-  const score = calculateRoundScore(elapsedMs, maxScore);
   const hasDeadline =
     Number.isFinite(answerDeadlineAt) && answerDeadlineAt > roundStartedAt;
+  const limitMs = hasDeadline ? answerDeadlineAt - roundStartedAt : undefined;
+  const score = calculateRoundScore(elapsedMs, limitMs, maxScore);
 
   if (!hasDeadline) {
     return {

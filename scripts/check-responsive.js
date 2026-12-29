@@ -248,8 +248,13 @@ async function checkPartyScreens() {
         await click('.selection-box--' + id, true);
         await waitFor('.party-setup');
         await captureSizes(id + '-setup');
+        // Keep the browser player in the opening seat.
+        const originalRandomInt = crypto.randomInt;
+        if (id === 'liars_dice') crypto.randomInt = length => length - 1;
         await click('.party-setup > .button', true);
-        await waitFor(id === 'memory_royale' ? '.party-recall' : '.party-table');
+        await waitFor('.party-table');
+        crypto.randomInt = originalRandomInt;
+        await waitFor({ memory_royale: '.party-recall', colour_rush: '.rush-word' }[id] ?? '.party-table');
         await captureSizes(id + '-turn');
         await viewport(sizes[2]);
         if (id === 'memory_royale') {
