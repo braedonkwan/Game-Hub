@@ -289,12 +289,29 @@ async function main() {
         '--disable-background-networking', '--disable-extensions', '--disable-sync', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
     { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     const endpoint = await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('Browser did not start.')), 20000);
-        browser.once('error', reject);
-        browser.stderr.on('data', chunk => {
-            const match = chunk.toString().match(/DevTools listening on (ws:\/\/[^\s]+)/);
-            if (match) { clearTimeout(timer); resolve(match[1]); }
-        });
+        let startupStderr = '';
+        const finish = (error, url) => {
+            clearTimeout(timer);
+            browser.off('error', onError);
+            browser.off('close', onClose);
+            browser.stderr.off('data', onStderr);
+            if (error) reject(error);
+            else resolve(url);
+        };
+        const fail = reason => {
+            finish(new Error(`Browser ${browserPath} ${reason}.\n${startupStderr.trim()}`.trimEnd()));
+        };
+        const onError = error => finish(error);
+        const onClose = (code, signal) => fail(`exited before DevTools was ready (${signal || `code ${code}`})`);
+        const onStderr = chunk => {
+            startupStderr = (startupStderr + chunk).slice(-8192);
+            const match = startupStderr.match(/DevTools listening on (ws:\/\/\S+)\r?\n/);
+            if (match) finish(null, match[1]);
+        };
+        const timer = setTimeout(() => fail('did not expose DevTools within 20 seconds'), 20000);
+        browser.once('error', onError);
+        browser.once('close', onClose);
+        browser.stderr.on('data', onStderr);
     });
     socket = new WebSocket(endpoint);
     socket.on('message', raw => {
@@ -550,7 +567,10 @@ async function main() {
 
 main().catch(error => { console.error(error.stack); process.exitCode = 1; }).finally(async () => {
     if (socket?.readyState === WebSocket.OPEN) { await call('Browser.close', {}, null).catch(() => {}); socket.close(); }
-    if (browser && browser.exitCode === null) { await Promise.race([once(browser, 'exit'), delay(2000)]); if (browser.exitCode === null) browser.kill(); }
+    if (browser?.pid && browser.exitCode === null && browser.signalCode === null) {
+        await Promise.race([once(browser, 'exit'), delay(2000)]);
+        if (browser.exitCode === null && browser.signalCode === null) browser.kill();
+    }
     for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error('Browser closed.')); }
     pending.clear();
     await hub.close();

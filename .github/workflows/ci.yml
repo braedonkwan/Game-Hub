@@ -44,9 +44,13 @@ jobs:
         run: npm run build
       - name: Desktop and mobile browser checks
         if: runner.os == 'Linux'
+        env:
+          BROWSER_PATH: /usr/bin/google-chrome
         run: npm run check:responsive
       - name: Party game browser checks
         if: runner.os == 'Linux'
+        env:
+          BROWSER_PATH: /usr/bin/google-chrome
         run: npm run check:responsive -- --party
       - name: Browser report and screenshots
         if: always() && runner.os == 'Linux'
