@@ -25,11 +25,12 @@ function createCardTableController({ rules, game, matchPlayers, openPot, broadca
             shuffleEvery: shoe.shuffleEvery, sinceShuffle: shoe.sinceShuffle,
             current: current?.username ?? null,
             deadlineAt, serverSentAt: Date.now(), potCents: pot.total,
-            hands: hands.map(({ username, cards, result, payoutCents, winner }) => {
+            hands: hands.map(({ username, cards, result, finished, payoutCents, winner }) => {
                 const hidden = !done && playerKey(username) !== playerKey(client.username);
                 return {
                     username, cards: hidden ? cards.slice(1) : cards, total: hidden ? null : total(cards),
-                    result: hidden && result ? 'Finished' : result,
+                    // Opponents learn that a turn ended, never that a hand is settled or why.
+                    result: hidden ? (finished ? 'Finished' : '') : result,
                     winner: Boolean(winner), payoutCents: payoutCents ?? 0,
                 };
             }),
@@ -52,16 +53,22 @@ function createCardTableController({ rules, game, matchPlayers, openPot, broadca
         checkSessionWinner(name + ' winners: ' + winners.map(h => h.username).join(', ') + '.');
     }
 
+    // A bust, a 21 or a natural keeps its own label, but its player still ends the turn like anyone else.
+    function endTurn(result) {
+        current.finished = true;
+        current.result ||= result;
+        advance();
+    }
+
     function advance() {
         clearRoundTimeout();
         const id = game.roundId = crypto.randomUUID();
-        current = hands.find(hand => !hand.result);
+        current = hands.find(hand => !hand.finished);
         if (!current) return finish();
         deadlineAt = Date.now() + turnMs;
         setRoundTimeout(() => {
             if (game.roundId !== id) return;
-            current.result = 'Auto-stand';
-            advance();
+            endTurn('Auto-stand');
         }, turnMs);
         publish();
     }
@@ -86,7 +93,7 @@ function createCardTableController({ rules, game, matchPlayers, openPot, broadca
         pot = openPot(names);
         if (!pot) return resetToSetupWithError('Check the buy-in and player balances.');
         shoe.begin(names.length);
-        hands = names.map(username => ({ username, cards: [], result: '' }));
+        hands = names.map(username => ({ username, cards: [], result: '', finished: false }));
         for (let i = 0; i < 2; i++) {
             for (const hand of hands) hand.cards.push(shoe.draw());
         }
@@ -101,11 +108,13 @@ function createCardTableController({ rules, game, matchPlayers, openPot, broadca
         if (command.type !== id + '_move' || game.phase !== SELECT_ANSWER ||
             command.roundId !== game.roundId || receivedAt >= deadlineAt ||
             playerKey(current.username) !== playerKey(client.username)) return;
-        if (command.move === 'stand') current.result = 'Stand';
-        else {
-            current.cards.push(shoe.draw());
-            current.result = status(current.cards);
-        }
+        if (command.move === 'stand') return endTurn('Stand');
+        // A settled hand takes no more cards.
+        if (current.result) return;
+        current.cards.push(shoe.draw());
+        current.result = status(current.cards);
+        // Every Baccarat draw ends the turn, so moving straight on gives nothing away.
+        if (rules.drawEndsTurn) return endTurn('Drew');
         advance();
     }
 

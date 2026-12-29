@@ -81,7 +81,7 @@ export function Recall({ data, move }) {
     if (answer.length === length) move(answer);
   }}>
     <label>Recall {length} {numeric ? 'digits' : 'characters'}
-      <input autoFocus autoComplete="off" spellCheck={false} inputMode={numeric ? 'numeric' : 'text'}
+      <input autoFocus onPaste={event => event.preventDefault()} onDrop={event => event.preventDefault()} autoComplete="off" spellCheck={false} inputMode={numeric ? 'numeric' : 'text'}
         value={answer} onChange={event => setAnswer(event.target.value.toUpperCase()
           .replace(numeric ? /[^0-9]/g : /[^A-Z0-9]/g, '').slice(0, length))} />
     </label>

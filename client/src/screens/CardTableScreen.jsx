@@ -40,11 +40,12 @@ export function CardTableSetup({ data, players, survival, actions }) {
         {baccarat ? <>
           Closest to 9 wins the pot. Ties split it. Aces count as 1, tens and face cards as 0.
           Keep only the last digit of the sum. For example, 7 + 8 scores 5.
-          <p>On 0–5, draw one card or stand. On 6–9, you stand automatically.
+          <p>On 0–5, draw one card or stand. On 6–9, you can only stand.
             A two-card 8 or 9 is a natural and ties any equal score.</p>
         </> : <>
           Highest hand up to 21 wins the pot. Aces count as 1 or 11. A two-card blackjack beats any other 21.
           Ties split the pot. If everyone busts, all buy-ins are refunded.
+          <p>If you bust or reach 21, end your turn when you like. Nobody is told until showdown.</p>
         </>}
         <p>Your first card stays hidden from opponents until showdown. The first player rotates each hand.
           You stand automatically after 20 seconds per move.</p>
@@ -101,9 +102,10 @@ export function CardTableRound({ data, actions, username, canMove, leader }) {
               {h.payoutCents > 0 && ' · Paid ' + formatCurrency(h.payoutCents)}</div>
           </div>
           <Cards cards={h.cards} hidden={h.total === null} />
+          {mine(h) && canMove && h.result && <small>You can’t take another card. Only you can see this, so end your turn when you like.</small>}
           {mine(h) && canMove && <div className="bj-actions">
-            <button className="button" disabled={isLocked || !seconds} onClick={() => move(baccarat ? 'draw' : 'hit')}>{baccarat ? 'Draw' : 'Hit'}</button>
-            <button className="button" disabled={isLocked || !seconds} onClick={() => move('stand')}>Stand</button>
+            <button className="button" disabled={isLocked || !seconds || Boolean(h.result)} onClick={() => move(baccarat ? 'draw' : 'hit')}>{baccarat ? 'Draw' : 'Hit'}</button>
+            <button className="button" disabled={isLocked || !seconds} onClick={() => move('stand')}>{h.result ? 'End turn' : 'Stand'}</button>
           </div>}
         </section>
       ))}

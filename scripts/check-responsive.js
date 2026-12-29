@@ -354,6 +354,11 @@ async function main() {
         await waitFor('.bj-seat.active .button');
     } finally { crypto.randomInt = shuffle; }
     await captureSizes('blackjack-turn');
+    // The rigged shoe busts this hit. The turn must stay open until the player ends it.
+    await viewport(sizes[2]);
+    await click('.bj-seat.active .button:first-child', true);
+    await waitFor('.bj-seat.active small');
+    await captureSizes('blackjack-bust');
     await click('.bj-seat.active .button:last-child', true);
     await waitFor('.bj > .bj-actions');
     await captureSizes('blackjack-result');

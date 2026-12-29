@@ -26,4 +26,4 @@ function showdown(hands, pot) {
     return hands.filter(hand => hand.winner);
 }
 
-module.exports = { id: 'baccarat', name: 'Baccarat', total, status, showdown };
+module.exports = { id: 'baccarat', name: 'Baccarat', drawEndsTurn: true, total, status, showdown };

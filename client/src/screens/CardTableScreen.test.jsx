@@ -26,6 +26,18 @@ test('Baccarat offers one draw and sends the current hand ID', () => {
   expect(screen.getByText('Stand').disabled).toBe(true);
 });
 
+test('a busted player ends their own turn and cannot hit again', () => {
+  const blackjackMove = vi.fn(() => true);
+  const data = { type: 'blackjack_round', round: 1, roundId: 'abc', current: 'Host',
+    hands: [{ username: 'Host', cards: ['K♥', '6♠', '9♣'], total: 25, result: 'Bust' }, { username: 'Guest', cards: ['K♣'], total: null, result: '' }],
+    potCents: 0, serverSentAt: 1000, deadlineAt: 21000, decks: 3, shuffleEvery: 12, sinceShuffle: 1 };
+  render(<CardTableRound data={data} username="Host" canMove actions={{ blackjackMove }} />);
+  expect(screen.getByText('Bust')).toBeTruthy();
+  expect(screen.getByText('Hit').disabled).toBe(true);
+  fireEvent.click(screen.getByText('End turn'));
+  expect(blackjackMove).toHaveBeenCalledWith('stand', 'abc');
+});
+
 test('a move is sent once for the displayed turn', () => {
   const blackjackMove = vi.fn(() => true);
   const data = { round: 1, roundId: 'abc', current: 'Host',

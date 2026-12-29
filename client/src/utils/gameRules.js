@@ -16,9 +16,10 @@ const RULES = {
     'You can pass once per match. After 20 seconds a random square opens for you. Last player left wins.'],
   blackjack: ['Get closer to 21 than the other players without going over. Aces count as 1 or 11.',
     'Hit for another card or stand. Your first card stays hidden from opponents until showdown. The first seat is random, then rotates each hand.',
-    'A two-card blackjack beats any other 21. Ties split the pot. You stand automatically after 20 seconds.'],
+    'A two-card blackjack beats any other 21. Ties split the pot.',
+    'If you bust or reach 21, end your turn when you like. Nobody is told until showdown. You stand automatically after 20 seconds.'],
   baccarat: ['Get closest to 9. Aces count as 1, tens and face cards as 0, and only the last digit of the sum counts.',
-    'On 0\u20135, draw one card or stand. On 6\u20139, you stand automatically. The first seat is random, then rotates each hand.',
+    'On 0\u20135, draw one card or stand. On 6\u20139, you can only stand. The first seat is random, then rotates each hand.',
     'Highest score takes the pot. Ties split it. You stand automatically after 20 seconds.'],
 };
 

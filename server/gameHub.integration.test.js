@@ -178,9 +178,22 @@ test('Blackjack keeps the hole card private, settles the pot and shuffles on sch
     move(guest, first, 'hit');
     await guest.wait(m => m.type === 'protocol_error');
     move(host, first, 'hit');
+    // A bust must look like any other hit until its player ends the turn.
+    const bust = await host.wait(snapshot);
+    assert.equal(bust.current, 'Host');
+    assert.equal(bust.state, GAME_STATES.SELECT_ANSWER);
+    assert.equal(bust.hands[0].result, 'Bust');
+    const bustSeen = await guest.wait(snapshot);
+    assert.equal(bustSeen.current, 'Host');
+    assert.equal(bustSeen.hands[0].result, '');
+    assert.equal(bustSeen.hands[0].total, null);
+    move(host, bust, 'hit');
+    move(host, bust, 'stand');
     const second = await host.wait(snapshot);
     assert.equal(second.current, 'Guest');
     assert.equal(second.hands[0].result, 'Bust');
+    assert.equal(second.hands[0].cards.length, 3, 'A busted hand takes no more cards');
+    assert.equal((await guest.wait(snapshot)).hands[0].result, 'Finished');
     move(guest, first, 'stand');
     await guest.wait(m => m.type === 'protocol_error');
     move(guest, second, 'stand');
@@ -204,6 +217,38 @@ test('Blackjack keeps the hole card private, settles the pot and shuffles on sch
     assert.equal(third.round, 3);
     assert.equal(third.sinceShuffle, 1);
     assert.deepEqual(third.hands[0].cards, first.hands[0].cards);
+});
+
+test('a dealt blackjack or strong Baccarat hand takes a turn like any other', () => {
+    const { createCardTableController } = require('./games/cards/cardTableController');
+    for (const [rules, label] of [[require('./games/cards/blackjack'), 'Blackjack'], [require('./games/cards/baccarat'), 'Natural']]) {
+        const views = {};
+        let expire;
+        const game = {};
+        const names = ['Host', 'Guest'];
+        const controller = createCardTableController({
+            // Every dealt hand counts as settled, whatever the shoe holds.
+            rules: { ...rules, status: () => label }, game, matchPlayers: () => names,
+            openPot: () => ({ total: 0, update() {}, refund() {} }), isActiveClient: () => true, broadcastPlayers() {},
+            broadcast: (_, send) => names.forEach(username => send({ username })),
+            clearRoundTimeout() {}, setRoundTimeout: callback => { expire = callback; },
+            settleGame: () => true, checkSessionWinner() {},
+            updateClientState: (client, state, payload) => { views[client.username] = { state, ...payload }; },
+        });
+        controller.setup({ username: 'Host' }, {});
+        const { current } = views.Host;
+        const other = names.find(name => name !== current);
+        const row = (viewer, name) => views[viewer].hands.find(hand => hand.username === name);
+        assert.equal(views[current].state, GAME_STATES.SELECT_ANSWER);
+        assert.equal(row(current, current).result, label);
+        assert.equal(row(other, current).result, '');
+        assert.equal(row(current, other).result, '');
+        controller.handleAnswer({ username: current }, { type: rules.id + '_move', roundId: game.roundId, move: 'stand' }, Date.now());
+        assert.equal(views[other].current, other);
+        assert.equal(row(other, current).result, 'Finished');
+        expire();
+        assert.equal(game.phase, GAME_STATES.GAME_OVER);
+    }
 });
 
 async function startParty(t, gameId, timings = {}, settings = {}) {

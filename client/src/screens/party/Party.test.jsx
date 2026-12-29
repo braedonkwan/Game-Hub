@@ -59,6 +59,13 @@ test('Memory Royale preserves leading zeros and normalizes letters', () => {
   expect(partyMove).toHaveBeenCalledWith('0A7', 'turn');
 });
 
+test('Memory Royale refuses a pasted answer', () => {
+  render(<PartyRound data={{ ...data, gameId: 'memory_royale', partyMode: 'numbers' }} canMove username="Alex" actions={{}} />);
+  // fireEvent returns false when the default action was prevented.
+  expect(fireEvent.paste(screen.getByLabelText('Recall 3 digits'))).toBe(false);
+  expect(fireEvent.drop(screen.getByLabelText('Recall 3 digits'))).toBe(false);
+});
+
 test('Colour Rush shows the ink and sends the clicked colour', () => {
   const partyMove = vi.fn();
   render(<PartyRound data={{ ...data, gameId: 'colour_rush', partyMode: 'ink', word: 'blue', ink: 'red' }}
