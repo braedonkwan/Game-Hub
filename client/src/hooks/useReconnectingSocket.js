@@ -12,6 +12,7 @@ import {
   isSocketOpen,
   parseSocketMessage,
 } from '../utils/connection.js';
+import { refreshOutdatedPage } from '../utils/refreshPage.js';
 
 /** @param {import('react').MutableRefObject<ReturnType<typeof setTimeout> | null>} timerRef */
 const clearTimer = (timerRef) => {
@@ -129,6 +130,8 @@ const useReconnectingSocket = (url, { onMessage, onOpen } = {}) => {
         if (!isCurrent()) return;
         const message = parseSocketMessage(event.data);
         if (message !== null) onMessageRef.current?.(message);
+        // The server only sends valid events, so this page is older than the server.
+        else refreshOutdatedPage();
       };
 
       socket.onerror = () => {

@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
-import { crashRisk, MAX_FLIGHT_MS } from '../../../../shared/crash.mjs';
 import { RUSH_COLOURS } from '../../../../shared/protocol.mjs';
-import { PARTY_GAMES } from './partyGames';
 
 const PIPS = {
   1: [[0, 0]],
@@ -47,31 +45,6 @@ export function BidControls({ data, actions }) {
   </div>;
 }
 
-export function Flight({ elapsed, canMove, move }) {
-  const progress = Math.max(0, Math.min(1, elapsed / MAX_FLIGHT_MS));
-  const x = 10 + progress * 280;
-  const y = 92 - 80 * progress ** 2;
-  return <>
-    <div className="party-flight">
-      <svg viewBox="0 0 300 100" aria-hidden="true">
-        <path d={'M10 92 Q' + (x + 10) / 2 + ' 92 ' + x + ' ' + y + 'V100H10Z'} fill="currentColor" opacity=".16" />
-        <path d={'M10 92 Q' + (x + 10) / 2 + ' 92 ' + x + ' ' + y} stroke="currentColor" strokeWidth="4" strokeLinecap="round" fill="none" />
-        <g transform={'translate(' + x + ' ' + y + ') rotate(' + (90 - 60 * progress) + ')'} stroke="#170d33" strokeWidth="1.5" strokeLinejoin="round">
-          <path className="art-flame" d="M-3 7Q-4 13 0 18Q4 13 3 7Z" fill="#ff8a3c" />
-          <path d="M-4 1L-9 6V10L-3 7ZM4 1L9 6V10L3 7Z" fill="#ff5d5d" />
-          <path d="M0-12C5-8 6-1 4 8H-4C-6-1-5-8 0-12Z" fill="#fff4dc" />
-          <circle cy="-1" r="2.5" fill="#38b6ff" />
-        </g>
-      </svg>
-      <strong>{elapsed < 0 ? 'Launch in ' + Math.ceil(-elapsed / 1000) : <>
-        {(crashRisk(elapsed) * 100).toFixed(1)}%
-        <small>Cumulative crash chance</small>
-      </>}</strong>
-    </div>
-    {canMove && <button className="button" disabled={elapsed < 0} onClick={() => move('cash_out')}>Cash out</button>}
-  </>;
-}
-
 export function Recall({ data, move }) {
   const [answer, setAnswer] = useState('');
   const numeric = data.partyMode === 'numbers';
@@ -89,9 +62,19 @@ export function Recall({ data, move }) {
   </form>;
 }
 
+// The icon and shape carry the rule. A colour here would look like one of the answers.
+const RUSH_CUES = {
+  ink: ['Ink colour', <path key="ink" d="M12 2C16 8 19 11 19 15A7 7 0 0 1 5 15C5 11 8 8 12 2Z" />],
+  word: ['Written word', <path key="word" d="M3 4H21V9H18V7.5H14V18.5H16.5V21H7.5V18.5H10V7.5H6V9H3Z" />],
+};
+
 export function Rush({ data, canMove, move }) {
+  const [label, icon] = RUSH_CUES[data.rule];
   return <>
-    <strong>{PARTY_GAMES.colour_rush.modes[data.partyMode]}</strong>
+    <div key={data.round} className={'rush-cue rush-cue--' + data.rule}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
+      <span>Pick the <strong>{label}</strong></span>
+    </div>
     <div className={'rush-word rush-' + data.ink} aria-label={data.word + ' in ' + data.ink}>{data.word}</div>
     <div className="party-actions">
       {RUSH_COLOURS.map(colour => <button key={colour} className={'rush-pick rush-' + colour}

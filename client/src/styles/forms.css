@@ -120,17 +120,6 @@ button:disabled, input:disabled {
     margin: 0 auto 16px;
 }
 
-.action-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-    gap: 12px;
-    width: min(100%, 720px);
-}
-
-.action-button {
-    width: 100%;
-}
-
 .play-again {
     gap: 22px;
 }

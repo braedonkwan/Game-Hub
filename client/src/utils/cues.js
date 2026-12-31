@@ -20,6 +20,8 @@ export const getTickDelays = (gameData) => {
 
 const getWinners = (gameData) => {
   switch (gameData?.type) {
+    case 'golf_round':
+    case 'chomp_round':
     case 'party_round': return gameData.players.filter((player) => player.winner);
     case 'blackjack_round':
     case 'baccarat_round': return gameData.hands.filter((hand) => hand.winner);

@@ -29,7 +29,7 @@ function fundedWallet(names, amount) {
     return wallet;
 }
 
-async function room(t, { manualLobby = false, ...options } = {}) {
+async function room(t, { manualLobby = false, autoReady = true, ...options } = {}) {
     const hub = createGameHubServer({
         config: { port: 0, host: '127.0.0.1', spotifyConfigured: false },
         spotify: mockSpotify(),
@@ -42,13 +42,27 @@ async function room(t, { manualLobby = false, ...options } = {}) {
     await hub.start();
     const port = hub.server.address().port;
     let started = manualLobby;
+    const table = new Map();
+    const everyone = message => {
+        for (const client of table.values()) if (client.socket.readyState === WebSocket.OPEN) client.send(message);
+    };
     return { hub, port, connect: async (name, token) => {
         const client = await peer(port, name, token);
-        if (name !== undefined && !started) {
+        if (name === undefined) return client;
+        table.set(name, client);
+        // Most tests want the whole table to agree. Tests of the voting itself send their own votes.
+        client.pick = gameId => everyone({ type: 'vote_game', gameId });
+        client.next = choice => everyone({ type: 'vote_next', choice });
+        if (autoReady) client.socket.on('message', raw => {
+            const { room: view, players } = JSON.parse(raw);
+            const me = view?.setupName && players.find(p => p.username === name);
+            if (me && !me.isLeader && me.ready === false && !view.starting) client.send({ type: 'set_ready', ready: true });
+        });
+        if (!started) {
             started = true;
             await client.wait(m => m.state === GAME_STATES.LOBBY);
             client.send({ type: 'choose_mode', mode: 'earn' });
-            client.send({ type: 'start_session' });
+            client.send({ type: 'set_ready', ready: true });
         }
         return client;
     } };
@@ -90,7 +104,7 @@ test('Baccarat allows one draw, keeps totals private, pays the winner and rotate
     const list = await host.wait(m => m.type === 'game_list');
     assert.ok(list.games.some(g => g.id === 'baccarat' && g.available));
     const guest = await connect('Guest');
-    host.send({ type: 'select_game', gameId: 'baccarat' });
+    host.pick('baccarat');
     await host.wait(m => m.type === 'baccarat_setup');
     host.send({ type: 'start_game', settings: { decks: 1, shuffleEvery: 2, buyInCents: 100 } });
     const table = m => m.type === 'baccarat_round';
@@ -115,7 +129,7 @@ test('Baccarat allows one draw, keeps totals private, pays the winner and rotate
     assert.equal(wallet.balance('Host'), 1100);
     assert.equal(wallet.balance('Guest'), 900);
     await host.wait(m => m.room?.table?.some(p => p.byGame.baccarat === 100));
-    host.send({ type: 'play_again' });
+    host.next('again');
     const next = await host.wait(table);
     assert.equal(next.current, 'Guest');
     assert.equal(next.sinceShuffle, 2);
@@ -123,7 +137,7 @@ test('Baccarat allows one draw, keeps totals private, pays the winner and rotate
     const last = await host.wait(table);
     host.send({ type: 'baccarat_move', move: 'stand', roundId: last.roundId });
     await host.wait(m => table(m) && m.state === GAME_STATES.GAME_OVER);
-    host.send({ type: 'setup_game' });
+    host.next('settings');
     await host.wait(m => m.type === 'baccarat_setup');
 });
 
@@ -132,7 +146,7 @@ test('head-to-head Blackjack requires an opponent and hides first cards from spe
     const { connect } = await room(t);
     const host = await connect('Host');
     await host.wait(m => m.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'blackjack' });
+    host.pick('blackjack');
     await host.wait(m => m.type === 'blackjack_setup');
     const start = () => host.send({ type: 'start_game', settings: {} });
     start();
@@ -158,7 +172,7 @@ test('Blackjack keeps the hole card private, settles the pot and shuffles on sch
     const host = await connect('Host');
     await host.wait(m => m.type === 'game_list');
     const guest = await connect('Guest');
-    host.send({ type: 'select_game', gameId: 'blackjack' });
+    host.pick('blackjack');
     await host.wait(m => m.type === 'blackjack_setup');
     const start = decks => host.send({ type: 'start_game', settings: { decks, shuffleEvery: 2, buyInCents: 100 } });
     start(0);
@@ -203,7 +217,7 @@ test('Blackjack keeps the hole card private, settles the pot and shuffles on sch
     assert.equal(result.hands[1].winner, true);
     assert.equal(result.hands[1].payoutCents, 200);
     assert.equal(wallet.balance('Guest'), 1100);
-    host.send({ type: 'play_again' });
+    host.next('again');
     const next = await host.wait(snapshot);
     assert.equal(next.sinceShuffle, 2);
     assert.equal(next.current, 'Guest');
@@ -211,7 +225,7 @@ test('Blackjack keeps the hole card private, settles the pot and shuffles on sch
     move(guest, next, 'stand');
     move(host, await host.wait(snapshot), 'stand');
     await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
-    host.send({ type: 'play_again' });
+    host.next('again');
     const third = await host.wait(snapshot);
     assert.equal(third.current, 'Host');
     assert.equal(third.round, 3);
@@ -257,7 +271,7 @@ async function startParty(t, gameId, timings = {}, settings = {}) {
     const host = await connect('Host');
     await host.wait(m => m.type === 'game_list');
     const guest = await connect('Guest');
-    host.send({ type: 'select_game', gameId });
+    host.pick(gameId);
     await host.wait(m => m.type === 'party_setup' && m.gameId === gameId);
     host.send({ type: 'start_game', settings: { buyInCents: 100, ...settings } });
     const snapshot = m => m.type === 'party_round' && m.gameId === gameId;
@@ -309,7 +323,7 @@ test('Royale conceals throws through reconnect, settles once and supports replay
     assert.equal(final.state, GAME_STATES.GAME_OVER);
     assert.equal(final.players[0].payoutCents, 200);
     assert.equal(wallet.balance('Host'), 1100);
-    resumed.send({ type: 'play_again' });
+    resumed.next('again');
     const replay = await resumed.wait(snapshot);
     assert.equal(replay.players[0].locked, false);
     play(guest, first, 'rock');
@@ -323,7 +337,7 @@ test('In Between settles a one-round pot and replays with the same limit', async
     play(guest, first, 'pass');
     const final = await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
     assert.deepEqual(final.players.map(p => p.payoutCents), [100, 100]);
-    host.send({ type: 'play_again' });
+    host.next('again');
     const replay = await host.wait(m => snapshot(m) && m.roundId !== first.roundId && m.state === GAME_STATES.SELECT_ANSWER);
     assert.equal(replay.maxRounds, 1);
 });
@@ -365,11 +379,13 @@ test('Crash hides the cutoff, pays a safe exit and refunds a missed flight', asy
     const { host, wallet, snapshot, first, play } = await startParty(t, 'crash',
         { crashCountdownMs: 0, crashFlightMs: 300 });
     assert.equal(first.deadlineAt, 0);
+    assert.equal(first.crashMs, undefined);
     play(host, first, 'cash_out');
     const done = m => snapshot(m) && m.state === GAME_STATES.GAME_OVER;
     const final = await host.wait(done);
     assert.deepEqual(final.players.map(p => p.payoutCents), [200, 0]);
-    host.send({ type: 'play_again' });
+    assert.equal(final.crashMs, 300);
+    host.next('again');
     const refund = await host.wait(done);
     assert.match(refund.message, /refunded/);
     assert.equal(wallet.balance('Host'), 1100);
@@ -378,7 +394,7 @@ test('Crash hides the cutoff, pays a safe exit and refunds a missed flight', asy
 
 async function startSpotify(host, maxRounds = 2, buyInCents = 0) {
     await host.wait((message) => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'spotify' });
+    host.pick('spotify');
     await host.wait((message) => message.type === 'playlist_list');
     host.send({ type: 'start_game', settings: { maxRounds, buyInCents, playlistId, guessSeconds: 10 } });
     return host.wait((message) => message.type === 'spotify_question');
@@ -432,7 +448,7 @@ test('a failed Trivia start preserves the actionable error and allows retry in t
     } });
     const host = await connect('Host');
     await host.wait((message) => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'trivia' });
+    host.pick('trivia');
     const setup = await host.wait((message) => message.type === 'trivia_setup');
     const start = { type: 'start_game', settings: { maxRounds: 1, type: 'boolean' } };
     host.send(start);
@@ -486,7 +502,7 @@ test('an authenticated handoff cancels pending startup and the resumed leader ca
     }) });
     const original = await connect('Host');
     await original.wait((message) => message.type === 'game_list');
-    original.send({ type: 'select_game', gameId: 'spotify' });
+    original.pick('spotify');
     await original.wait((message) => message.type === 'playlist_list');
     const setup = { type: 'start_game', settings: { maxRounds: 1, playlistId, guessSeconds: 10 } };
     original.send(setup);
@@ -514,7 +530,7 @@ test('Trivia categories keep the form session ID across refreshes and rejected s
     } });
     const host = await connect('Host');
     await host.wait((message) => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'trivia' });
+    host.pick('trivia');
     const baseline = await host.wait((message) => message.type === 'trivia_setup');
     finishCategories(trivia.buildTriviaSetupPayload([{ id: 9, name: 'General' }], { setupId: 999 }));
     const catalog = await host.wait((message) => message.type === 'trivia_setup' && message.categories.length > 0);
@@ -557,7 +573,7 @@ test('two players complete Spotify rounds without receiving a correct-answer mar
     assert.equal(final.roundResult.answer, 'Song 1');
     ready(a, second); ready(b, second);
     await a.wait((message) => message.type === 'state' && message.state === 8);
-    a.send({ type: 'new_game' });
+    a.next('games');
     await a.wait((message) => message.type === 'game_list');
 });
 
@@ -605,7 +621,7 @@ test('a player who missed the replay can answer again after reconnecting', async
     assert.equal(scores.scores[1].roundOutcome.answered, true);
     ready(host, scores);
     await host.wait(m => m.state === GAME_STATES.PLAY_AGAIN);
-    host.send({ type: 'play_again' });
+    host.next('again');
     const replay = await host.wait(m => m.type === 'spotify_question');
     const resumed = await connect('Guest', guest.session.resumeToken);
     const restored = await resumed.wait(m => m.roundId === replay.roundId);
@@ -679,7 +695,7 @@ test('a player disconnected during setup does not get a score in the new game', 
     const host = await connect('Host');
     const guest = await connect('Guest');
     await host.wait(m => m.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'trivia' });
+    host.pick('trivia');
     await host.wait(m => m.type === 'trivia_setup');
     guest.socket.close();
     await host.wait(m => m.players?.some(p => p.username === 'Guest' && !p.isConnected));
@@ -752,7 +768,7 @@ test('a disconnected wallet stays reserved until the session is reset', async t 
     assert.equal(wallet.balance('Guest'), 725);
     host.send({ type: 'end_session' });
     await host.wait(m => m.room?.standings);
-    host.send({ type: 'open_lobby' });
+    host.send({ type: 'set_ready', ready: true });
     await host.wait(m => m.room?.mode === null && !m.room.running && m.players?.length === 2);
     other.send({ type: 'set_username', username: 'Guest' });
     await other.wait(m => m.type === 'session');
@@ -904,7 +920,7 @@ test('missing devices and Spotify API failures return setup errors without start
     const { connect } = await room(t, { spotify: mockSpotify({ getPlaybackState: async () => null, playPlaylist: async () => { playCommands++; } }) });
     const host = await connect('Host');
     await host.wait((message) => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'spotify' });
+    host.pick('spotify');
     await host.wait((message) => message.type === 'playlist_list');
     host.send({ type: 'start_game', settings: { maxRounds: 2, playlistId, guessSeconds: 10 } });
     const error = await host.wait((message) => message.type === 'playlist_list' && message.error);
@@ -913,7 +929,7 @@ test('missing devices and Spotify API failures return setup errors without start
     const failed = await room(t, { spotify: mockSpotify({ loadPlaylist: async () => { throw new Error('Spotify API quota exceeded.'); } }) });
     const other = await failed.connect('Host');
     await other.wait((message) => message.type === 'game_list');
-    other.send({ type: 'select_game', gameId: 'spotify' });
+    other.pick('spotify');
     await other.wait((message) => message.type === 'playlist_list');
     other.send({ type: 'start_game', settings: { maxRounds: 2, playlistId, guessSeconds: 10 } });
     assert.match((await other.wait((message) => message.type === 'playlist_list' && message.error)).error, /quota/);
@@ -937,7 +953,7 @@ test('Trivia uses opaque IDs and completes a multiplayer round', async (t) => {
     const a = await connect('Host');
     const b = await connect('Guest');
     await a.wait((message) => message.type === 'game_list');
-    a.send({ type: 'select_game', gameId: 'trivia' });
+    a.pick('trivia');
     await a.wait((message) => message.type === 'trivia_setup');
     a.send({ type: 'start_game', settings: { maxRounds: 1, guessSeconds: 10, type: 'boolean' } });
     const round = await a.wait((message) => message.type === 'trivia_question');
@@ -955,7 +971,7 @@ test(`Colours completes a round with ${hostName} and ${guestName}`, async (t) =>
     const a = await connect(hostName);
     const b = await connect(guestName);
     await a.wait((message) => message.type === 'game_list');
-    a.send({ type: 'select_game', gameId: 'colours' });
+    a.pick('colours');
     await a.wait((message) => message.type === 'colours_setup');
     a.send({ type: 'start_game', settings: { betSeconds: 10 } });
     const ra = await a.wait((message) => message.type === 'colours_round');
@@ -995,7 +1011,7 @@ test('a locked Colours bet still settles when the bettor disconnects before the 
     const { connect } = await room(t, { wallet, timings: { reconnectGraceMs: 30 } });
     const host = await connect('Host');
     const guest = await connect('Guest');
-    host.send({ type: 'select_game', gameId: 'colours' });
+    host.pick('colours');
     await host.wait(m => m.type === 'colours_setup');
     host.send({ type: 'start_game', settings: { betSeconds: 10 } });
     const round = await host.wait(m => m.type === 'colours_round');
@@ -1017,7 +1033,7 @@ test('Colours Quick Match finishes at the bet limit and replays with the same li
     const host = await connect('Host');
     const guest = await connect('Guest');
     await host.wait(({ type }) => type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'colours' });
+    host.pick('colours');
     await host.wait(({ type }) => type === 'colours_setup');
     host.send({ type: 'start_game', settings: { betSeconds: 5, maxRounds: 2 } });
 
@@ -1055,7 +1071,7 @@ test('Colours Quick Match finishes at the bet limit and replays with the same li
     assert.equal(final.scores[firstBettor.toLowerCase()].balanceCents, 1500);
     assert.equal(Object.values(final.scores).filter(({ eliminated }) => !eliminated).length, 2);
     await host.wait((message) => message.type === 'state' && message.state === 8);
-    host.send({ type: 'play_again' });
+    host.next('again');
     const replay = await host.wait((message) => message.type === 'colours_round' && message.round === 1 && message.total === 2 && message.roundId !== final.roundId && !message.submittedCount);
     assert.ok(replay.players.every(({ username, balanceCents }) => balanceCents === final.scores[username.toLowerCase()].balanceCents));
 });
@@ -1098,13 +1114,13 @@ test('duplicate setup commands arriving while Spotify is loading cannot start ov
     const host = await connect('Host');
     const guest = await connect('Guest');
     await host.wait((message) => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'spotify' });
+    host.pick('spotify');
     await host.wait((message) => message.type === 'playlist_list');
     const setup = { type: 'start_game', settings: { maxRounds: 2, playlistId, guessSeconds: 10 } };
     host.send(setup);
     await loading;
     host.send(setup);
-    guest.send({ type: 'select_game', gameId: 'trivia' });
+    guest.send({ type: 'vote_game', gameId: 'trivia' });
     finishLoading(tracks);
     const round = await host.wait((message) => message.type === 'spotify_question');
     assert.equal((await guest.wait((message) => message.type === 'spotify_question')).roundId, round.roundId);
@@ -1130,7 +1146,7 @@ test('Spotify enables shuffle before starting and restores it on replay', async 
     ready(host, round);
     await host.wait(message => message.state === GAME_STATES.PLAY_AGAIN);
     shuffled = false;
-    host.send({ type: 'play_again' });
+    host.next('again');
     await host.wait(message => message.type === 'spotify_question');
     assert.deepEqual(commands, ['shuffle', 'play', 'shuffle', 'next']);
 });
@@ -1142,7 +1158,7 @@ test('Spotify keeps setup open when shuffle stays off', async (t) => {
     }) });
     const host = await connect('Host');
     await host.wait(message => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'spotify' });
+    host.pick('spotify');
     await host.wait(message => message.type === 'playlist_list');
     host.send({ type: 'start_game', settings: { maxRounds: 1, playlistId, guessSeconds: 10 } });
     const result = await host.wait(message => message.error || message.type === 'spotify_question');
@@ -1158,7 +1174,7 @@ test('Spotify replay failures restore setup with an actionable error', async (t)
     await host.wait((message) => message.type === 'scoreboard');
     ready(host, round);
     await host.wait((message) => message.type === 'state' && message.state === 8);
-    host.send({ type: 'play_again' });
+    host.next('again');
     assert.match((await host.wait((message) => message.type === 'playlist_list' && message.error)).error, /quota/);
 });
 
@@ -1173,7 +1189,7 @@ test('shutdown aborts playback confirmation while a round is starting', async (t
     } }) });
     const host = await connect('Host');
     await host.wait((message) => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'spotify' });
+    host.pick('spotify');
     await host.wait((message) => message.type === 'playlist_list');
     host.send({ type: 'start_game', settings: { maxRounds: 1, playlistId, guessSeconds: 10 } });
     await confirming;
@@ -1191,7 +1207,7 @@ test('a stalled Spotify refresh cannot block Trivia answers or deadlines', async
     const host = await connect('Host');
     await connect('Guest');
     await host.wait((message) => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'trivia' });
+    host.pick('trivia');
     await host.wait((message) => message.type === 'trivia_setup');
     host.send({ type: 'start_game', settings: { maxRounds: 1, guessSeconds: 10, type: 'boolean' } });
     const round = await host.wait((message) => message.type === 'trivia_question');
@@ -1217,7 +1233,7 @@ test('players can join during a slow setup and abandoned requests cannot start p
     }) });
     const host = await connect('Host');
     await host.wait((message) => message.type === 'game_list');
-    host.send({ type: 'select_game', gameId: 'spotify' });
+    host.pick('spotify');
     await host.wait((message) => message.type === 'playlist_list');
     const setup = { type: 'start_game', settings: { maxRounds: 1, playlistId, guessSeconds: 10 } };
     host.send(setup);
@@ -1239,7 +1255,7 @@ test('Mines gives each player one pass per match, including across boards and re
     await host.wait(m => m.type === 'game_list');
     const guest = await connect('Guest');
     const third = await connect('Third');
-    host.send({ type: 'select_game', gameId: 'mines' });
+    host.pick('mines');
     await host.wait(m => m.type === 'mines_setup');
     host.send({ type: 'start_game', settings: {} });
     const board = m => m.type === 'mines_round';
@@ -1280,7 +1296,7 @@ test('Mines gives each player one pass per match, including across boards and re
     resumed.send(pick(next, 15));
     const result = await host.wait(m => board(m) && m.winner);
     assert.equal(result.winner, 'Host');
-    host.send({ type: 'play_again' });
+    host.next('again');
     const replay = await host.wait(m => board(m) && m.round === 1 && m.current);
     assert.ok(replay.balances.every(p => !p.passUsed));
 });
@@ -1290,7 +1306,7 @@ test('Mines shuffles each board, rotates after safe picks and replays with the w
     t.mock.method(crypto, 'randomInt', (length) => length === 16 ? 3 : 0);
     const { connect } = await room(t, { timings: { minesRevealMs: 15 } });
     const host = await connect('Host');
-    host.send({ type: 'select_game', gameId: 'mines' });
+    host.pick('mines');
     await host.wait(m => m.type === 'mines_setup');
     const start = () => host.send({ type: 'start_game', settings: {} });
     start();
@@ -1353,7 +1369,7 @@ test('Mines shuffles each board, rotates after safe picks and replays with the w
             turn = next;
         }
     }
-    host.send({ type: 'play_again' });
+    host.next('again');
     const replay = await host.wait(board);
     assert.deepEqual(replay.players, ['Guest', 'Third', 'Watcher', 'Host']);
     for (const player of finalBalances) assert.equal(balance(replay, player.username), player.balanceCents);
@@ -1364,7 +1380,7 @@ test('Mines restores the same turn on resume and auto-picks on timeout', async (
     const { connect } = await room(t, { timings: { minesTurnMs: 500 } });
     const host = await connect('Host');
     await connect('Guest');
-    host.send({ type: 'select_game', gameId: 'mines' });
+    host.pick('mines');
     await host.wait(m => m.type === 'mines_setup');
     host.send({ type: 'start_game', settings: {} });
     const first = await host.wait(m => m.type === 'mines_round');
@@ -1384,7 +1400,7 @@ test('Mines advances past a disconnected player after the reconnect window', asy
     const host = await connect('Host');
     const guest = await connect('Guest');
     const third = await connect('Third');
-    host.send({ type: 'select_game', gameId: 'mines' });
+    host.pick('mines');
     await host.wait(m => m.type === 'mines_setup');
     host.send({ type: 'start_game', settings: {} });
     const first = await host.wait(m => m.type === 'mines_round');
@@ -1408,7 +1424,7 @@ test('room balances settle winner-take-all pots and carry through all four games
         ready(host, result);
         ready(guest, result);
         await host.wait(m => m.state === GAME_STATES.PLAY_AGAIN);
-        host.send({ type: 'new_game' });
+        host.next('games');
         await host.wait(m => m.type === 'game_list');
     };
     const music = await startSpotify(host, 1, 725);
@@ -1420,7 +1436,7 @@ test('room balances settle winner-take-all pots and carry through all four games
     assert.equal(musicResult.scores[1].balanceCents, 9275);
     await nextGame(musicResult);
 
-    host.send({ type: 'select_game', gameId: 'trivia' });
+    host.pick('trivia');
     await host.wait(m => m.type === 'trivia_setup');
     host.send({ type: 'start_game', settings: { buyInCents: 600, maxRounds: 1, guessSeconds: 10, type: 'boolean' } });
     const trivia = await host.wait(m => m.type === 'trivia_question');
@@ -1433,7 +1449,7 @@ test('room balances settle winner-take-all pots and carry through all four games
     assert.equal(triviaResult.scores[1].payoutCents, 1200);
     await nextGame(triviaResult);
 
-    host.send({ type: 'select_game', gameId: 'colours' });
+    host.pick('colours');
     const setup = await host.wait(m => m.type === 'colours_setup');
     assert.equal(setup.betSecondsDefault, 30);
     host.send({ type: 'start_game', settings: { betSeconds: 10, maxRounds: 1 } });
@@ -1458,7 +1474,7 @@ test('room balances settle winner-take-all pots and carry through all four games
     banker.send({ type: 'colours_bet', roundId: reply.roundId, bets: {} });
     await nextGame(await host.wait(m => m.type === 'scoreboard' && m.gameId === 'colours' && m.round === 2));
 
-    host.send({ type: 'select_game', gameId: 'mines' });
+    host.pick('mines');
     await host.wait(m => m.type === 'mines_setup');
     host.send({ type: 'start_game', settings: {} });
     const mines = await host.wait(m => m.type === 'mines_round');
@@ -1496,7 +1512,7 @@ test('a rejected buy-in cannot overdraw any player', async t => {
     const { connect } = await room(t, { wallet });
     const host = await connect('Host');
     await connect('Guest');
-    host.send({ type: 'select_game', gameId: 'trivia' });
+    host.pick('trivia');
     await host.wait(m => m.type === 'trivia_setup');
     host.send({ type: 'start_game', settings: { buyInCents: 100, maxRounds: 1, guessSeconds: 10 } });
     const rejected = await host.wait(m => m.type === 'trivia_setup' && m.error);
@@ -1517,14 +1533,14 @@ async function survivalRoom(t, amounts, timings = {}) {
         peers[name].send({ type: 'set_entry', cents });
     }
     await host.wait(m => m.players?.length === Object.keys(amounts).length && m.players.every(p => p.entryCents));
-    host.send({ type: 'start_session' });
+    for (const player of Object.values(peers)) player.send({ type: 'set_ready', ready: true });
     await host.wait(m => m.type === 'game_list');
     return { ...peers, connect };
 }
 
 test('when all Mines entrants disconnect, cleanup order cannot award the pot', async t => {
     const { Host, Guest, connect } = await survivalRoom(t, { Host: 500, Guest: 725 }, { reconnectGraceMs: 80 });
-    Host.send({ type: 'select_game', gameId: 'mines' });
+    Host.pick('mines');
     await Host.wait(m => m.type === 'mines_setup');
     Host.send({ type: 'start_game', settings: { buyInCents: 100 } });
     await Host.wait(m => m.type === 'mines_round');
@@ -1538,7 +1554,7 @@ test('when all Mines entrants disconnect, cleanup order cannot award the pot', a
     assert.deepEqual(refunded.room.table.map(row => row.balanceCents), [725, 500]);
 });
 
-test('lobby requires a leader, mode and every starting amount before play', async t => {
+test('the lobby starts once a mode is chosen, every amount is in and everyone is ready', async t => {
     const { connect } = await room(t, { manualLobby: true });
     const host = await connect('Host');
     const guest = await connect('Guest');
@@ -1546,23 +1562,26 @@ test('lobby requires a leader, mode and every starting amount before play', asyn
         peer.send(message);
         await peer.wait(m => m.type === 'protocol_error');
     };
-    await reject(host, { type: 'select_game', gameId: 'mines' });
-    await reject(host, { type: 'start_session' });
+    const readyUp = { type: 'set_ready', ready: true };
+    await reject(host, { type: 'vote_game', gameId: 'mines' });
+    await reject(host, readyUp);
     await reject(guest, { type: 'choose_mode', mode: 'earn' });
     host.send({ type: 'choose_mode', mode: 'survival' });
     host.send({ type: 'set_entry', cents: 1200 });
-    await reject(host, { type: 'start_session' });
+    host.send(readyUp);
+    await reject(guest, readyUp);
     await reject(guest, { type: 'set_entry', cents: 0 });
     guest.send({ type: 'set_entry', cents: 625 });
-    await reject(guest, { type: 'start_session' });
     const resumed = await connect('Guest', guest.session.resumeToken);
-    await resumed.wait(m => m.players?.some(p => p.entryCents === 625));
-    host.send({ type: 'start_session' });
+    const lobby = await resumed.wait(m => m.players?.some(p => p.entryCents === 625));
+    assert.equal(lobby.room.running, false);
+    assert.deepEqual(lobby.players.filter(p => p.username).map(p => p.ready), [true, false]);
+    resumed.send(readyUp);
     const roster = await host.wait(m => m.room?.running);
     assert.deepEqual(roster.players.map(p => p.balanceCents), [1200, 625]);
     await reject(resumed, { type: 'set_entry', cents: 99999 });
     await reject(resumed, { type: 'end_session' });
-    host.send({ type: 'select_game', gameId: 'mines' });
+    host.pick('mines');
     await host.wait(m => m.type === 'mines_setup');
     host.send({ type: 'start_game', settings: { buyInCents: 626 } });
     await host.wait(m => m.type === 'mines_setup' && m.error);
@@ -1573,16 +1592,40 @@ test('lobby requires a leader, mode and every starting amount before play', asyn
     assert.deepEqual(final.room.standings.map(p => p.balanceCents), [1200, 625]);
     assert.equal(final.room.winner, null);
     assert.ok(final.room.standings.every(row => !row.committedCents && !Object.keys(row.byGame).length));
-    host.send({ type: 'open_lobby' });
+    host.send(readyUp);
+    resumed.clear();
+    await resumed.wait(m => m.players?.some(p => p.username === 'Host' && p.ready));
+    resumed.send(readyUp);
     const reopened = await resumed.wait(m => m.room?.mode === null && m.players.every(p => !p.balanceCents && !p.entryCents));
     assert.equal(reopened.room.running, false);
+    assert.ok(reopened.players.every(p => p.ready === false));
+});
+
+test('changing the mode clears the ready players and a reconnecting player holds the lobby', async t => {
+    const { connect } = await room(t, { manualLobby: true, timings: { reconnectGraceMs: 150 } });
+    const host = await connect('Host');
+    const guest = await connect('Guest');
+    const readiness = (...expected) => m => m.type === 'player_list' && JSON.stringify(m.players.map(p => p.ready)) === JSON.stringify(expected);
+    host.send({ type: 'choose_mode', mode: 'survival' });
+    host.send({ type: 'set_entry', cents: 100 });
+    host.send({ type: 'set_ready', ready: true });
+    await guest.wait(readiness(true, false));
+    host.send({ type: 'choose_mode', mode: 'earn' });
+    await guest.wait(m => m.room?.mode === 'earn' && readiness(false, false)(m));
+    guest.socket.close();
+    await host.wait(m => m.players?.some(p => !p.isConnected));
+    host.clear();
+    host.send({ type: 'set_ready', ready: true });
+    assert.equal((await host.wait(readiness(true, false))).room.running, false);
+    // Once the seat is given up, nobody is left to wait for.
+    await host.wait(m => m.type === 'game_list');
 });
 
 test('survival Mines eliminates one player per board and pays only the last survivor', async t => {
     const peers = await survivalRoom(t, { Host: 500, Guest: 500, Third: 500 });
     const host = peers.Host;
     const late = await peers.connect('Late');
-    host.send({ type: 'select_game', gameId: 'mines' });
+    host.pick('mines');
     await host.wait(m => m.type === 'mines_setup');
     host.send({ type: 'start_game', settings: { buyInCents: 500 } });
     let turn = await host.wait(m => m.type === 'mines_round');
@@ -1607,7 +1650,7 @@ test('survival Mines eliminates one player per board and pays only the last surv
 
 test('survival excludes broke players from subsequent pots and ends on the last payout', async t => {
     const { Host, Guest, Third } = await survivalRoom(t, { Host: 100, Guest: 200, Third: 200 });
-    Host.send({ type: 'select_game', gameId: 'trivia' });
+    Host.pick('trivia');
     await Host.wait(m => m.type === 'trivia_setup');
     Host.send({ type: 'start_game', settings: { maxRounds: 1, guessSeconds: 10, buyInCents: 100 } });
     const question = await Host.wait(m => m.type === 'trivia_question');
@@ -1615,7 +1658,10 @@ test('survival excludes broke players from subsequent pots and ends on the last 
     const board = await Host.wait(m => m.type === 'scoreboard');
     for (const peer of [Host, Guest, Third]) ready(peer, board);
     await Host.wait(m => m.state === GAME_STATES.PLAY_AGAIN);
-    Host.send({ type: 'play_again' });
+    // Host lost everything, so the vote does not wait for them.
+    await Host.wait(m => m.type === 'player_list' && m.players.some(p => p.username === 'Host' && p.ready === null)
+        && m.players.some(p => p.username === 'Guest' && p.ready === false));
+    for (const peer of [Guest, Third]) peer.send({ type: 'vote_next', choice: 'again' });
     await Host.wait(m => m.type === 'round_waiting' && m.potCents === 200 && !m.lockedAnswer);
     const replay = await Guest.wait(m => m.type === 'trivia_question' && m.roundId !== question.roundId);
     assert.notEqual(replay.question, question.question);
@@ -1627,34 +1673,111 @@ test('survival excludes broke players from subsequent pots and ends on the last 
     assert.equal(result.room.standings[0].balanceCents, 500);
 });
 
-test('guest votes are advisory, survive a handoff and clear between selections', async t => {
-    const { connect } = await room(t);
+test('everyone votes, votes can change until the last one is in, and one is drawn at random', async t => {
+    const { connect } = await room(t, { autoReady: false });
     const host = await connect('Host');
     const guest = await connect('Guest');
-    await guest.wait(m => m.type === 'game_list' && m.state === GAME_STATES.READY);
-    const vote = game => m => m.type === 'player_list' && m.players.some(p => p.username === 'Guest' && p.vote === game);
+    const third = await connect('Third');
+    await guest.wait(m => m.type === 'game_list' && m.state === GAME_STATES.SELECT_GAME);
+    const vote = (name, game) => m => m.type === 'player_list' && m.players.some(p => p.username === name && p.vote === game);
     host.send({ type: 'vote_game', gameId: 'mines' });
-    await host.wait(m => m.type === 'protocol_error');
-    guest.send({ type: 'select_game', gameId: 'mines' });
-    await guest.wait(m => m.type === 'protocol_error');
+    await guest.wait(vote('Host', 'mines'));
     guest.send({ type: 'vote_game', gameId: 'trivia' });
-    await host.wait(vote('trivia'));
+    await host.wait(vote('Guest', 'trivia'));
     const resumed = await connect('Guest', guest.session.resumeToken);
-    await resumed.wait(vote('trivia'));
-    resumed.send({ type: 'vote_game', gameId: 'mines' });
-    await host.wait(vote('mines'));
+    await resumed.wait(vote('Guest', 'trivia'));
     resumed.send({ type: 'vote_game' });
-    await resumed.wait(vote(undefined));
+    await host.wait(vote('Guest', undefined));
+    third.send({ type: 'vote_game', gameId: 'mines' });
+    const waiting = await host.wait(vote('Third', 'mines'));
+    assert.deepEqual(waiting.players.map(p => p.ready).toSorted(), [false, true, true]);
+    assert.equal(waiting.room.setupName, undefined);
+
+    const randomInt = t.mock.method(crypto, 'randomInt', length => length - 1);
     resumed.send({ type: 'vote_game', gameId: 'colours' });
-    await host.wait(vote('colours'));
-    host.send({ type: 'select_game', gameId: 'mines' });
-    await host.wait(m => m.type === 'mines_setup');
-    await resumed.wait(m => m.room?.setupName === 'Mines');
+    // Every vote is one ticket, so the draw is between three votes and not two games.
+    await host.wait(m => m.state === GAME_STATES.SETUP);
+    assert.equal(randomInt.mock.calls[0].arguments[0], 3);
+    randomInt.mock.restore();
+    const drawn = await resumed.wait(m => m.room?.setupName);
+    assert.ok(['Mines', 'Colours'].includes(drawn.room.setupName));
     resumed.send({ type: 'vote_game', gameId: 'trivia' });
     await resumed.wait(m => m.type === 'protocol_error');
+    resumed.clear();
     host.send({ type: 'new_game' });
     await resumed.wait(m => m.type === 'game_list');
-    await resumed.wait(m => vote(undefined)(m) && !m.room.setupName);
+    await resumed.wait(m => m.type === 'player_list' && !m.room.setupName && m.players.every(p => !p.vote && p.ready === false));
+});
+
+test('a game waits for the settings and for every player to be ready', async t => {
+    const { connect } = await room(t, { autoReady: false });
+    const host = await connect('Host');
+    const guest = await connect('Guest');
+    const third = await connect('Third');
+    const readiness = (...expected) => m => m.type === 'player_list' && m.room.setupName && JSON.stringify(m.players.map(p => p.ready)) === JSON.stringify(expected);
+    const readyUp = ready => ({ type: 'set_ready', ready });
+    const start = settings => ({ type: 'start_game', settings });
+    await host.wait(m => m.type === 'game_list');
+    host.pick('rps_royale');
+    await host.wait(m => m.state === GAME_STATES.SETUP);
+    guest.send(readyUp(true));
+    await host.wait(readiness(false, true, false));
+    guest.send(start({}));
+    await guest.wait(m => m.type === 'protocol_error');
+    host.send(readyUp(true));
+    await host.wait(m => m.type === 'protocol_error' && /settings/.test(m.message));
+    host.send(start({}));
+    await host.wait(readiness(true, true, false));
+    // The leader can reopen the form and a guest can step back until the last player is in.
+    host.send(readyUp(false));
+    guest.send(readyUp(false));
+    await host.wait(readiness(false, false, false));
+    guest.send(readyUp(true));
+    third.send(readyUp(true));
+    await host.wait(readiness(false, true, true));
+    // Nobody can pay, so the leader corrects the buy-in while the others stay ready.
+    host.send(start({ buyInCents: 100 }));
+    await host.wait(m => m.type === 'party_setup' && m.error);
+    await host.wait(readiness(false, true, true));
+    host.send(start({}));
+    await guest.wait(m => m.type === 'party_round');
+});
+
+test('the most popular choice decides what comes next, a tie is drawn and a player who leaves is not waited for', async t => {
+    const { connect } = await room(t, { timings: { reconnectGraceMs: 5000, partyRevealMs: 5 } });
+    const [host, guest, third] = [await connect('Host'), await connect('Guest'), await connect('Third')];
+    const peers = [host, guest, third];
+    const votes = (...expected) => m => m.type === 'player_list' && JSON.stringify(m.players.map(p => p.nextVote ?? null)) === JSON.stringify(expected);
+    const play = async () => {
+        const round = await host.wait(m => m.type === 'party_round' && m.state === GAME_STATES.SELECT_ANSWER);
+        // One rock beats two scissors, so the first throw ends the match.
+        for (const peer of peers) peer.send({ type: 'party_move', roundId: round.roundId, move: peer === host ? 'rock' : 'scissors' });
+        await Promise.all(peers.map(peer => peer.wait(m => m.type === 'party_round' && m.state === GAME_STATES.GAME_OVER)));
+    };
+    const vote = (peer, choice) => peer.send({ type: 'vote_next', choice });
+    await host.wait(m => m.type === 'game_list');
+    host.pick('rps_royale');
+    await host.wait(m => m.state === GAME_STATES.SETUP);
+    vote(host, 'again');
+    await host.wait(m => m.type === 'protocol_error');
+    host.send({ type: 'start_game', settings: {} });
+    await play();
+    host.send({ type: 'new_game' });
+    await host.wait(m => m.type === 'protocol_error');
+    vote(host, 'games');
+    vote(guest, 'again');
+    await third.wait(votes('games', 'again', null));
+    // The leader is outvoted.
+    vote(third, 'again');
+    await play();
+    vote(host, 'games');
+    vote(guest, 'settings');
+    await third.wait(votes('games', 'settings', null));
+    host.clear();
+    const randomInt = t.mock.method(crypto, 'randomInt', length => length - 1);
+    third.socket.close();
+    await host.wait(m => m.state === GAME_STATES.SETUP);
+    assert.equal(randomInt.mock.calls[0].arguments[0], 2);
 });
 
 test('Memory Royale hides the sequence, grows it and eliminates a miss', async t => {
@@ -1697,30 +1820,32 @@ test('card games draw the first seat at random', async t => {
     const host = await connect('Host');
     await host.wait(m => m.type === 'game_list');
     await connect('Guest');
-    host.send({ type: 'select_game', gameId: 'blackjack' });
+    host.pick('blackjack');
     await host.wait(m => m.type === 'blackjack_setup');
     host.send({ type: 'start_game', settings: {} });
     const first = await host.wait(m => m.type === 'blackjack_round');
     assert.deepEqual(first.hands.map(h => h.username), ['Guest', 'Host']);
 });
 
-for (const partyMode of ['ink', 'word']) {
+for (const partyMode of ['flip', 'ink', 'word']) {
     test('Colour Rush scores ' + partyMode + ' and keeps settings on replay', async t => {
         const { host, guest, snapshot, first, play } = await startParty(t, 'colour_rush', { rushReadyMs: 50 },
             { partyMode, maxRounds: 1 });
         assert.equal(first.state, GAME_STATES.WAITING);
         assert.equal(first.word, undefined);
         assert.equal(first.ink, undefined);
+        assert.equal(first.rule, undefined);
         const turn = await host.wait(m => snapshot(m) && m.state === GAME_STATES.SELECT_ANSWER);
         assert.equal(turn.round, 1);
-        const answer = turn[partyMode];
+        if (partyMode !== 'flip') assert.equal(turn.rule, partyMode);
+        const answer = turn[turn.rule];
         play(host, turn, answer);
         play(guest, turn, answer === 'red' ? 'green' : 'red');
         const final = await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
         assert.ok(final.players[0].score > 0 && final.players[0].score <= 1000);
         assert.equal(final.players[1].score, -250);
         assert.equal(final.players[0].payoutCents, 200);
-        host.send({ type: 'play_again' });
+        host.next('again');
         const replay = await host.wait(snapshot);
         assert.equal(replay.partyMode, partyMode);
         assert.equal(replay.maxRounds, 1);
@@ -1734,7 +1859,7 @@ for (const [gameId, roundType] of [['rps_royale', 'party_round'], ['blackjack', 
         await host.wait(m => m.type === 'game_list');
         await connect('Guest');
         const third = await connect('Third');
-        host.send({ type: 'select_game', gameId });
+        host.pick(gameId);
         await host.wait(m => m.state === GAME_STATES.SETUP);
         host.send({ type: 'start_game', settings: {} });
         await host.wait(m => m.type === roundType);
@@ -1768,7 +1893,7 @@ test('a failed Colours start leaves an unnamed visitor able to join', async t =>
     const host = await connect('Host');
     await host.wait(m => m.type === 'game_list');
     const visitor = await peer(port);
-    host.send({ type: 'select_game', gameId: 'colours' });
+    host.pick('colours');
     await host.wait(m => m.type === 'colours_setup');
     host.send({ type: 'start_game', settings: {} });
     const failed = await host.wait(m => m.type === 'colours_setup' && m.error);
@@ -1783,12 +1908,12 @@ test('guests see which game is being set up after the leader reopens the setting
     play(host, first, 'rock');
     play(guest, first, 'paper');
     await host.wait(m => snapshot(m) && m.state === GAME_STATES.GAME_OVER);
-    await guest.wait(m => m.type === 'player_list' && m.players.some(p => p.status === 'Game over'));
+    await guest.wait(m => m.type === 'player_list' && m.players.some(p => p.status === 'Voting'));
     guest.clear();
-    host.send({ type: 'setup_game' });
+    host.next('settings');
     const list = await guest.wait(m => m.type === 'player_list' && m.room.setupName);
     assert.equal(list.room.setupName, 'Rock Paper Scissors Royale');
-    assert.ok(list.players.every(p => p.status !== 'Game over'));
+    assert.ok(list.players.every(p => p.status !== 'Voting'));
 });
 
 test('a late categories or playlist response keeps the reason a start was rejected', async t => {
@@ -1801,7 +1926,7 @@ test('a late categories or playlist response keeps the reason a start was reject
     const host = await connect('Host');
     for (const [gameId, type, list] of [['trivia', 'trivia_setup', 'categories'], ['spotify', 'playlist_list', 'playlists']]) {
         await host.wait(m => m.type === 'game_list');
-        host.send({ type: 'select_game', gameId });
+        host.pick(gameId);
         await host.wait(m => m.type === type);
         host.send({ type: 'start_game', settings: { maxRounds: 9999, playlistId } });
         const rejected = await host.wait(m => m.type === type && m.error);

@@ -51,7 +51,7 @@ const applyResumeHandoff = ({
 
     newClient.state = existingClient.state;
     newClient.readyRoundId = existingClient.readyRoundId;
-    newClient.vote = existingClient.vote;
+    newClient.ballot = existingClient.ballot;
 
     if (isSocketOpen(existingClient.ws)) {
         existingClient.ws.close(1000, 'Reconnected');

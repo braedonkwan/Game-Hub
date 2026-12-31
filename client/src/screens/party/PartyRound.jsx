@@ -6,7 +6,8 @@ import { formatCurrency } from '../../utils/currency';
 import { isSameUsername } from '../../utils/username';
 import { exitTime } from '../../../../shared/crash.mjs';
 import { Cards } from '../CardTableScreen';
-import { BidControls, Dice, Flight, Recall, Rush } from './PartyControls';
+import { CrashStage } from './CrashStage';
+import { BidControls, Dice, Recall, Rush } from './PartyControls';
 import { PARTY_GAMES, STAKES, THROWS } from './partyGames';
 import './Party.css';
 
@@ -20,7 +21,7 @@ function playerStatus(p, gameId, show, current) {
   return (gameId === 'in_between' ? p.score + ' pts · ' : '') + label;
 }
 
-export function PartyRound({ data, actions, username, canMove, leader, done }) {
+export function PartyRound({ data, actions, username, canMove, nextVote, done }) {
   const { gameId, roundId, players, current, bid, cards, round, startedAt, deadlineAt, serverSentAt, revealing } = data;
   const mine = p => isSameUsername(p.username, username);
   const self = players.find(mine);
@@ -30,6 +31,7 @@ export function PartyRound({ data, actions, username, canMove, leader, done }) {
   const seconds = Math.max(0, Math.ceil((deadlineAt - time) / 1000));
   const move = choice => actions.partyMove(choice, roundId);
   const winners = players.filter(p => p.winner);
+  const verdict = done && winners.length > 0 && winners.map(p => p.username).join(', ') + (winners.length === 1 ? ' wins!' : ' tied');
   const choices = gameId === 'rps_royale' ? THROWS : STAKES;
   const dice = gameId === 'liars_dice';
   const crash = gameId === 'crash';
@@ -40,7 +42,7 @@ export function PartyRound({ data, actions, username, canMove, leader, done }) {
       {!crash && <span>Round {round}{data.maxRounds ? ' / ' + data.maxRounds : ''}</span>}
       {!done && !crash && <span>{!revealing ? '' : gameId === 'colour_rush' && !data.word ? 'Starts in ' : 'Next in '}{seconds}s</span>}
     </div>
-    {done && winners.length > 0 && <h2>{winners.map(p => p.username).join(', ')}{winners.length === 1 ? ' wins!' : ' tied'}</h2>}
+    {verdict && !crash && <h2>{verdict}</h2>}
     {dice && <div className="party-focus">
       {bid ? <strong>{bid.username} bid {bid.quantity} × {bid.face}</strong> : <strong>Opening bid</strong>}
       {!show && <div>{canMove ? 'Your turn' : current + ' to bid'} · {players.reduce((n, p) => n + p.score, 0)} dice in play</div>}
@@ -49,9 +51,10 @@ export function PartyRound({ data, actions, username, canMove, leader, done }) {
     {gameId === 'in_between' && <div className="party-posts">
       <Cards cards={[cards[0]]} /><Cards cards={cards.slice(2)} hidden={!show} /><Cards cards={[cards[1]]} />
     </div>}
-    {data.message && <strong role="status">{data.message}</strong>}
+    {data.message && !crash && <strong role="status">{data.message}</strong>}
     {data.error && <div role="alert">{data.error}</div>}
-    {crash && !done && <Flight elapsed={time - startedAt} canMove={canMove} move={move} />}
+    {crash && <CrashStage data={data} receivedAt={receivedAt} elapsed={time - startedAt} username={username} self={self}
+      verdict={verdict} canMove={canMove} move={move} />}
     {canMove && dice && <BidControls key={roundId} data={data} actions={actions} />}
     {data.sequence && <div className="party-focus">Memorize
       <strong className="memory-sequence">{data.sequence}</strong>
@@ -63,8 +66,8 @@ export function PartyRound({ data, actions, username, canMove, leader, done }) {
       <div className="party-actions">{Object.entries(choices).map(([key, text]) =>
         <button className="button" key={key} onClick={() => move(key)}>{text}</button>)}</div>
     </>}
-    {!show && !canMove && (!self?.active || self.locked) && <small role="status">
-      {!self?.active ? 'Spectating' : crash ? 'Cashed out at ' + exitTime(self.score) : 'Choice locked · Waiting for the table'}
+    {!show && !crash && !canMove && (!self?.active || self.locked) && <small role="status">
+      {!self?.active ? 'Spectating' : 'Choice locked · Waiting for the table'}
     </small>}
     <ul>{players.map(p => <li key={p.username} className={p.winner || p.username === current ? 'featured' : ''}>
       <PlayerCritter name={p.username} />
@@ -72,12 +75,6 @@ export function PartyRound({ data, actions, username, canMove, leader, done }) {
       <span>{playerStatus(p, gameId, show, current)}{p.payoutCents > 0 && ' · Paid ' + formatCurrency(p.payoutCents)}</span>
       {show && p.dice.length > 0 && <Dice dice={p.dice} />}
     </li>)}</ul>
-    {done && (leader ? <>
-      <button className="button" onClick={actions.playAgain}>Play again</button>
-      <div className="party-actions">
-        <button className="button button-small" onClick={actions.setupGame}>Settings</button>
-        <button className="button button-small" onClick={actions.newGame}>Back to games</button>
-      </div>
-    </> : <small>Waiting for the host</small>)}
+    {done && nextVote}
   </Screen>;
 }

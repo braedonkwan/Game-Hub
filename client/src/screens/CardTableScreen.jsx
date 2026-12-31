@@ -70,7 +70,7 @@ export function Cards({ cards, hidden }) {
   </div>;
 }
 
-export function CardTableRound({ data, actions, username, canMove, leader }) {
+export function CardTableRound({ data, actions, username, canMove, nextVote }) {
   const { roundId, round, hands, current, deadlineAt, serverSentAt, decks, sinceShuffle, shuffleEvery } = data;
   const baccarat = data.type === 'baccarat_round';
   const done = !current;
@@ -109,13 +109,7 @@ export function CardTableRound({ data, actions, username, canMove, leader }) {
           </div>}
         </section>
       ))}
-      {done && (leader ? <>
-        <button className="button" onClick={actions.playAgain}>Deal next hand</button>
-        <div className="bj-actions">
-          <button className="button button-small" onClick={actions.setupGame}>Change settings</button>
-          <button className="button button-small" onClick={actions.newGame}>Back to games</button>
-        </div>
-      </> : <small>Waiting for the host to deal.</small>)}
+      {done && nextVote}
     </Screen>
   );
 }

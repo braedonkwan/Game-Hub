@@ -45,6 +45,22 @@ const scenes = {
     <circle cx="164" cy="26" r="29" fill="#7c5cf5" />
     <g fill="#fff4dc">{scatter([[22, 24, 1], [68, 52, .6], [104, 16, .7], [34, 92, .6], [182, 116, .9], [88, 116, .5], [16, 146, .7], [150, 168, .6]], star)}</g>
   </>],
+  mini_golf: ['#1b0c4b', <>
+    <circle cx="156" cy="34" r="30" fill="#ff7ab8" />
+    <ellipse cx="156" cy="34" rx="50" ry="11" stroke="#ffc53d" strokeWidth="5" transform="rotate(-18 156 34)" />
+    <path d="M-300 118H500V500H-300Z" fill="#0f8f78" />
+    <g stroke="#2ee6a6" strokeWidth="3">
+      {[-7, -5, -3, -1, 1, 3, 5, 7].map(x => <path key={x} d={`M${100 + x * 14} 118L${100 + x * 90} 400`} />)}
+      <path d="M-300 118H500M-300 136H500M-300 164H500M-300 206H500" />
+    </g>
+  </>],
+  chomp: ['#12093f', <>
+    <g stroke="#3a7bff" strokeWidth="9" strokeLinejoin="round">
+      {[[-150, -40], [-20, -40], [110, -40], [240, -40], [-85, 40], [45, 40], [175, 40], [-150, 120], [-20, 120], [110, 120], [240, 120], [-85, 200], [45, 200], [175, 200]].map(([x, y]) => (
+        <rect key={x + ',' + y} x={x} y={y} width="96" height="46" rx="14" />
+      ))}
+    </g>
+  </>],
   rps_royale: ['#ff5fa8', <g fill="#f0428f">
     {[-160, -100, -40, 20, 80, 140, 200, 260].map(x => <path key={x} d={`M${x} -60H${x + 30}L${x - 90} 300H${x - 120}Z`} />)}
   </g>],

@@ -21,7 +21,7 @@ function createGameFlow(room) {
     });
     /** @type {import('../types.js').GameFlow['sendGameList']} */
     const sendGameList = client => {
-        room.updateClientState(client, client.gameleader ? SELECT_GAME : READY, { type: 'game_list', games: gameList() });
+        room.updateClientState(client, SELECT_GAME, { type: 'game_list', games: gameList() });
     };
     /** @type {import('../types.js').GameFlow['isGameAvailable']} */
     const isGameAvailable = gameId => gameList().some(entry => entry.id === gameId && entry.available);
@@ -36,7 +36,12 @@ function createGameFlow(room) {
     function resetGame({ keepSetup = false } = {}) {
         jobs.invalidate();
         resetActiveGameData(game, timers.clearRound);
-        if (!keepSetup) game.setupId = randomUUID();
+        if (!keepSetup) {
+            game.setupId = randomUUID();
+            room.ballots.clear();
+        }
+        // Everyone else stays ready while the leader corrects a refused setup.
+        for (const client of clients.values()) client.ballot.settings = undefined;
     }
 
     function resetRoom() {
@@ -87,7 +92,6 @@ function createGameFlow(room) {
         resetGame();
         game.activeGameId = null;
         game.phase = SELECT_GAME;
-        for (const client of clients.values()) client.vote = undefined;
         await room.leadership.ensure();
         room.broadcast(room.isJoined, sendGameList);
         room.roster.broadcast();
@@ -96,7 +100,7 @@ function createGameFlow(room) {
     function refreshGameList() {
         if (game.phase !== SELECT_GAME) return;
         for (const client of clients.values()) {
-            if (client.vote && !isGameAvailable(client.vote)) client.vote = undefined;
+            if (client.ballot.game && !isGameAvailable(client.ballot.game)) client.ballot.game = undefined;
         }
         room.broadcast(room.isJoined, sendGameList);
         room.roster.broadcast();
@@ -112,11 +116,11 @@ function createGameFlow(room) {
     }
 
     /** @type {import('../types.js').GameFlow['selectGame']} */
-    async function selectGame(client, gameId) {
-        if (!isGameAvailable(gameId)) return sendGameList(client);
+    async function selectGame(gameId) {
+        if (!isGameAvailable(gameId)) return refreshGameList();
         resetGame();
         game.activeGameId = gameId;
-        await openSetup(client);
+        await openSetup(room.leadership.current());
     }
 
     /** @type {import('../types.js').GameFlow['setupAgain']} */
@@ -155,6 +159,7 @@ function createGameFlow(room) {
         const returning = entry => isPostGameClient(entry) || entry.state === READY;
         if (!canBuyIn(wallet, matchPlayers(returning), game.buyInCents)) return resetToSetupWithError(BUY_IN_ERROR);
         jobs.invalidate();
+        room.ballots.clear();
         resetRoundState(game, timers.clearRound);
         try {
             await room.mode()?.replay(client, returning);
@@ -192,8 +197,7 @@ function createGameFlow(room) {
         timers.setRound(() => {
             if (game.phase !== GAME_OVER) return;
             game.phase = PLAY_AGAIN;
-            room.broadcast(client => room.isActiveClient(client) && client.gameleader && client.state === GAME_OVER,
-                client => room.updateClientState(client, PLAY_AGAIN));
+            room.broadcast(room.isJoined, client => room.updateClientState(client, PLAY_AGAIN));
             room.roster.broadcast();
         }, timings.gameOverDisplayMs ?? GAME_OVER_DISPLAY_MS);
     }

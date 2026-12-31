@@ -14,6 +14,13 @@ function createMembership(room) {
     /** @param {import('../types.js').ClientRecord} client */
     const cancelRemoval = client => cancelReconnectCleanup(client, timers.cancel);
 
+    // The settings belong to the leader's open form, so a start they asked for ends with it.
+    /** @param {import('../types.js').ClientRecord} leader */
+    function withdrawSettings(leader) {
+        jobs.invalidate();
+        leader.ballot.settings = undefined;
+    }
+
     /** @type {import('../types.js').Membership['connect']} */
     function connect(id, ws) {
         clients.set(id, createClientRecord({ id, ws }));
@@ -41,14 +48,14 @@ function createMembership(room) {
             if (game.phase === SCOREBOARD && (client.readyRoundId === game.roundId || jobs.has('game'))) client.state = WAITING;
             return;
         }
-        room.updateClientState(client, game.phase === PLAY_AGAIN && client.gameleader ? PLAY_AGAIN : READY);
+        room.updateClientState(client, game.phase === PLAY_AGAIN ? PLAY_AGAIN : READY);
     }
 
     /** @param {import('../types.js').ClientRecord} client @param {import('../types.js').ClientRecord} previous @param {string} username */
     function resume(client, previous, username) {
         // The old socket may still be open during a resume. Its close
         // handler cannot cancel jobs after the old client is removed.
-        if (previous.gameleader && [SETUP, PLAY_AGAIN].some(phase => phase === game.phase)) jobs.invalidate();
+        if (previous.gameleader && game.phase === SETUP) withdrawSettings(previous);
         applyResumeHandoff({
             clients, existingId: previous.id, existingClient: previous, newClient: client, username,
             scoreboard: game.scoreboard, lastRoundDeltas: game.lastRoundDeltas, lastRoundOutcomes: game.lastRoundOutcomes,
@@ -118,6 +125,7 @@ function createMembership(room) {
         await mode?.onRemove(client);
         room.roster.broadcast();
         await room.leadership.ensure();
+        await room.ballots.settle();
     }
 
     /** @type {import('../types.js').Membership['disconnect']} */
@@ -125,7 +133,9 @@ function createMembership(room) {
         const client = clients.get(id);
         if (!client) return;
         const mode = room.mode();
-        if (client.gameleader && [SETUP, PLAY_AGAIN].some(phase => phase === game.phase)) jobs.invalidate();
+        if (client.gameleader && game.phase === SETUP) withdrawSettings(client);
+        // Do not start a replay for an empty room.
+        if (game.phase === PLAY_AGAIN && ![...clients.values()].some(entry => entry !== client && room.isJoined(entry))) jobs.invalidate();
         cancelRemoval(client);
         markClientDisconnected(client);
         client.reconnectCleanup = timers.schedule(() => remove(client), timings.reconnectGraceMs ?? CONNECTION_RECONNECT_GRACE_MS);
@@ -140,6 +150,8 @@ function createMembership(room) {
             mode?.onDisconnect(client);
         }
         await room.leadership.ensure();
+        // Everyone still here may already have voted.
+        await room.ballots.settle();
     }
 
     function close() {

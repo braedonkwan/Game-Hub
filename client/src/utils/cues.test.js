@@ -17,6 +17,8 @@ test('countdown ticks use the server clock and skip those already missed', () =>
 });
 
 test.each([
+  ['chomp', { type: 'chomp_round', players: [{ username: 'Ada', winner: true }, { username: 'Bo', winner: false }] }],
+  ['golf', { type: 'golf_round', players: [{ username: 'Ada', winner: true }, { username: 'Bo', winner: false }] }],
   ['party', { type: 'party_round', players: [{ username: 'Ada', winner: true }, { username: 'Bo', winner: false }] }],
   ['cards', { type: 'blackjack_round', hands: [{ username: 'Ada', winner: true }, { username: 'Bo', winner: false }] }],
   ['mines', { type: 'mines_round', winner: 'Ada' }],

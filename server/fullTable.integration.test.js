@@ -31,6 +31,11 @@ function mockSpotify() {
 // Returns the bot's reply to a snapshot, or nothing when it is not its turn.
 function respond(bot, m) {
     const { roundId } = m;
+    // Guests ready up as soon as they see a game being set up.
+    if (m.type === 'player_list') {
+        const me = m.players.find(p => p.username === bot.username);
+        return m.room.setupName && !me.isLeader && me.ready === false ? { type: 'set_ready', ready: true, once: m.room.setupName } : undefined;
+    }
     if (m.state === SCOREBOARD) return { type: 'ready', roundId };
     if (m.sequence) bot.sequence = m.sequence;
     if (m.state !== SELECT_ANSWER) return;
@@ -42,6 +47,8 @@ function respond(bot, m) {
         case 'baccarat_round': return { type: m.type.replace('round', 'move'), roundId, move: 'stand' };
         case 'mines_round': return { type: 'mines_pick', roundId,
             index: pick([...Array(m.size ** 2).keys()].filter(i => !m.safe.includes(i))) };
+        case 'golf_round': return { type: 'golf_putt', roundId, angle: (bot.index - 4) / 20, power: 0.6 };
+        case 'chomp_round': return { type: 'chomp_steer', roundId, heading: bot.index % 4 };
         case 'colours_round': return m.canBet ? { type: 'colours_bet', roundId, bets: { red: '0.50', blue: '0.50' } }
             : { type: 'colours_choice', roundId, colour: pick(COLOUR_NAMES) };
     }
@@ -53,7 +60,7 @@ function respond(bot, m) {
         case 'in_between': return party(pick(['pass', 'bet1', 'bet2', 'bet3']));
         // Two players drop out each round until the last pair misses together.
         case 'memory_royale': return party(bot.index < m.round * 2 ? '0'.repeat(m.round + 2) : bot.sequence);
-        case 'colour_rush': return party(bot.index % 2 ? m[m.partyMode] : 'red');
+        case 'colour_rush': return party(bot.index % 2 ? m[m.rule] : 'red');
     }
 }
 
@@ -64,7 +71,9 @@ async function seatTable(t, count) {
         triviaApi: { ...trivia, getTriviaSetupPayload: async () => trivia.buildTriviaSetupPayload(),
             loadTriviaQuestions: async () => [1, 2].map(i => ({ question: 'Question ' + i, correctAnswer: 'Yes', incorrectAnswers: ['No'], type: 'boolean' })) },
         timings: { gameOverDisplayMs: 20, playbackTimeoutMs: 50, partyRevealMs: 5, rushReadyMs: 5, memoryPreviewMs: 40,
-            crashCountdownMs: 0, crashFlightMs: 400, minesRevealMs: 5 },
+            crashCountdownMs: 0, crashFlightMs: 400, minesRevealMs: 5,
+            golfLaunchMs: 0, golfRollMs: 5, golfResultMs: 5,
+            chompReadyMs: 5, chompRoundMs: 300, chompResultMs: 5 },
     });
     t.after(() => hub.close());
     await hub.start();
@@ -87,10 +96,12 @@ async function seatTable(t, count) {
             bot.seen.push(m);
             for (const check of bot.waiters) check(m);
             const reply = respond(bot, m);
-            const key = reply && reply.type + reply.roundId;
-            if (!reply || bot.replied.has(key)) return;
+            if (!reply) return;
+            const { once: only, ...command } = reply;
+            const key = reply.type + (only ?? reply.roundId);
+            if (bot.replied.has(key)) return;
             bot.replied.add(key);
-            bot.send(reply);
+            bot.send(command);
         });
         await once(socket, 'open');
         bot.send({ type: 'set_username', username, resumeToken: '' });
@@ -100,8 +111,9 @@ async function seatTable(t, count) {
     const [host] = bots;
     await host.wait('a full lobby', m => m.type === 'player_list' && m.players.length === count);
     host.send({ type: 'choose_mode', mode: 'earn' });
-    host.send({ type: 'start_session' });
-    await host.wait('the games', m => m.type === 'game_list');
+    await Promise.all(bots.map(bot => bot.wait('the mode', m => m.room?.mode === 'earn')));
+    for (const bot of bots) bot.send({ type: 'set_ready', ready: true });
+    await Promise.all(bots.map(bot => bot.wait('the games', m => m.type === 'game_list')));
     return { bots, host, wallet };
 }
 
@@ -110,6 +122,8 @@ const settings = {
     trivia: { maxRounds: 2, guessSeconds: 30, category: 'any', difficulty: 'any', type: 'boolean', buyInCents: 100 },
     colours: { betSeconds: 30, maxRounds: 10 },
     mines: {},
+    mini_golf: { maxRounds: 2, buyInCents: 100 },
+    chomp: { maxRounds: 2, buyInCents: 100 },
     liars_dice: { diceEach: 2, buyInCents: 100 },
     in_between: { maxRounds: 2, buyInCents: 100 },
     colour_rush: { maxRounds: 2, buyInCents: 100 },
@@ -118,7 +132,7 @@ const settings = {
 for (const gameId of GAME_IDS) {
     test(`${gameId} plays to the end with a full table of ${MAX_TABLE_PLAYERS}`, async t => {
         const { bots, host, wallet } = await seatTable(t, MAX_TABLE_PLAYERS);
-        host.send({ type: 'select_game', gameId });
+        for (const bot of bots) bot.send({ type: 'vote_game', gameId });
         await host.wait('setup', m => m.state === SETUP);
         host.send({ type: 'start_game', settings: settings[gameId] ?? { buyInCents: 100 } });
         const finals = await Promise.all(bots.map(bot => bot.wait('the result', m => m.state === GAME_OVER)));
@@ -136,8 +150,8 @@ for (const gameId of GAME_IDS) {
 }
 
 test('table games turn away a ninth player and refuse an unplayable dice count', async t => {
-    const { host } = await seatTable(t, MAX_TABLE_PLAYERS + 1);
-    host.send({ type: 'select_game', gameId: 'liars_dice' });
+    const { bots, host } = await seatTable(t, MAX_TABLE_PLAYERS + 1);
+    for (const bot of bots) bot.send({ type: 'vote_game', gameId: 'liars_dice' });
     await host.wait('setup', m => m.type === 'party_setup');
     host.send({ type: 'start_game', settings: { diceEach: 6 } });
     await host.wait('the dice limit', m => /1 to 5 dice/.test(m.error));

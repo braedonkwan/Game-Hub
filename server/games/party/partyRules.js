@@ -74,6 +74,13 @@ function beginRound(m) {
     if (m.id === 'colour_rush') {
         m.word = RUSH_COLOURS[crypto.randomInt(4)];
         m.ink = RUSH_COLOURS[crypto.randomInt(4)];
+        m.rule = m.partyMode;
+        if (m.partyMode === 'flip') {
+            m.rule = crypto.randomInt(2) ? 'word' : 'ink';
+            // The two answers always differ, so nobody scores without reading the cue.
+            const others = RUSH_COLOURS.filter(colour => colour !== m.word);
+            m.ink = others[crypto.randomInt(others.length)];
+        }
     }
     if (m.id === 'in_between') m.cards = dealGap();
 }
@@ -128,8 +135,8 @@ function resolveChoices(m) {
         return left <= 1 || m.round === 20 ? 'finish' : 'reveal';
     }
     if (m.id === 'colour_rush') {
-        const target = m[m.partyMode];
-        m.message = (m.partyMode === 'ink' ? 'Ink' : 'Word') + ' was ' + target + '.';
+        const target = m[m.rule];
+        m.message = (m.rule === 'ink' ? 'Ink' : 'Word') + ' was ' + target + '.';
         for (const p of live) {
             const points = p.choice === target ? Math.max(1, Math.ceil((RUSH_MS - p.elapsed) / 5)) :
                 p.choice ? -RUSH_MISS_POINTS : 0;

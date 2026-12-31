@@ -118,6 +118,9 @@ function createRoomSession(wallet, saveSession = () => {}) {
     return {
         reset, join, start, finish, settle,
         get running() { return running; },
+        get mode() { return mode; },
+        /** @param {string} name */
+        entered: name => entries.has(playerKey(name)),
         get survival() { return mode === 'survival'; },
         choose(next) {
             if (next !== mode) entries.clear();

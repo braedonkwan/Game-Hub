@@ -4,7 +4,7 @@ import { GameActionContext } from './gameActionContext';
 const useSingleSendAction = (snapshot = null) => {
   const lockedRef = useRef(false);
   const [isLocked, setIsLocked] = useState(false);
-  const { connected, rejection } = useContext(GameActionContext);
+  const { connected, rejection, waiting } = useContext(GameActionContext);
 
   const run = useCallback((action, ...args) => {
     if (lockedRef.current || typeof action !== 'function') {
@@ -25,8 +25,9 @@ const useSingleSendAction = (snapshot = null) => {
   }, []);
 
   useEffect(() => {
-    if (rejection || !connected) reset();
-  }, [connected, rejection, reset]);
+    // Saved settings can be reopened, so their form unlocks while the room gets ready.
+    if (rejection || !connected || waiting) reset();
+  }, [connected, rejection, waiting, reset]);
   useEffect(reset, [snapshot, reset]);
 
   return { isLocked, run, reset };

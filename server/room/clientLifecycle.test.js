@@ -19,6 +19,7 @@ test('createClientRecord initializes connection state consistently', () => {
         username: '',
         resumeToken: '',
         gameleader: false,
+        ballot: {},
         disconnectedAt: null,
         reconnectCleanup: null,
     });

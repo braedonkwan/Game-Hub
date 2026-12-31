@@ -6,14 +6,14 @@ import { GAME_STATES } from '../utils/gameState';
 const actions = {
   sendUsername: vi.fn(() => true),
   startGame: vi.fn(() => true),
-  selectGame: vi.fn(() => true),
+  voteGame: vi.fn(() => true),
+  voteNext: vi.fn(() => true),
+  setReady: vi.fn(() => true),
   sendGuess: vi.fn(() => true),
   sendTriviaAnswer: vi.fn(() => true),
   sendColoursBet: vi.fn(() => true),
   sendColoursChoice: vi.fn(() => true),
   sendReady: vi.fn(() => true),
-  playAgain: vi.fn(() => true),
-  setupGame: vi.fn(() => true),
   newGame: vi.fn(() => true),
 };
 
@@ -64,8 +64,31 @@ describe('GameScreenRouter', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: 'What are we playing?' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Vote for a game' })).toBeTruthy();
     expect(screen.getByText('Trivia')).toBeTruthy();
+  });
+
+  test('guests ready up during setup and the leader can reopen saved settings', () => {
+    const ada = { id: 1, username: 'Ada', isConnected: true, isLeader: true, ready: false };
+    const bea = { id: 2, username: 'Bea', isConnected: true, ready: false };
+    const room = { mode: 'earn', running: true, setupName: 'Mini Golf' };
+    const { unmount } = render(<GameScreenRouter {...baseProps} room={room} players={[ada, bea]}
+      gameState={GAME_STATES.READY} currentUsername="Bea" />);
+    expect(screen.getByText('Next up: Mini Golf')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+    expect(actions.setReady).toHaveBeenLastCalledWith(true);
+    unmount();
+
+    const setup = { ...baseProps, room, gameState: GAME_STATES.SETUP, currentUsername: 'Ada', gameData: { type: 'golf_setup' } };
+    const { rerender } = render(<GameScreenRouter {...setup} players={[ada, bea]} />);
+    fireEvent.change(screen.getByLabelText('Holes'), { target: { value: '7' } });
+    rerender(<GameScreenRouter {...setup} players={[{ ...ada, ready: true }, bea]} />);
+    expect(screen.getByText('Waiting for Bea')).toBeTruthy();
+    expect(document.querySelector('.setup-stage').hidden).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Change settings' }));
+    expect(actions.setReady).toHaveBeenLastCalledWith(false);
+    rerender(<GameScreenRouter {...setup} players={[ada, bea]} />);
+    expect(screen.getByLabelText('Holes').value).toBe('7');
   });
 
   test('routes scoreboard payloads', () => {

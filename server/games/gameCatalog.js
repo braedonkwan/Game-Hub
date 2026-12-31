@@ -21,7 +21,7 @@ const PARTY_GAMES = [
     { id: 'memory_royale', name: GAME_NAMES.memory_royale, tag: 'Recall', badge: 'MR', time: '12s recall',
         description: 'Recall a longer sequence each round. Last player standing wins.' },
     { id: 'colour_rush', name: GAME_NAMES.colour_rush, tag: 'Speed', badge: 'CR', time: '5s picks',
-        description: 'Match the ink or read the word. Faster picks score more.' },
+        description: 'Ink or word? The rule can flip on every prompt. Faster picks score more.' },
 ];
 
 const GAME_CATALOG = [
@@ -91,6 +91,18 @@ const GAME_CATALOG = [
         description: 'Play for nine. Draw once or stand to beat the table.',
         meta: { players: '2-8', rounds: 'Host deals', time: '20s per move', difficulty: 'Easy' },
         highlights: ['Private first card', 'Shared pot'],
+    },
+    {
+        id: 'mini_golf', name: GAME_NAMES.mini_golf, type: 'game', tag: '3D', badge: 'MG',
+        description: 'Everyone putts at once in 3D. Fewest strokes takes the pot.',
+        meta: { players: '2-8', rounds: '1-9 holes', time: '25s per putt', difficulty: 'Medium' },
+        highlights: ['Windmills, ramps and water', 'Ghost balls'],
+    },
+    {
+        id: 'chomp', name: GAME_NAMES.chomp, type: 'game', tag: 'Chase', badge: 'CH',
+        description: 'Clear the maze and dodge the ghosts. Power up to steal points.',
+        meta: { players: '2-8', rounds: '1-5', time: '60s rounds', difficulty: 'Medium' },
+        highlights: ['One shared maze', 'Rob your rivals'],
     },
     ...PARTY_GAMES.map(({ time, ...game }) => ({
         ...game, type: 'game', meta: { players: '2-8', time, difficulty: 'Easy' }, highlights: [],

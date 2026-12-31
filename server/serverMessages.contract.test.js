@@ -57,6 +57,15 @@ async function fixtures() {
         controller.sendSetup(clients.get(0));
         controller.setup(clients.get(0), {});
     }
+    const golf = require('./games/golf/golfController').createGolfController({ ...context, game: {}, openPot: () => ({ total: 0 }) });
+    golf.sendSetup(clients.get(0));
+    golf.setup(clients.get(0), {});
+    deadline(); // Nobody putted, so every ball stays on the tee.
+    const chomp = require('./games/chomp/chompController').createChompController({ ...context, game: {}, openPot: () => ({ total: 0 }) });
+    chomp.sendSetup(clients.get(0));
+    chomp.setup(clients.get(0), {});
+    deadline(); // The countdown ends.
+    deadline(); // The first frame of play.
     const party = require('./games/party/partyController').createPartyController({
         id: 'liars_dice', name: "Liar's Dice", game: {}, matchPlayers: () => ['Host', 'Guest'],
         openPot: () => ({ total: 0 }), broadcast: (_, send) => send(clients.get(0)), broadcastPlayers() {},

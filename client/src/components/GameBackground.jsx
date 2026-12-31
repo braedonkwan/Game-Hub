@@ -22,6 +22,9 @@ const motifs = {
   spade: '<path d="M0-26C8-12 24-6 24 8C24 20 8 20 0 8C-8 20-24 20-24 8C-24-6-8-12 0-26ZM0 10V28"/>',
   heart: '<path d="M0 26C-10 14-26 4-26-10C-26-26-6-28 0-12C6-28 26-26 26-10C26 4 10 14 0 26Z"/>',
   diamond: '<path d="M0-28L20 0 0 28-20 0Z"/>',
+  chomper: '<path d="M19-15A24 24 0 1 0 19 15L0 0Z"/>',
+  ghost: '<path d="M-20 24V-4A20 20 0 0 1 20-4V24L10 15 0 24-10 15ZM-7-5h.1M7-5h.1"/>',
+  flag: '<path d="M-12 28V-28L20-15-12-2"/>',
 };
 
 const NEON = ['#ff5fa8', '#38b6ff', '#ffc53d', '#2ee6a6', '#a874ff', '#ff8a3c'];
@@ -31,6 +34,8 @@ const carpets = {
   party: [['die', 'bolt', 'squiggle', 'ring', 'zigzag', 'triangle', 'dots'], NEON],
   music: [['note', 'wave', 'squiggle', 'ring', 'note', 'wave', 'dots'], ['#2ee6a6', '#38b6ff', '#ff5fa8', '#ffc53d']],
   trivia: [['question', 'bang', 'squiggle', 'question', 'ring', 'triangle', 'cross'], ['#ffc53d', '#a874ff', '#ff5fa8', '#ff8a3c']],
+  golf: [['flag', 'ring', 'squiggle', 'flag', 'dots', 'triangle', 'ring'], ['#2ee6a6', '#38b6ff', '#ff5fa8', '#ffc53d']],
+  chomp: [['chomper', 'ghost', 'dots', 'chomper', 'ring', 'ghost', 'dots'], ['#ffd23f', '#ff4d6d', '#38b6ff', '#a874ff']],
   mines: [['bomb', 'ring', 'cross', 'triangle', 'bomb', 'zigzag', 'dots'], ['#38b6ff', '#7ce0ff', '#ff5d5d', '#a874ff']],
   colours: [['chip', 'squiggle', 'chip', 'triangle', 'ring', 'zigzag', 'dots'], ['#ff5d5d', '#ff8a3c', '#ffc53d', '#2ee6a6', '#38b6ff', '#a874ff']],
   blackjack: [['spade', 'heart', 'diamond', 'squiggle', 'spade', 'diamond', 'heart'], ['#2ee6a6', '#ffc53d', '#ff5d5d', '#7ce0ff']],

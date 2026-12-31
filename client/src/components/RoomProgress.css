@@ -1,0 +1,20 @@
+.room-progress { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: .92rem; line-height: 1.45; overflow-wrap: anywhere; }
+.room-progress strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+.room-progress span { color: var(--muted); }
+.hub-header .room-progress { justify-content: flex-start; line-height: 1.3; }
+.ready-up { display: grid; justify-items: center; gap: 10px; width: 100%; }
+.ready-up .button { margin: 0; }
+.ready-up .button[aria-pressed=true] { background: var(--well); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+
+.next-vote { display: grid; justify-items: center; gap: 10px; width: 100%; }
+.next-vote-title { font-weight: 700; }
+.next-vote-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; width: 100%; max-width: 640px; }
+.app-shell .next-vote .button { display: grid; align-content: center; gap: 2px; width: 100%; min-width: 0; min-height: 64px; margin: 0; padding: 8px 6px; }
+.next-vote small { font-size: .78rem; font-weight: 600; opacity: .85; }
+.next-vote .button[aria-pressed=true] { outline: 3px solid var(--light, #fff); outline-offset: 2px; }
+.setup-stage { display: contents; }
+.setup-stage[hidden] { display: none; }
+@media (max-width: 480px) {
+    .next-vote-choices { grid-template-columns: 1fr; }
+    .app-shell .next-vote .button { min-height: 52px; }
+}

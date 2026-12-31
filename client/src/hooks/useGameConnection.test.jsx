@@ -16,7 +16,7 @@ function ConnectedGame() {
   return <GameScreenRouter {...connection} screenData={getScreenData(connection.gameData)} />;
 }
 
-test('protocol rejections unlock the lobby on every attempt, even with the same error and catalog', () => {
+test('protocol rejections are explained on every attempt, even with the same error and catalog', () => {
   MockWebSocket.instances = [];
   vi.stubGlobal('WebSocket', MockWebSocket);
   localStorage.clear();
@@ -33,13 +33,13 @@ test('protocol rejections unlock the lobby on every attempt, even with the same 
     });
     for (let attempt = 0; attempt < 2; attempt++) {
       fireEvent.click(screen.getByRole('button', { name: /Spotify Guess the Song/ }));
-      expect(screen.getByRole('button', { name: /Trivia Challenge/ })).toBeDisabled();
+      expect(screen.queryByRole('alert')).toBeNull();
       act(() => socket.receive({ type: 'protocol_error', message: 'Please select another game.' }));
       expect(screen.getByRole('button', { name: /Trivia Challenge/ })).toBeEnabled();
       expect(screen.getByRole('alert')).toHaveTextContent('Please select another game.');
     }
     fireEvent.click(screen.getByRole('button', { name: /Trivia Challenge/ }));
-    expect(socket.send).toHaveBeenLastCalledWith(JSON.stringify({ gameId: 'trivia', type: 'select_game' }));
+    expect(socket.send).toHaveBeenLastCalledWith(JSON.stringify({ gameId: 'trivia', type: 'vote_game' }));
     unmount();
   } finally { vi.unstubAllGlobals(); }
 });
@@ -93,14 +93,14 @@ test('a rejected lobby action is explained and the message clears on the next at
       expect(result.current.gameState).toBe(GAME_STATES.LOBBY);
       expect(result.current.actionRejection.message).toBe(message);
       expect(result.current.gameData).toBeNull();
-      act(() => { result.current.actions.startSession(); });
+      act(() => { result.current.actions.setReady(true); });
       expect(result.current.actionRejection).toBeNull();
     }
     unmount();
   } finally { vi.unstubAllGlobals(); }
 });
 
-test('a replay rejection unlocks the menu and is cleared on retry', () => {
+test('a rejected vote is explained and the choice stays open', () => {
   MockWebSocket.instances = [];
   vi.stubGlobal('WebSocket', MockWebSocket);
   sessionStorage.clear();
@@ -110,16 +110,18 @@ test('a replay rejection unlocks the menu and is cleared on retry', () => {
     act(() => {
       socket.readyState = 1;
       socket.onopen();
+      socket.receive({ type: 'session', username: 'Ada', resumeToken: 'token' });
       socket.receive({ type: 'state', state: GAME_STATES.PLAY_AGAIN });
+      socket.receive({ type: 'player_list', players: [{ id: 1, username: 'Ada', isLeader: false, isConnected: true,
+        state: GAME_STATES.PLAY_AGAIN, status: 'Voting', ready: false }], room: { mode: 'earn', running: true } });
     });
-    const replay = screen.getByRole('button', { name: 'Play Again' });
+    const replay = screen.getByRole('button', { name: 'Play again' });
     fireEvent.click(replay);
-    expect(replay).toBeDisabled();
+    expect(socket.send).toHaveBeenLastCalledWith(JSON.stringify({ choice: 'again', type: 'vote_next' }));
     act(() => socket.receive({ type: 'protocol_error', message: 'Please try again.' }));
     expect(replay).toBeEnabled();
     expect(screen.getByRole('alert')).toHaveTextContent('Please try again.');
     fireEvent.click(replay);
-    expect(replay).toBeDisabled();
     expect(screen.queryByRole('alert')).toBeNull();
     unmount();
   } finally { vi.unstubAllGlobals(); }

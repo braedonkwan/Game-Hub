@@ -6,21 +6,25 @@ const host = { username: 'Host', isConnected: true, isLeader: true, entryCents: 
 const guest = { username: 'Guest', isConnected: true };
 const props = { room: { mode: 'survival' }, players: [host, guest], connected: true };
 
-test('only the leader starts and must wait for all amounts', () => {
-  const actions = { startSession: vi.fn(), chooseMode: vi.fn() };
-  const { rerender } = render(<RoomScreen {...props} me={host} actions={actions} />);
-  const start = screen.getByRole('button', { name: 'Start session' });
-  expect(start).toBeDisabled();
-  rerender(<RoomScreen {...props} players={[host, { ...guest, entryCents: 625 }]} me={host} actions={actions} />);
+test('everyone readies up once their own amount is in', () => {
+  const actions = { setReady: vi.fn(), chooseMode: vi.fn() };
+  const players = [{ ...host, ready: true }, { ...guest, ready: false }];
+  const { rerender } = render(<RoomScreen {...props} players={players} me={players[1]} actions={actions} />);
+  expect(screen.getByRole('button', { name: 'Ready' })).toBeDisabled();
+  expect(screen.getByText('Waiting for Guest')).toBeTruthy();
+  const paid = [players[0], { ...players[1], entryCents: 625 }];
+  rerender(<RoomScreen {...props} players={paid} me={paid[1]} actions={actions} />);
   expect(screen.getByText('$16.25 at the table')).toBeTruthy();
-  fireEvent.click(start);
-  expect(actions.startSession).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+  expect(actions.setReady).toHaveBeenLastCalledWith(true);
+  rerender(<RoomScreen {...props} players={paid} me={paid[0]} actions={actions} />);
+  fireEvent.click(screen.getByRole('button', { name: /Tap to undo/ }));
+  expect(actions.setReady).toHaveBeenLastCalledWith(false);
 });
 
-test('guests can confirm cents but cannot change mode or start', () => {
+test('guests can confirm cents but cannot change the mode', () => {
   const actions = { setEntry: vi.fn(() => true) };
   render(<RoomScreen {...props} me={guest} actions={actions} />);
-  expect(screen.queryByText('Start session')).toBeNull();
   expect(screen.getByRole('button', { name: /Earn in Mines/ })).toBeDisabled();
   const confirm = screen.getByRole('button', { name: 'Confirm amount' });
   expect(confirm).toBeDisabled();

@@ -116,10 +116,7 @@
 .mine-order li[aria-current] { box-shadow: inset 0 0 0 2px var(--accent); }
 .mine-order li > span:not(.critter) { flex: 1; min-width: 0; }
 .mine-order li b { white-space: nowrap; }
-.mines-table .action-grid { width: 100%; }
-.mines-table .action-button { min-height: 44px; padding-inline: 8px; }
 .mine-change { color: var(--accent); }
-.mine-wait { color: var(--muted); text-align: center; margin: 0; }
 .mine-earnings {
     display: flex;
     justify-content: space-around;
@@ -171,7 +168,7 @@
     .mines-table .mine-stats { grid-area: 6 / 1; }
     .mines-table .mine-order { grid-row: 4 / span 3; }
     .mines-table .mine-order ol { max-height: 32dvh; overflow: auto; }
-    .mines-table .action-grid, .mines-table .mine-wait, .mines-table .error-text { grid-column: 1 / -1; }
+    .mines-table .next-vote, .mines-table .error-text { grid-column: 1 / -1; }
     .theme-mines .mines-setup { max-width: 650px; gap: 12px; padding: 18px; }
     .mines-setup .game-artwork { height: clamp(46px, 9dvh, 110px); }
     .mines-setup ol { font-size: .95rem; padding-block: 12px; }
@@ -194,5 +191,5 @@
         gap: 7px;
     }
     .mines-table .mine-call .title { font-size: 1.4rem; }
-    .mines-table .mine-order, .mines-table .action-grid, .mines-table .mine-wait { grid-column: 1 / -1; }
+    .mines-table .mine-order, .mines-table .next-vote { grid-column: 1 / -1; }
 }

@@ -51,8 +51,10 @@ export const roomMode = value => value === 'earn' || value === 'survival';
 
 export const RUSH_COLOURS = Object.freeze(['red', 'blue', 'green', 'yellow']);
 export const RUSH_MS = 5000;
-/** @param {unknown} value @returns {value is 'numbers' | 'alphanumeric' | 'ink' | 'word'} */
-export const partyMode = value => value === 'numbers' || value === 'alphanumeric' || value === 'ink' || value === 'word';
+/** What a Colour Rush prompt asks for. @param {unknown} value @returns {value is 'ink' | 'word'} */
+export const rushRule = value => value === 'ink' || value === 'word';
+/** @param {unknown} value @returns {value is 'numbers' | 'alphanumeric' | 'flip' | 'ink' | 'word'} */
+export const partyMode = value => value === 'numbers' || value === 'alphanumeric' || value === 'flip' || rushRule(value);
 
 export const setupFields = Object.freeze({
     decks: integer, shuffleEvery: integer, buyInCents: integer, maxRounds: integer, playlistId, guessSeconds: integer, category, difficulty,
@@ -79,25 +81,39 @@ const partyMove = value => typeof value === 'string' &&
     (/^[A-Z0-9]{3,22}$/.test(value) || RUSH_COLOURS.includes(value) ||
     ['challenge', 'cash_out', 'rock', 'paper', 'scissors', 'pass', 'bet1', 'bet2', 'bet3'].includes(value));
 /** @param {unknown} value @returns {value is number} */
+const puttAngle = value => number(value) && Math.abs(value) <= Math.PI;
+/** @param {unknown} value @returns {value is number} */
+const puttPower = value => number(value) && value > 0 && value <= 1;
+/** Up, right, down or left. */
+/** @param {unknown} value @returns {value is number} */
+const heading = value => integer(value) && value >= 0 && value <= 3;
+/** @param {unknown} value @returns {value is number} */
 const face = value => integer(value) && value >= 1 && value <= 6;
 /** @param {unknown} value @returns {value is number} */
 const quantity = value => integer(value) && value >= 1 && value <= 40;
+
+/** @param {unknown} value @returns {value is boolean} */
+const flag = value => typeof value === 'boolean';
+/** What to do after a game: the same again, new settings, or another game. */
+/** @param {unknown} value @returns {value is 'again' | 'settings' | 'games'} */
+const nextChoice = value => value === 'again' || value === 'settings' || value === 'games';
 
 export const commandDefinitions = Object.freeze({
     set_username: { required: { username }, optional: { resumeToken } },
     choose_mode: { required: { mode: roomMode }, optional: {} },
     set_entry: { required: { cents: integer }, optional: {} },
-    start_session: { required: {}, optional: {} },
+    set_ready: { required: { ready: flag }, optional: {} },
     end_session: { required: {}, optional: {} },
-    open_lobby: { required: {}, optional: {} },
     vote_game: { required: {}, optional: { gameId: isGameId } },
-    select_game: { required: { gameId: isGameId }, optional: {} },
+    vote_next: { required: { choice: nextChoice }, optional: {} },
     start_game: { required: { settings }, optional: {} },
     answer: { required: { roundId: token, optionId: token }, optional: {} },
     party_move: { required: { roundId: token, move: partyMove }, optional: {} },
     dice_bid: { required: { roundId: token, quantity, face }, optional: {} },
     baccarat_move: { required: { roundId: token, move: baccaratMove }, optional: {} },
     blackjack_move: { required: { roundId: token, move }, optional: {} },
+    golf_putt: { required: { roundId: token, angle: puttAngle, power: puttPower }, optional: {} },
+    chomp_steer: { required: { roundId: token, heading }, optional: {} },
     mines_pass: { required: { roundId: token }, optional: {} },
     mines_pick: { required: {
         roundId: token, index: integer,
@@ -105,8 +121,6 @@ export const commandDefinitions = Object.freeze({
     ready: { required: { roundId: token }, optional: {} },
     colours_bet: { required: { roundId: token, bets }, optional: {} },
     colours_choice: { required: { roundId: token, colour }, optional: {} },
-    play_again: { required: {}, optional: {} },
-    setup_game: { required: {}, optional: {} },
     new_game: { required: {}, optional: {} },
 });
 
@@ -133,4 +147,4 @@ export function encodeCommand(type, fields) {
 }
 
 // Reuse the same primitives and exact-field matching for server events.
-export { object, token, number, integer, isGameId as gameId, isPartyGameId as partyGame, username, questionType, colour, matches };
+export { nextChoice, object, token, number, integer, isGameId as gameId, isPartyGameId as partyGame, username, questionType, colour, matches };

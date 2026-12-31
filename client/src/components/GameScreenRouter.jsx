@@ -4,7 +4,14 @@ import { PartySetup } from '../screens/party/PartySetup';
 import RoomScreen from '../screens/RoomScreen';
 import { CardTableSetup, CardTableRound } from '../screens/CardTableScreen';
 import { MinesSetup, MinesRound } from '../screens/MinesScreen';
+import { ChompRound } from '../screens/chomp/ChompRound';
+import { ChompSetup } from '../screens/chomp/ChompSetup';
+import { GolfRound } from '../screens/golf/GolfRound';
+import { GolfSetup } from '../screens/golf/GolfSetup';
 import GameSelectScreen from '../screens/GameSelectScreen';
+import NextVote from './NextVote';
+import ReadyUp from './ReadyUp';
+import Screen from './Screen';
 import PlayAgainScreen from '../screens/PlayAgainScreen';
 import RoundWaitingScreen from '../screens/RoundWaitingScreen';
 import ScoreboardScreen from '../screens/ScoreboardScreen';
@@ -34,6 +41,8 @@ const setupScreens = {
   party_setup: ({ gameData, ...props }) => <PartySetup data={gameData} {...props} />,
   blackjack_setup: ({ gameData, ...props }) => <CardTableSetup data={gameData} {...props} />,
   baccarat_setup: ({ gameData, ...props }) => <CardTableSetup data={gameData} {...props} />,
+  golf_setup: ({ gameData, ...props }) => <GolfSetup data={gameData} {...props} />,
+  chomp_setup: ({ gameData, ...props }) => <ChompSetup data={gameData} {...props} />,
   mines_setup: ({ gameData, actions, ...props }) => (
     <MinesSetup data={gameData} onStart={actions.startGame} onNewGame={actions.newGame} {...props} />
   ),
@@ -49,18 +58,18 @@ const setupScreens = {
 const cardTable = ({ gameData, ...props }) => <CardTableRound data={gameData} {...props} />;
 const roundScreens = {
   party_round: ({ gameData, done, ...props }) => <PartyRound data={gameData} done={done} {...props} />,
+  golf_round: ({ gameData, ...props }) => <GolfRound data={gameData} {...props} />,
+  chomp_round: ({ gameData, ...props }) => <ChompRound data={gameData} {...props} />,
   blackjack_round: cardTable,
   baccarat_round: cardTable,
-  mines_round: ({ gameData, username, canMove, leader, actions }) => (
+  mines_round: ({ gameData, username, canMove, nextVote, actions }) => (
     <MinesRound
       data={gameData}
       username={username}
       canPick={canMove}
       onPick={actions.sendMinesPick}
       onPass={actions.sendMinesPass}
-      replayActions={leader ? {
-        onPlayAgain: actions.playAgain, onSetupGame: actions.setupGame, onNewGame: actions.newGame,
-      } : null}
+      nextVote={nextVote}
     />
   ),
 };
@@ -83,13 +92,17 @@ const GameScreen = ({
   const currentPlayer = findPlayer(players, currentUsername);
   const survival = room.mode === 'survival';
 
+  const voting = {
+    players, me: currentPlayer, connected: isConnected, starting: Boolean(room.starting),
+  };
+
   const renderRound = [SELECT_ANSWER, WAITING, GAME_OVER].includes(gameState) && roundScreens[type];
   if (renderRound) {
     return renderRound({
       gameData, actions, username: currentUsername,
       done: gameState === GAME_OVER,
       canMove: isConnected && gameState === SELECT_ANSWER,
-      leader: isConnected && currentPlayer?.isLeader,
+      nextVote: gameState === GAME_OVER ? <NextVote {...voting} onVote={actions.voteNext} /> : null,
     });
   }
   if ([SELECT_ANSWER, WAITING].includes(gameState) && type === 'colours_round') {
@@ -126,21 +139,11 @@ const GameScreen = ({
         />
       );
     case READY:
-      if (type === 'game_list') {
-        return (
-          <GameSelectScreen
-            voting
-            survival={survival}
-            games={listData}
-            onSelect={actions.voteGame}
-            players={players}
-            currentUsername={currentUsername}
-          />
-        );
-      }
       return (
         <WaitingScreen
-          message={room.setupName ? 'The leader is setting up ' + room.setupName + '.' : 'Waiting for the game leader…'}
+          message={room.setupName ? 'Next up: ' + room.setupName : 'Waiting for the next game…'}
+          note={room.setupName && 'The leader is choosing the settings. The game starts once everyone is ready.'}
+          action={room.setupName && <ReadyUp {...voting} onReady={actions.setReady} />}
           gameId={findGameId(room.setupName)}
           players={players}
           currentUsername={currentUsername}
@@ -151,14 +154,15 @@ const GameScreen = ({
         <GameSelectScreen
           survival={survival}
           games={listData}
-          onSelect={actions.selectGame}
+          onSelect={actions.voteGame}
           players={players}
           currentUsername={currentUsername}
         />
       );
     case SETUP: {
       const renderSetup = setupScreens[type];
-      return renderSetup ? renderSetup({ gameData, actions, players, survival }) : (
+      const waiting = currentPlayer?.ready === true;
+      const form = renderSetup ? renderSetup({ gameData, actions, players, survival }) : (
         <SetupScreen
           survival={survival}
           players={players}
@@ -168,6 +172,18 @@ const GameScreen = ({
           onStart={actions.startGame}
           error={playlistError}
         />
+      );
+      // The form stays mounted so its choices survive a change of mind.
+      return (
+        <>
+          <div className="setup-stage" hidden={waiting}>{form}</div>
+          {waiting && (
+            <Screen contentClassName="vertical fade-in">
+              <h1 className="title">Settings saved</h1>
+              <ReadyUp {...voting} onReady={actions.setReady} doneLabel="Change settings" />
+            </Screen>
+          )}
+        </>
       );
     }
     case SELECT_ANSWER:
@@ -232,11 +248,7 @@ const GameScreen = ({
       );
     case PLAY_AGAIN:
       return (
-        <PlayAgainScreen
-          onPlayAgain={actions.playAgain}
-          onSetupGame={actions.setupGame}
-          onNewGame={actions.newGame}
-        />
+        <PlayAgainScreen {...voting} onVote={actions.voteNext} />
       );
     default:
       return null;
@@ -246,8 +258,9 @@ const GameScreen = ({
 const GameScreenRouter = ({ actionRejection, ...props }) => {
   const error = actionRejection?.message;
   const inlineError = [SET_USERNAME, LOBBY, SESSION_OVER].includes(props.gameState);
+  const waiting = props.gameState === SETUP && findPlayer(props.players, props.currentUsername)?.ready === true;
   return (
-    <GameActionContext.Provider value={{ connected: props.isConnected, rejection: actionRejection ?? null }}>
+    <GameActionContext.Provider value={{ connected: props.isConnected, rejection: actionRejection ?? null, waiting }}>
       {error && !inlineError && <div className="error-text action-rejection" role="alert">{error}</div>}
       <GameScreen {...props} actionError={inlineError ? error : undefined} />
     </GameActionContext.Provider>

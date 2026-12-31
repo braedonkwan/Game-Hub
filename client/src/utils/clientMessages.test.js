@@ -1,14 +1,14 @@
 import {
-  NEW_GAME_MESSAGE, PLAY_AGAIN_MESSAGE, SETUP_GAME_MESSAGE, buildReadyMessage,
-  buildGameSelectMessage, buildGuessMessage, buildStartGameMessage, buildTriviaAnswerMessage,
+  NEW_GAME_MESSAGE, buildNextVoteMessage, buildSetReadyMessage, buildVoteMessage, buildReadyMessage,
+  buildGuessMessage, buildStartGameMessage, buildTriviaAnswerMessage,
   buildColoursBetMessage, buildColoursChoiceMessage, buildUsernameMessage,
 } from '../../../shared/clientMessages.mjs';
 
 test('all controls use typed JSON messages', () => {
   expect(JSON.parse(NEW_GAME_MESSAGE)).toEqual({ type: 'new_game' });
-  expect(JSON.parse(PLAY_AGAIN_MESSAGE)).toEqual({ type: 'play_again' });
-  expect(JSON.parse(SETUP_GAME_MESSAGE)).toEqual({ type: 'setup_game' });
-  expect(JSON.parse(buildGameSelectMessage('trivia'))).toEqual({ type: 'select_game', gameId: 'trivia' });
+  expect(JSON.parse(buildNextVoteMessage('again'))).toEqual({ type: 'vote_next', choice: 'again' });
+  expect(JSON.parse(buildSetReadyMessage(false))).toEqual({ type: 'set_ready', ready: false });
+  expect(JSON.parse(buildVoteMessage('trivia'))).toEqual({ type: 'vote_game', gameId: 'trivia' });
   expect(JSON.parse(buildUsernameMessage({ username: 'Player', resumeToken: 'token' }))).toEqual({ type: 'set_username', username: 'Player', resumeToken: 'token' });
 });
 

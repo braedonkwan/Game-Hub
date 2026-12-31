@@ -15,7 +15,7 @@
 .party.memory_royale { --accent: #ffc53d; --panel: #371b8c; --well: #220e62; --line: #6540d0; --muted: #dccfff; }
 .party .game-artwork { width: 200px; height: 128px; }
 .party h1, .party h2, .party ul, .party ol { margin: 0; }
-.party ol, .party-focus, .party-flight {
+.party ol, .party-focus {
     width: 100%; border-radius: 16px;
     background-color: var(--well); padding: 14px; line-height: 1.5;
 }
@@ -56,14 +56,6 @@
 .party-posts { display: flex; justify-content: center; gap: 12px; }
 .party-posts .bj-cards span { width: clamp(70px, 21vw, 92px); height: auto; aspect-ratio: 5 / 7; font-size: 24px; }
 .party-posts .bj-cards b { font-size: clamp(40px, 13vw, 58px); }
-.party-flight {
-    position: relative; color: var(--accent); background-image:
-    linear-gradient(#ffffff0a 1px, transparent 1px), linear-gradient(90deg, #ffffff0a 1px, transparent 1px);
-    background-size: 26px 26px;
-}
-.party-flight svg { width: 100%; display: block; }
-.party-flight strong { position: absolute; left: 6%; top: 8%; font: 400 clamp(22px, 6vw, 40px)/1.2 var(--display); text-align: left; }
-.party-flight small { display: block; font: 500 clamp(12px, 3vw, 16px)/1.4 'Rubik Variable', system-ui, sans-serif; color: var(--muted); }
 @media (max-width: 400px) {
     .rps_royale .party-actions:has(> :nth-child(3)) button { font-size: .9rem; }
 }
@@ -84,6 +76,17 @@
 .rush-blue { --ink: #65acff; }
 .rush-green { --ink: #51e59e; }
 .rush-yellow { --ink: #ffda58; }
+/* Ink is a filled pill and word is an outlined slab, so the rule reads at a glance. */
+.rush-cue {
+    display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 12px 16px;
+    border: 3px solid #fff4dc; font-size: 1.05rem; line-height: 1.2; animation: rush-cue-flip .22s ease-out;
+}
+.rush-cue svg { flex: none; width: 32px; height: 32px; fill: currentColor; }
+.rush-cue strong { display: block; font: 400 clamp(1.3rem, 6vw, 1.8rem)/1.15 var(--display); }
+.rush-cue span { text-align: left; }
+.rush-cue--ink { border-radius: 999px; background: #fff4dc; color: #170d33; }
+.rush-cue--word { border-radius: 8px; background: #0b0520; color: #fff4dc; }
+@keyframes rush-cue-flip { from { transform: rotateX(80deg); } }
 .rush-word {
     font: 400 clamp(42px, 12vw, 84px)/1.5 var(--display); color: var(--ink);
     text-transform: uppercase; background: #0b0520; width: 100%; border-radius: 16px;

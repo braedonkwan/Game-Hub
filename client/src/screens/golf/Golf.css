@@ -1,0 +1,117 @@
+.theme-golf {
+    --accent: #2ee6a6;
+    --secondary: #ff5fa8;
+    --light: #1d7f9c;
+    --glow: #ff5fa8;
+    --panel: #14114a;
+    --well: #0b0930;
+    --line: #3b3796;
+    --muted: #c9d4f5;
+}
+.theme-golf :is(.golf-setup, .golf-round) { text-align: center; overflow-wrap: anywhere; }
+.theme-golf .golf-setup { max-width: 600px; padding: clamp(14px, 4vw, 26px); gap: 14px; }
+.golf-setup .game-artwork { width: 200px; height: 128px; }
+.golf-setup ol {
+    width: 100%; margin: 0; padding: 14px 14px 14px 35px; border-radius: 16px;
+    background: var(--well); line-height: 1.5; text-align: left;
+}
+.golf-setup ol li + li { margin-top: 8px; }
+.golf-setup ol li::marker, .golf-round h2 { color: var(--accent); }
+.golf-holes { width: 160px; }
+.golf-holes select {
+    display: block; width: 100%; min-height: 46px; margin-top: 5px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--panel); color: white; font: inherit; font-size: 18px; text-align: center;
+}
+
+.theme-golf .golf-round { width: 100%; max-width: 1060px; padding: 12px; gap: 12px; }
+.golf-round h2 { margin: 4px 0 0; font: 400 clamp(1.4rem, 5vw, 2rem)/1.2 var(--display); }
+.golf-stage {
+    position: relative; width: 100%; height: clamp(230px, calc(100svh - 330px), 640px);
+    overflow: hidden; border-radius: 14px; background: #170a45; user-select: none; -webkit-user-select: none;
+    /* Sideways drags aim. Vertical ones still scroll the page. */
+    touch-action: pan-y;
+}
+.golf-stage[data-aiming=true] { cursor: grab; }
+.golf-stage[data-aiming=true]:active { cursor: grabbing; }
+.golf-stage:focus-visible { outline-offset: 2px; }
+.golf-view, .golf-canvas { position: absolute; inset: 0; }
+.golf-canvas canvas { display: block; width: 100%; height: 100%; }
+.golf-view-note { position: absolute; inset: 0; display: grid; place-items: center; padding: 60px 24px; color: var(--muted); }
+.golf-hud {
+    position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 12px 14px; pointer-events: none; text-align: left; text-shadow: 0 1px 6px #0b0520, 0 0 2px #0b0520;
+}
+.golf-hud strong { display: block; font: 400 clamp(1rem, 4.4vw, 1.45rem)/1.2 var(--display); color: var(--accent); }
+.golf-hud span { display: block; font-size: .85rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+/* These match the arrows painted on the course. */
+.golf-hud .golf-route { color: #eafff6; font-weight: 700; }
+.golf-route::before { content: '\203A\00a0' / ''; }
+.golf-hud .golf-route--shortcut { color: #ff9cc9; }
+.golf-route--shortcut::before { content: '\00bb\00a0' / ''; }
+.golf-clock { font: 400 clamp(1.7rem, 8vw, 2.5rem)/1 var(--display); font-variant-numeric: tabular-nums; }
+.golf-clock--low { color: #ff8a8a; }
+.golf-callout {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16px; pointer-events: none; text-align: center;
+    font: 400 clamp(2.2rem, 11vw, 4.6rem)/1.1 var(--display); color: #ffc53d;
+    text-shadow: 0 4px 0 #0b0520, 0 0 26px #ff5fa8; animation: golf-callout 2.4s both;
+}
+@keyframes golf-callout {
+    0% { opacity: 0; transform: scale(.5); }
+    12% { opacity: 1; transform: scale(1.12); }
+    20%, 78% { opacity: 1; transform: none; }
+    100% { opacity: 0; transform: translateY(-20px); visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .golf-callout { animation-name: golf-callout-still; }
+    @keyframes golf-callout-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+}
+.golf-status {
+    position: absolute; left: 14px; bottom: 14px; max-width: calc(100% - 130px); padding: 9px 14px; border-radius: 12px;
+    background: #0b0930d9; font-weight: 700; text-align: left; pointer-events: none;
+}
+.theme-golf .golf-round .golf-map { position: absolute; right: 12px; width: auto; bottom: 12px; min-width: 64px; min-height: 44px; margin: 0; padding: 0 14px; }
+
+.golf-controls { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px minmax(84px, 150px); gap: 10px; align-items: center; width: 100%; }
+.theme-golf .golf-controls .button { width: 100%; min-width: 0; min-height: 52px; margin: 0; padding-inline: 4px; }
+.golf-controls .button:disabled { opacity: .5; }
+.golf-power { display: block; min-width: 0; text-align: left; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.golf-power input {
+    display: block; width: 100%; height: 44px; margin: 0; background: transparent; appearance: none; -webkit-appearance: none;
+    cursor: pointer; touch-action: none;
+}
+.golf-power input::-webkit-slider-runnable-track { height: 16px; border-radius: 8px; background: linear-gradient(90deg, #2ee6a6, #ffc53d 55%, #ff4d6d); }
+.golf-power input::-moz-range-track { height: 16px; border-radius: 8px; background: linear-gradient(90deg, #2ee6a6, #ffc53d 55%, #ff4d6d); }
+.golf-power input::-webkit-slider-thumb {
+    appearance: none; -webkit-appearance: none; width: 32px; height: 32px; margin-top: -8px;
+    border: 4px solid #170d33; border-radius: 50%; background: #fff8ec;
+}
+.golf-power input::-moz-range-thumb { width: 26px; height: 26px; border: 4px solid #170d33; border-radius: 50%; background: #fff8ec; }
+.golf-power input:disabled { opacity: .5; cursor: default; }
+
+.golf-scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
+.golf-scores li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 14px 6px 7px; border-radius: 11px; background: var(--well); }
+.golf-scores b { flex: 1; min-width: 0; }
+.golf-scores span { color: var(--muted); font-size: .9rem; }
+.golf-scores strong { min-width: 1.4em; font-size: 1.15rem; text-align: right; font-variant-numeric: tabular-nums; }
+/* A long match lists its holes under the name. */
+.golf-scores--final li { flex-wrap: wrap; row-gap: 0; }
+.golf-scores--final span:not(.critter) { order: 1; flex-basis: 100%; padding-left: 4px; }
+.golf-scores .featured { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
+
+@media (max-width: 760px) {
+    .app-shell.theme-golf .app-header { margin-bottom: 10px; padding-bottom: 6px; }
+    .theme-golf .golf-round { padding: 8px; }
+    .golf-stage { height: clamp(230px, calc(100svh - 268px), 620px); }
+    .golf-controls { grid-template-columns: 64px minmax(0, 1fr) 64px; }
+    .golf-power { grid-area: 1 / 1 / auto / -1; padding-inline: 6px; }
+    .golf-putt { grid-area: 2 / 2; }
+}
+/* Phones held sideways put the controls beside the course. */
+@media (orientation: landscape) and (max-height: 500px) {
+    .golf-round:has(.golf-controls) { display: grid; grid-template-columns: minmax(0, 1fr) 190px; align-items: center; }
+    .golf-stage { height: max(230px, calc(100svh - 116px)); }
+    .golf-controls { grid-template-columns: 1fr 1fr; }
+    .golf-power { grid-area: 1 / 1 / auto / -1; }
+    .golf-putt { grid-area: 3 / 1 / auto / -1; }
+    .golf-round .golf-scores { grid-column: 1 / -1; }
+}

@@ -134,6 +134,28 @@ const artwork = {
       </g>
     </>
   ),
+  mini_golf: (
+    <>
+      <ellipse cx="150" cy="132" rx="44" ry="13" fill={INK} />
+      <path d="M150 132V14" stroke={INK} strokeWidth="15" strokeLinecap="round" />
+      <path d="M150 132V14" stroke={CREAM} strokeWidth="6" strokeLinecap="round" />
+      <path d="M153 14L214 36L153 60Z" fill="#ff5fa8" {...line} />
+      <path d="M14 78C34 92 40 104 48 112" stroke="#ffc53d" strokeWidth="9" strokeLinecap="round" strokeDasharray="2 17" />
+      <circle cx="78" cy="116" r="31" fill={CREAM} {...line} />
+      <path d="M52 130A31 31 0 0 0 106 128C94 138 66 140 52 130Z" fill="#d9c7ff" />
+      <g fill="#a992ff"><circle cx="68" cy="106" r="4" /><circle cx="84" cy="101" r="4" /><circle cx="79" cy="116" r="4" /><circle cx="95" cy="114" r="4" /></g>
+    </>
+  ),
+  chomp: (
+    <>
+      <path d="M112 38A46 46 0 1 0 112 112L72 75Z" fill="#ffd23f" {...line} />
+      <circle cx="74" cy="47" r="6.5" fill={INK} />
+      <g fill={CREAM} stroke={INK} strokeWidth="4"><circle cx="112" cy="75" r="8" /><circle cx="137" cy="75" r="8" /></g>
+      <path d="M158 124V66A32 32 0 0 1 222 66V124L211 113 200.5 124 190 113 179.5 124 169 113Z" fill="#ff4d6d" {...line} />
+      <circle cx="177" cy="68" r="10" fill="#fff" /><circle cx="202" cy="68" r="10" fill="#fff" />
+      <circle cx="173" cy="70" r="5" fill={INK} /><circle cx="198" cy="70" r="5" fill={INK} />
+    </>
+  ),
   rps_royale: (
     <>
       <path d="M22 106L31 72L61 56L93 69L101 101L83 128L43 131Z" fill="#a992ff" {...line} />

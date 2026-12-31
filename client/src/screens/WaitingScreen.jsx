@@ -7,6 +7,8 @@ import { copyRoomUrl } from '../utils/shareRoom';
 
 const WaitingScreen = ({
   message,
+  note,
+  action,
   players,
   currentUsername = '',
   gameId,
@@ -24,6 +26,8 @@ const WaitingScreen = ({
   return (
     <Screen>
       <div className="text-container slide-up">{message}</div>
+      {note ? <div className="subtitle">{note}</div> : null}
+      {action}
       <GameRules gameId={gameId} />
       {inviteUrl ? (
         <div className="room-share">

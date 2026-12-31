@@ -21,23 +21,12 @@ const games = [
 ];
 
 describe('GameSelectScreen', () => {
-  test('unlocks available games when the server returns a rejected selection', () => {
-    const onSelect = vi.fn(() => true);
-    const initial = games.map((game) => ({ ...game, available: true }));
-    const { rerender } = render(<GameSelectScreen games={initial} onSelect={onSelect} players={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: /Spotify Guess the Song/ }));
-    expect(screen.getByRole('button', { name: /Trivia Challenge/ }).disabled).toBe(true);
-    rerender(<GameSelectScreen games={games} onSelect={onSelect} players={[]} />);
-    expect(screen.getByRole('button', { name: /Trivia Challenge/ }).disabled).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: /Trivia Challenge/ }));
-    expect(onSelect).toHaveBeenLastCalledWith('trivia');
-  });
   test('renders labeled game options and ignores unavailable shortcuts', () => {
     const onSelect = vi.fn(() => true);
 
     render(<GameSelectScreen games={games} onSelect={onSelect} players={[]} />);
 
-    expect(screen.getByText('Press A-D or 1-4 to pick a game.')).toBeTruthy();
+    expect(screen.getByText('Press A-D or 1-4 to vote.')).toBeTruthy();
     expect(screen.getByText('1 game ready, 1 unavailable')).toBeTruthy();
     expect(screen.getByText('A - Music')).toBeTruthy();
     expect(screen.getByText('B - Trivia')).toBeTruthy();
@@ -50,8 +39,6 @@ describe('GameSelectScreen', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith('trivia');
 
-    fireEvent.keyDown(window, { key: 'B' });
-    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
   test('keeps games selectable when sending fails', () => {
@@ -70,17 +57,17 @@ describe('GameSelectScreen', () => {
 
     expect(screen.getByText('No games available yet.')).toBeTruthy();
     expect(screen.queryByText(/games ready/)).toBeNull();
-    expect(screen.queryByText('Press A-D or 1-4 to pick a game.')).toBeNull();
+    expect(screen.queryByText('Press A-D or 1-4 to vote.')).toBeNull();
   });
 });
 
-test('a guest can switch or withdraw a vote and offline votes are excluded', () => {
+test('a player can switch or withdraw a vote and offline votes are excluded', () => {
   const onSelect = vi.fn();
   const players = [
     { id: 1, username: 'Ada', isConnected: true, vote: 'trivia' },
     { id: 2, username: 'Cam', isConnected: false, vote: 'trivia' },
   ];
-  render(<GameSelectScreen voting currentUsername="Ada" onSelect={onSelect} players={players}
+  render(<GameSelectScreen currentUsername="Ada" onSelect={onSelect} players={players}
     games={games.map(game => ({ ...game, available: true }))} />);
   expect(screen.getByText('1 vote · Yours')).toBeTruthy();
   const selected = screen.getByRole('button', { name: /Trivia Challenge/ });
@@ -89,4 +76,14 @@ test('a guest can switch or withdraw a vote and offline votes are excluded', () 
   expect(onSelect).toHaveBeenLastCalledWith(undefined);
   fireEvent.click(screen.getByRole('button', { name: /Guess the Song/ }));
   expect(onSelect).toHaveBeenLastCalledWith('spotify');
+});
+
+test('a player who is out of money watches the vote', () => {
+  const onSelect = vi.fn();
+  render(<GameSelectScreen currentUsername="Ada" onSelect={onSelect} games={[games[1]]}
+    players={[{ id: 1, username: 'Ada', isConnected: true, ready: null }, { id: 2, username: 'Bea', isConnected: true, ready: false }]} />);
+  expect(screen.getByRole('heading', { name: 'The table is voting' })).toBeTruthy();
+  fireEvent.keyDown(window, { key: 'A' });
+  expect(screen.getByRole('button', { name: /Trivia Challenge/ })).toBeDisabled();
+  expect(onSelect).not.toHaveBeenCalled();
 });

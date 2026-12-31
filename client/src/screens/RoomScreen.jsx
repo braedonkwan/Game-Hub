@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import SessionStandings from '../components/SessionStandings';
+import ReadyUp from '../components/ReadyUp';
 import PlayerCritter from '../components/PlayerCritter';
 import RoomInvite from '../components/RoomInvite';
 import Screen from '../components/Screen';
@@ -35,10 +36,12 @@ export default function RoomScreen({ room, players, me, actions, connected, fini
   const leader = me?.isLeader;
   const active = players.filter(p => p.username && p.isConnected);
   const survival = room.mode === 'survival';
-  const waiting = active.filter(p => !p.entryCents).length;
-  const hint = !room.mode ? 'Waiting for the leader to choose a mode.' :
+  const blocked = !finished && (!room.mode || (survival && !me?.entryCents));
+  const hint = !room.mode ? (leader ? 'Choose a mode to begin.' : 'Waiting for the leader to choose a mode.') :
+    survival && !me?.entryCents ? 'Confirm your starting balance, then ready up.' :
     survival && active.length < 2 ? 'Waiting for a second player.' :
-    survival && waiting ? 'Waiting for ' + waiting + (waiting === 1 ? ' amount.' : ' amounts.') : '';
+    active.length < 2 ? 'Waiting for friends? Ready up once they have joined.' :
+    'The session starts when everyone here is ready.';
   const total = active.reduce((sum, p) => sum + (p.entryCents || 0), 0);
   return (
     <Screen contentClassName="vertical room-screen fade-in">
@@ -70,19 +73,15 @@ export default function RoomScreen({ room, players, me, actions, connected, fini
                 {p.username === me?.username && ' (you)'}{p.isLeader && <small>Leader</small>}
               </span>
               <b>{survival
-                ? (p.entryCents ? formatCurrency(p.entryCents) : 'Entering…') : 'Joined'}</b>
+                ? (p.entryCents ? formatCurrency(p.entryCents) : 'Entering…') : p.ready ? '' : 'Joined'}{p.ready && ' ✓ Ready'}</b>
             </li>
           ))}
         </ol>
       </section>)}
       {error && <div role="alert">{error}</div>}
-      {!finished && <div role="status">{leader && !room.mode ? 'Choose a mode to begin.' : hint ||
-        (leader ? 'Ready to start.' : 'Waiting for the leader to start.')}</div>}
-      {leader && <button className="button" disabled={!connected || (!finished && Boolean(hint))}
-        onClick={finished ? actions.openLobby : actions.startSession}>
-        {finished ? 'Back to lobby' : 'Start session'}
-      </button>}
-      {finished && !leader && <p>Waiting for the leader to reopen the lobby.</p>}
+      {!finished && <div role="status">{hint}</div>}
+      <ReadyUp players={players} me={me} onReady={actions.setReady} connected={connected} disabled={blocked}
+        label={finished ? 'Back to lobby' : active.length < 2 && !survival ? 'Start on my own' : 'Ready'} />
     </Screen>
   );
 }

@@ -4,9 +4,13 @@ import { encodeCommand } from './protocol.mjs';
 export const buildPartyMove = (move, roundId) => encodeCommand('party_move', { roundId, move });
 /** @param {number} quantity @param {number} face @param {string} roundId */
 export const buildDiceBid = (quantity, face, roundId) => encodeCommand('dice_bid', { roundId, quantity, face });
+/** @param {number} angle @param {number} power @param {string} roundId */
+export const buildGolfPutt = (angle, power, roundId) => encodeCommand('golf_putt', { roundId, angle, power });
+/** @param {number} heading @param {string} roundId */
+export const buildChompSteer = (heading, roundId) => encodeCommand('chomp_steer', { roundId, heading });
 
-export const PLAY_AGAIN_MESSAGE = encodeCommand('play_again', {});
-export const SETUP_GAME_MESSAGE = encodeCommand('setup_game', {});
+/** @param {Extract<import('./types.js').ClientMessage, {type: 'vote_next'}>['choice']} choice */
+export const buildNextVoteMessage = choice => encodeCommand('vote_next', { choice });
 export const NEW_GAME_MESSAGE = encodeCommand('new_game', {});
 /** @param {number} index @param {string} roundId */
 export const buildMinesPickMessage = (index, roundId) =>
@@ -23,8 +27,6 @@ export const buildReadyMessage = (roundId) => encodeCommand('ready', { roundId }
 export const buildUsernameMessage = ({ username, resumeToken = '' }) => encodeCommand('set_username', { username, resumeToken });
 /** @param {import('./types.js').GameSettings} settings */
 export const buildStartGameMessage = (settings) => encodeCommand('start_game', { settings });
-/** @param {import('./games.mjs').GameId} gameId */
-export const buildGameSelectMessage = (gameId) => encodeCommand('select_game', { gameId });
 /** @param {import('./games.mjs').GameId} [gameId] */
 export const buildVoteMessage = gameId => encodeCommand('vote_game', gameId ? { gameId } : {});
 /** @param {string} optionId @param {string} roundId */
@@ -42,6 +44,6 @@ export const buildColoursChoiceMessage = (colour, roundId) => encodeCommand('col
 export const buildModeMessage = mode => encodeCommand('choose_mode', { mode });
 /** @param {number} cents */
 export const buildEntryMessage = cents => encodeCommand('set_entry', { cents });
-export const START_SESSION = encodeCommand('start_session', {});
+/** @param {boolean} ready */
+export const buildSetReadyMessage = ready => encodeCommand('set_ready', { ready });
 export const END_SESSION = encodeCommand('end_session', {});
-export const OPEN_LOBBY = encodeCommand('open_lobby', {});

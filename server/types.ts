@@ -4,7 +4,7 @@ import type { ClientMessage, GameSettings, GameState, ServerMessage } from '../s
 export type { GameId, PartyGameId } from '../shared/games.mjs';
 import type { GameId, PartyGameId } from '../shared/games.mjs';
 import type { ServerLimits } from './transport/wsLimits.js';
-export type AnswerCommand = Extract<ClientMessage, { type: 'answer' | 'colours_bet' | 'colours_choice' | 'mines_pick' | 'mines_pass' | 'blackjack_move' | 'baccarat_move' | 'party_move' | 'dice_bid' }>;
+export type AnswerCommand = Extract<ClientMessage, { type: 'answer' | 'colours_bet' | 'colours_choice' | 'mines_pick' | 'mines_pass' | 'blackjack_move' | 'baccarat_move' | 'party_move' | 'dice_bid' | 'golf_putt' | 'chomp_steer' }>;
 export interface ClientRecord {
     id: number;
     ws: WebSocket;
@@ -14,10 +14,17 @@ export interface ClientRecord {
     gameleader: boolean;
     disconnectedAt: number | null;
     reconnectCleanup: ReturnType<typeof setTimeout> | null;
-    /** The game this guest has suggested on the selection screen. */
-    vote?: GameId;
+    /** What this player has chosen while the room decides its next step. */
+    ballot: Ballot;
     /** The last round whose scoreboard this player has confirmed. */
     readyRoundId?: string | null;
+}
+export interface Ballot {
+    game?: GameId;
+    next?: Extract<ClientMessage, { type: 'vote_next' }>['choice'];
+    ready?: boolean;
+    /** The leader's settings, held until everyone is ready. */
+    settings?: GameSettings;
 }
 export type ClientPredicate = (client: ClientRecord) => boolean;
 export interface Track {
@@ -113,7 +120,7 @@ interface GameRules {
 interface GameHooks {
     /** Collects a match buy-in through the shared setup form. */
     usesBuyIn: boolean;
-    /** Lets the leader replay from the results screen without waiting for the delay. */
+    /** Takes votes for what comes next on the results screen itself, without a delay. */
     directReplay: boolean;
     /** Roster status for players whose moves must stay private. */
     concealedStatus: string;
@@ -163,6 +170,17 @@ export interface Leadership {
     current(): ClientRecord | null | undefined;
     ensure(): Promise<void>;
 }
+export interface Ballots {
+    /** Whether the room waits for this player before moving on. */
+    counts: ClientPredicate;
+    /** true once this player is in, false while the room waits for them, null if it does not, undefined outside a vote. */
+    status(client: ClientRecord): boolean | null | undefined;
+    /** Records a choice and moves the room on if it was the last one needed. */
+    cast(client: ClientRecord, choice: Ballot): Promise<void>;
+    /** Moves on if nobody is left to wait for. */
+    settle(): Promise<unknown>;
+    clear(): void;
+}
 export interface GameFlow {
     sendGameList(client: ClientRecord): void;
     isGameAvailable(gameId: GameId): boolean;
@@ -177,7 +195,7 @@ export interface GameFlow {
     /** Collects buy-ins into game.pot, or returns null when somebody cannot pay. */
     openPot(names: string[]): MatchPot | null;
     returnToGameSelect(): Promise<void>;
-    selectGame(client: ClientRecord, gameId: GameId): Promise<void>;
+    selectGame(gameId: GameId): Promise<void>;
     setupAgain(client: ClientRecord): Promise<void>;
     resetToSetupWithError(error: string): Promise<void>;
     startGame(client: ClientRecord, settings: GameSettings): Promise<void>;
@@ -212,6 +230,7 @@ export interface Room extends Pick<RoomOptions, 'limits' | 'timings' | 'wallet' 
     timers: RoomTimers;
     roster: RoomRoster;
     leadership: Leadership;
+    ballots: Ballots;
     flow: GameFlow;
     modes: Record<GameId, GameController>;
     members: Membership;

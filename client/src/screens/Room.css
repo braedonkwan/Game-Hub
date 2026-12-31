@@ -73,7 +73,6 @@
 .room-roster li { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .room-roster b { color: var(--accent); font-variant-numeric: tabular-nums; }
 .room-roster small { display: inline-block; margin-left: 6px; }
-.room-screen > .button { align-self: center; }
 .room-screen .screen-kicker { justify-content: center; margin-bottom: 0; }
 @media (min-width: 940px) {
     .app-shell .room-screen:has(.room-roster) {
@@ -84,8 +83,11 @@
     }
     .room-screen:has(.room-roster) > * { grid-column: 1; }
     .room-screen:has(.room-roster) > .room-roster { grid-area: 1 / 2 / span 6; }
-    .room-screen > .button { justify-self: center; }
-    .room-screen:has(.room-roster) > .button { grid-column: 1 / -1; }
+    .room-screen:has(.room-roster) > .ready-up {
+        display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 22px;
+        grid-column: 1 / -1;
+    }
+    .room-screen .room-progress { flex-direction: column; }
 }
 @media (min-width: 761px) and (max-height: 800px) {
     .app-shell .vertical.room-screen { padding: 16px 22px; gap: 10px 20px; }

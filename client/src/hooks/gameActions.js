@@ -14,21 +14,19 @@ export const createGameActions = (send) => ({
   chooseMode: (mode) => send(commands.buildModeMessage(mode)),
   /** @param {number} cents */
   setEntry: (cents) => send(commands.buildEntryMessage(cents)),
-  startSession: () => send(commands.START_SESSION),
+  /** @param {boolean} ready */
+  setReady: (ready) => send(commands.buildSetReadyMessage(ready)),
   endSession: () => send(commands.END_SESSION),
-  openLobby: () => send(commands.OPEN_LOBBY),
 
   // Choosing, starting and replaying a game
   /** @param {Extract<ClientMessage, {type: 'vote_game'}>['gameId']} gameId */
   voteGame: (gameId) => send(commands.buildVoteMessage(gameId)),
-  /** @param {Extract<ClientMessage, {type: 'select_game'}>['gameId']} gameId */
-  selectGame: (gameId) => send(commands.buildGameSelectMessage(gameId)),
   /** @param {import('../../../shared/types.js').GameSettings} settings */
   startGame: (settings) => send(commands.buildStartGameMessage(settings)),
   /** @param {string} roundId */
   sendReady: (roundId) => send(commands.buildReadyMessage(roundId)),
-  playAgain: () => send(commands.PLAY_AGAIN_MESSAGE),
-  setupGame: () => send(commands.SETUP_GAME_MESSAGE),
+  /** @param {Extract<ClientMessage, {type: 'vote_next'}>['choice']} choice */
+  voteNext: (choice) => send(commands.buildNextVoteMessage(choice)),
   newGame: () => send(commands.NEW_GAME_MESSAGE),
 
   // Round actions carry the ID of the round on screen.
@@ -50,6 +48,10 @@ export const createGameActions = (send) => ({
   baccaratMove: (move, roundId) => send(commands.buildBaccaratMove(move, roundId)),
   /** @param {Extract<ClientMessage, {type: 'party_move'}>['move']} move @param {string} roundId */
   partyMove: (move, roundId) => send(commands.buildPartyMove(move, roundId)),
+  /** @param {number} angle @param {number} power @param {string} roundId */
+  golfPutt: (angle, power, roundId) => send(commands.buildGolfPutt(angle, power, roundId)),
+  /** @param {number} heading @param {string} roundId */
+  chompSteer: (heading, roundId) => send(commands.buildChompSteer(heading, roundId)),
   /** @param {number} quantity @param {number} face @param {string} roundId */
   diceBid: (quantity, face, roundId) => send(commands.buildDiceBid(quantity, face, roundId)),
 });

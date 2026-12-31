@@ -1,6 +1,9 @@
 import { vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import useReconnectingSocket from './useReconnectingSocket';
+import { refreshOutdatedPage } from '../utils/refreshPage';
+
+vi.mock('../utils/refreshPage', () => ({ refreshOutdatedPage: vi.fn() }));
 
 class MockWebSocket {
   static instances = [];
@@ -52,8 +55,10 @@ describe('useReconnectingSocket', () => {
 
     act(() => socket.onmessage({ data: '{"type":"state","state":4}' }));
     expect(onMessage).toHaveBeenCalledWith({ type: 'state', state: 4 });
+    expect(refreshOutdatedPage).not.toHaveBeenCalled();
     act(() => socket.onmessage({ data: '{"type":"unknown"}' }));
     expect(onMessage).toHaveBeenCalledTimes(1);
+    expect(refreshOutdatedPage).toHaveBeenCalledTimes(1);
 
     expect(result.current.send('ready')).toBe(true);
     expect(socket.send).toHaveBeenCalledWith('ready');

@@ -4,6 +4,7 @@ const { createRoomState } = require('./roomState');
 const { createRoomSession } = require('./roomSession');
 const { createRoomTimers } = require('./roomTimers');
 const { createRoomRoster } = require('./roomRoster');
+const { createBallots } = require('./ballots');
 const { createLeadership } = require('./leadership');
 const { createGameFlow } = require('./gameFlow');
 const { createMembership } = require('./membership');
@@ -43,6 +44,7 @@ function createRoom({ enqueue, transport, limits, timings, wallet, saveSession, 
     });
     room.roster = createRoomRoster(room);
     room.leadership = createLeadership(room);
+    room.ballots = createBallots(room);
     room.flow = createGameFlow(room);
     room.modes = createGameModes(room, { triviaApi });
     room.members = createMembership(room);

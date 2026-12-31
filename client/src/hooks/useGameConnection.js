@@ -9,6 +9,7 @@ import {
   loadStoredSession,
   saveStoredSession,
 } from '../utils/session.js';
+import { publishFrame } from '../utils/liveFrames.js';
 import { createGameActions } from './gameActions.js';
 import useReconnectingSocket from './useReconnectingSocket.js';
 
@@ -44,6 +45,11 @@ const useGameConnection = (url) => {
       return;
     }
 
+    // Frames arrive too fast for React. The screen showing them listens directly.
+    if (message.type === 'chomp_frame') {
+      publishFrame(message);
+      return;
+    }
     if (message.type === 'protocol_error') {
       setActionRejection(message);
       return;

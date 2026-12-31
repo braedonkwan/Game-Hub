@@ -1,4 +1,4 @@
-import { GAME_STATES, partyGame, partyMode, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, questionType, colour, matches } from './protocol.mjs';
+import { GAME_STATES, nextChoice, partyGame, partyMode, rushRule, roomMode, COLOUR_NAMES, object, token, number, integer, gameId, username, questionType, colour, matches } from './protocol.mjs';
 import { GAME_IDS } from './games.mjs';
 
 /** @typedef {(value: unknown) => boolean} Validator */
@@ -73,19 +73,40 @@ const cardRound = { required: {
 }, optional: {} };
 const partyPlayer = shape({ username, score: integer, active: boolean, locked: boolean,
     result: text, dice: list(count), winner: boolean, payoutCents: count }, {});
+/** @param {unknown} value @returns {value is 'aim' | 'roll' | 'result'} */
+const golfPhase = (value) => value === 'aim' || value === 'roll' || value === 'result';
+/** @param {unknown} value @returns {value is 'rest' | 'holed' | 'water' | 'out'} */
+const puttResult = (value) => value === 'rest' || value === 'holed' || value === 'water' || value === 'out';
+const golfer = shape({ username, x: number, y: number, putts: count, total: count, card: list(count),
+    finished: boolean, holed: boolean, locked: boolean, winner: boolean, payoutCents: count },
+{ path: list(number, 3), putt: puttResult });
+/** @param {unknown} value @returns {value is 'ready' | 'play' | 'result'} */
+const chompPhase = (value) => value === 'ready' || value === 'play' || value === 'result';
+/** @param {unknown} value @returns {value is 'power' | 'fruit' | 'ghost' | 'steal' | 'caught'} */
+const chompEventKind = (value) => typeof value === 'string' && ['power', 'fruit', 'ghost', 'steal', 'caught'].includes(value);
+const chompMover = { x: number, y: number, dir: integer, want: integer, out: count };
+// Everything that moves in the maze. Times are milliseconds left.
+const chompView = {
+    players: list(shape({ ...chompMover, score: count, power: count, safe: count, away: boolean }, {}), 2),
+    ghosts: list(shape(chompMover, {})), pellets: text, fruit: boolean,
+};
+const chompEvent = shape({ kind: chompEventKind, player: count, points: count, x: number, y: number }, { rival: count });
+const chomper = shape({ username, score: count, gained: integer, winner: boolean, payoutCents: count }, {});
 const diceBid = shape({ username, quantity: count, face: count }, {});
 const minesBalance = shape({ username, balanceCents: count, winningsCents: count, passUsed: boolean }, {});
 const roundResult = shape({ answer: text }, { detail: text });
 const colourStake = shape({ colour, amountCents: count }, {});
 const colourBetResult = shape({ stakes: list(colourStake), totalCents: count, payoutCents: count }, {});
 const player = shape({ id: count, username: text, isLeader: boolean, isConnected: boolean, state, status: text }, {
-    balanceCents: count, entryCents: count, spectating: boolean, vote: gameId, scoreboardReady: nullable(boolean),
+    balanceCents: count, entryCents: count, spectating: boolean, vote: gameId, nextVote: nextChoice,
+    // Whether the room is still waiting on this player. null means it is not.
+    ready: nullable(boolean), scoreboardReady: nullable(boolean),
 });
 const gameChanges = shape({}, /** @type {Record<import('./games.mjs').GameId, typeof integer>} */ (
     Object.fromEntries(GAME_IDS.map(id => [id, integer]))));
 const standing = shape({ username, balanceCents: count, openingCents: count, committedCents: count, byGame: gameChanges }, {});
 const room = shape({ mode: nullable(roomMode), running: boolean }, {
-    setupName: text, table: list(standing), standings: list(standing), winner: nullable(username), summary: text,
+    setupName: text, starting: boolean, table: list(standing), standings: list(standing), winner: nullable(username), summary: text,
 });
 const roundClock = { roundId: token, round: count, total: count,
     roundStartedAt: number, answerDeadlineAt: number, serverSentAt: number };
@@ -111,7 +132,21 @@ export const serverEventDefinitions = Object.freeze({
         state, gameId: partyGame, roundId: token, round: count, potCents: count, players: list(partyPlayer, 2),
         current: nullable(username), bid: nullable(diceBid), cards: list(text), message: text,
         revealing: boolean, startedAt: number, deadlineAt: number, serverSentAt: number,
-    }, optional: { error: text, maxRounds: count, partyMode, sequence: token, ink: colour, word: colour } },
+    }, optional: { error: text, maxRounds: count, partyMode, sequence: token, ink: colour, word: colour, rule: rushRule,
+        // Only sent once the flight is over.
+        crashMs: count } },
+    golf_setup: { required: { state }, optional: { error: text } },
+    golf_round: { required: {
+        state, roundId: token, course: count, hole: count, holes: count, phase: golfPhase, clock: number,
+        startedAt: number, deadlineAt: number, serverSentAt: number, potCents: count, players: list(golfer, 2),
+    }, optional: { error: text, seconds: number } },
+    chomp_setup: { required: { state }, optional: { error: text } },
+    chomp_round: { required: {
+        state, roundId: token, maze: count, round: count, rounds: count, phase: chompPhase, startedAt: number,
+        deadlineAt: number, serverSentAt: number, potCents: count, players: list(chomper, 2), view: shape(chompView, {}),
+    }, optional: { error: text } },
+    // Sent many times a second between chomp_round events. Players keep their order from the round.
+    chomp_frame: { required: { state, roundId: token, ...chompView, events: list(chompEvent) }, optional: {} },
     blackjack_setup: { required: { state }, optional: { error: text } },
     blackjack_round: cardRound,
     baccarat_setup: { required: { state }, optional: { error: text } },

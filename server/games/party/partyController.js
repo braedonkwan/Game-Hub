@@ -32,8 +32,9 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
         updateClientState(client, done ? GAME_OVER : canPlay(self) ? SELECT_ANSWER : WAITING, {
             type: 'party_round', gameId: id, roundId: game.roundId, round: Math.max(1, match.round), potCents: pot.total,
             ...(configurableRounds ? { maxRounds: match.maxRounds } : {}),
-            ...(rush ? { partyMode: match.partyMode, word: match.word, ink: match.ink } : {}),
+            ...(rush ? { partyMode: match.partyMode, word: match.word, ink: match.ink, rule: match.rule } : {}),
             ...(memory ? { partyMode: match.partyMode, ...(match.memorizing ? { sequence: match.sequence } : {}) } : {}),
+            ...(crash && done ? { crashMs: deadlineAt - startedAt } : {}),
             current: show ? null : match.current?.username ?? null, bid: match.bid,
             startedAt, serverSentAt: Date.now(), deadlineAt: crash || done ? 0 : deadlineAt,
             revealing: match.revealing, message: match.message, ...(error ? { error } : {}),
@@ -103,7 +104,7 @@ function createPartyController({ game, id, name, matchPlayers, openPot, broadcas
 
     function start(predicate, { maxRounds = DEFAULT_GAP_ROUNDS, partyMode, diceEach = MAX_DICE_EACH }) {
         if (memory || rush) {
-            const modes = memory ? ['numbers', 'alphanumeric'] : ['ink', 'word'];
+            const modes = memory ? ['numbers', 'alphanumeric'] : ['flip', 'ink', 'word'];
             partyMode ??= modes[0];
             if (!modes.includes(partyMode)) return resetToSetupWithError('Choose a valid mode.');
         }

@@ -2,6 +2,8 @@ export const getGameBackgroundTheme = (gameData) => {
   const type = String(gameData?.type || '').toLowerCase();
   const gameId = String(gameData?.gameId || '').toLowerCase();
 
+  if (type.startsWith('golf_')) return 'golf';
+  if (type.startsWith('chomp_')) return 'chomp';
   if (type.startsWith('party_')) return 'party';
   if (type.startsWith('baccarat_')) return 'baccarat';
   if (type.startsWith('blackjack_')) return 'blackjack';

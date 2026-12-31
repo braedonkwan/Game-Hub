@@ -115,6 +115,9 @@
 
 @media (min-width: 1100px) {
     .hub-grid:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    /* A thirteenth game would start a third shelf below the fold. */
+    .hub-grid:has(> :nth-child(13)) { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px 12px; }
+    .hub-grid:has(> :nth-child(13)) .poster { min-height: clamp(84px, 12dvh, 170px); }
 }
 @media (min-width: 761px) and (max-height: 880px) {
     .hub-grid { gap: 14px 12px; }

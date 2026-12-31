@@ -27,6 +27,9 @@ let finishTriviaRound;
 let finishColoursTurn;
 let driveMines = false;
 let firstGuestPick;
+// Guests follow the browser player's votes and ready up. A check can hold back their 'vote' or 'ready'.
+let holdGuests = '';
+const heldReplies = [];
 const wallet = require('../server/room/roomWallet').createRoomWallet();
 // A full table, with names long enough to test wrapping.
 const guests = ['Blake', 'Casey', 'Drew', 'EmeryWithALongPlayerName', 'Frankie', 'Gray', 'HarperWithALongUsername'];
@@ -48,7 +51,7 @@ const hub = createGameHubServer({
         loadTriviaQuestions: async () => [{ question: 'Which planet in our solar system has the most spectacular rings?',
             category: 'Science & nature', difficulty: 'easy', type: 'multiple', correctAnswer: 'Saturn', incorrectAnswers: ['Jupiter', 'Neptune', 'Mars'] }],
     },
-    timings: { ...(partyOnly ? { partyTurnMs: 60000, crashFlightMs: 15000, memoryPreviewMs: 300 } : {}), answerTimeoutMs: 60000, gameOverDisplayMs: 3000, minesRevealMs: 250 },
+    timings: { ...(partyOnly ? { partyTurnMs: 60000, golfAimMs: 60000, chompRoundMs: 120000, crashFlightMs: 60000, memoryPreviewMs: 300 } : {}), answerTimeoutMs: 60000, gameOverDisplayMs: 3000, minesRevealMs: 250 },
 });
 const sizes = [
     { name: 'desktop', width: 1440, height: 1000, mobile: false },
@@ -149,6 +152,13 @@ async function capture(screen, size) {
         ['waiting-room', 'lobby', 'trivia-setup', 'music-setup', 'colours', 'scoreboard'].includes(screen)) {
         assert.ok(layout.lastControl <= size.height, `${screen}/${size.name}: control ends at ${layout.lastControl}px`);
     }
+    if (screen === 'crash-turn') {
+        const reachable = await evaluate(`(() => {
+            const r = document.querySelector('.crash-foot button').getBoundingClientRect();
+            return r.top >= 0 && r.bottom <= innerHeight;
+        })()`);
+        assert.ok(reachable, size.name + ': Cash out needs scrolling');
+    }
     if (size.mobile) assert.equal(layout.smallInputs, 0, `${screen}/${size.name}: small input text`);
     if (layout.keyboardHintVisible || layout.touchHintVisible) {
         assert.equal(layout.touchHintVisible, size.mobile, `${screen}/${size.name}: input hint did not match device`);
@@ -187,12 +197,37 @@ async function capture(screen, size) {
     console.log(`PASS ${screen}: ${size.name} ${size.width}x${size.height}`);
 }
 async function captureSizes(screen) { for (const size of sizes) await capture(screen, size); }
+const lastReply = new Map();
+function followHost(roster, username, send) {
+    const reply = JSON.stringify(replyToHost(roster, username));
+    // Every roster repeats the question. Answering each one would trip the server's message limit.
+    if (reply && reply !== lastReply.get(username)) send(JSON.parse(reply));
+    lastReply.set(username, reply);
+}
+function replyToHost({ players, room }, username) {
+    const me = players.find(player => player.username === username);
+    const host = players.find(player => player.username === 'Alex');
+    if (!me || !host || typeof me.ready !== 'boolean' || room.starting) return;
+    if (host.vote && me.vote !== host.vote) return { type: 'vote_game', gameId: host.vote };
+    if (host.nextVote && me.nextVote !== host.nextVote) return { type: 'vote_next', choice: host.nextVote };
+    const canReady = room.setupName || room.standings || (!room.running && (room.mode === 'earn' || (room.mode && me.entryCents)));
+    if (canReady && !me.ready) return { type: 'set_ready', ready: true };
+}
+function releaseGuests() {
+    holdGuests = '';
+    for (const reply of heldReplies.splice(0)) reply();
+}
 async function guest(port, username) {
     let entered = false;
     const peer = new WebSocket(`ws://127.0.0.1:${port}`);
     peer.on('message', raw => {
         let message; try { message = JSON.parse(raw); } catch { return; }
         const send = value => peer.readyState === WebSocket.OPEN && peer.send(JSON.stringify(value));
+        if (message.type === 'player_list') {
+            const reply = () => followHost(message, username, send);
+            if (holdGuests === (message.room.setupName ? 'ready' : 'vote')) heldReplies.push(reply);
+            else reply();
+        }
         if (message.room?.mode !== 'survival') entered = false;
         if (message.room?.mode === 'survival' && !message.room.running && !message.room.standings && !entered) {
             entered = true;
@@ -234,17 +269,78 @@ async function backToLobby(checkEndScreens = false) {
         await waitFor('.winner-screen');
         await captureSizes('winner');
     }
-    await waitFor('input[value="New Game"]');
+    await waitFor('.next-vote-choices .button:last-child:enabled');
     if (checkEndScreens) await captureSizes('replay');
-    await click('input[value="New Game"]');
+    await click('.next-vote-choices .button:last-child:enabled');
     await until('!!document.querySelector(".hub-grid")');
+}
+
+async function leaveGame() {
+    await click('.end-session', true);
+    await waitFor('.ready-up .button:enabled');
+    await click('.ready-up .button:enabled', true);
+    await waitFor('[data-mode="earn"]');
+    await click('[data-mode="earn"]', true);
+    await waitFor('.ready-up .button:enabled');
+    await click('.ready-up .button:enabled', true);
+    await waitFor('.hub-grid');
+}
+
+async function checkGolfScreens() {
+    await viewport(sizes[2]);
+    holdGuests = 'ready';
+    await click('.selection-box--mini_golf', true);
+    await waitFor('.golf-setup');
+    await captureSizes('mini_golf-setup');
+    await viewport(sizes[2]);
+    await click('.golf-setup > .button', true);
+    await waitFor('.ready-up .button[aria-pressed=true]');
+    await captureSizes('settings-saved');
+    releaseGuests();
+    await waitFor('.golf-view[data-status="ready"] canvas');
+    await captureSizes('mini_golf-aim');
+    await viewport(sizes[2]);
+    const aimed = await evaluate(`(() => {
+        const view = document.querySelector('.golf-stage').getBoundingClientRect();
+        const putt = document.querySelector('.golf-putt').getBoundingClientRect();
+        return view.top >= 0 && putt.bottom <= innerHeight;
+    })()`);
+    assert.ok(aimed, 'The course and the Putt button should fit on a phone together');
+    await click('.golf-putt', true);
+    await until('document.querySelector(".golf-status")?.innerText.startsWith("Locked in")');
+    await captureSizes('mini_golf-locked');
+    await viewport(sizes[2]);
+    await leaveGame();
+}
+
+async function checkChompScreens() {
+    await viewport(sizes[2]);
+    await click('.selection-box--chomp', true);
+    await waitFor('.chomp-setup');
+    await captureSizes('chomp-setup');
+    await viewport(sizes[2]);
+    await click('.chomp-setup > .button', true);
+    await until('/^\\d+$/.test(document.querySelector(".chomp-clock")?.innerText)');
+    for (const size of sizes) {
+        await capture('chomp-play', size);
+        const fits = await evaluate(`(() => {
+            const parts = [...document.querySelectorAll('.chomp-stage, .chomp-pad')].map(part => part.getBoundingClientRect()).filter(r => r.height);
+            return parts.every(r => r.top >= 0 && r.bottom <= innerHeight + 1);
+        })()`);
+        assert.ok(fits, size.name + ': the maze and its controls should fit without scrolling');
+    }
+    await viewport(sizes[2]);
+    await click('.chomp-pad button:nth-child(2)', true);
+    await leaveGame();
 }
 
 async function checkPartyScreens() {
     await evaluate('window.confirm = () => true');
+    await checkGolfScreens();
+    await checkChompScreens();
     for (const [id, selector] of Object.entries({
         liars_dice: '.party-bid button', rps_royale: '.party-actions button',
-        in_between: '.party-actions button:last-child', crash: '.party-table > button:enabled',
+        in_between: '.party-actions button:last-child', crash: '.crash-foot button:enabled',
         memory_royale: '.party-recall button', colour_rush: '.rush-pick:enabled',
     })) {
         await viewport(sizes[2]);
@@ -257,7 +353,7 @@ async function checkPartyScreens() {
         await click('.party-setup > .button', true);
         await waitFor('.party-table');
         crypto.randomInt = originalRandomInt;
-        await waitFor({ memory_royale: '.party-recall', colour_rush: '.rush-word' }[id] ?? '.party-table');
+        await waitFor({ memory_royale: '.party-recall', colour_rush: '.rush-word', crash: '.crash-stage[data-status="ready"]' }[id] ?? '.party-table');
         await captureSizes(id + '-turn');
         await viewport(sizes[2]);
         if (id === 'memory_royale') {
@@ -267,14 +363,7 @@ async function checkPartyScreens() {
         await waitFor(selector);
         await click(selector, true);
         await until('!document.querySelector(".party-table button:enabled")');
-        await click('.end-session', true);
-        await waitFor('.room-screen > .button:enabled');
-        await click('.room-screen > .button', true);
-        await waitFor('[data-mode="earn"]');
-        await click('[data-mode="earn"]', true);
-        await waitFor('.room-screen > .button:enabled');
-        await click('.room-screen > .button', true);
-        await waitFor('.hub-grid');
+        await leaveGame();
     }
     assert.deepEqual(errors, [], 'Browser JavaScript errors');
     fs.writeFileSync(path.join(output, 'report.json'), JSON.stringify({ checks: report }, null, 2));
@@ -285,7 +374,7 @@ async function main() {
     fs.mkdirSync(output, { recursive: true });
     await hub.start();
     const port = hub.server.address().port;
-    browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    browser = spawn(browserPath, ['--headless=new', '--disable-gpu', '--enable-unsafe-swiftshader', '--no-first-run', '--no-default-browser-check',
         '--disable-background-networking', '--disable-extensions', '--disable-sync', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
     { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
     const endpoint = await new Promise((resolve, reject) => {
@@ -346,8 +435,8 @@ async function main() {
     await waitFor('.room-invite .qr-code');
     await captureSizes('waiting-room');
     await click('[data-mode="earn"]', true);
-    await waitFor('.room-screen > .button:enabled');
-    await click('.room-screen > .button', true);
+    await waitFor('.ready-up .button:enabled');
+    await click('.ready-up .button:enabled', true);
     await waitFor('.hub-grid');
     await until('document.querySelector(".selection-box--mines [data-stat=votes]")?.textContent === "1 vote"');
     await captureSizes('lobby');
@@ -377,9 +466,9 @@ async function main() {
     await waitFor('.bj-seat.active small');
     await captureSizes('blackjack-bust');
     await click('.bj-seat.active .button:last-child', true);
-    await waitFor('.bj > .bj-actions');
+    await waitFor('.next-vote-choices .button:enabled');
     await captureSizes('blackjack-result');
-    await click('.bj > .bj-actions .button:last-child', true);
+    await click('.next-vote-choices .button:last-child:enabled', true);
     await waitFor('.hub-grid');
     await viewport(sizes[2]);
     await click('.selection-box--baccarat', true);
@@ -392,9 +481,9 @@ async function main() {
     } finally { crypto.randomInt = shuffle; }
     await captureSizes('baccarat-turn');
     await click('.bj-seat.active .button:first-child', true);
-    await waitFor('.bj > .bj-actions');
+    await waitFor('.next-vote-choices .button:enabled');
     await captureSizes('baccarat-result');
-    await click('.bj > .bj-actions .button:last-child', true);
+    await click('.next-vote-choices .button:last-child:enabled', true);
     await waitFor('.hub-grid');
     await viewport(sizes[2]);
     await click('.selection-box--trivia', true);
@@ -488,10 +577,14 @@ async function main() {
     }
     await click('input[value="See final balances"]', true);
     await until('document.body.innerText.includes("Alex wins Quick Match with ' + expectedWallet + '!")');
-    await waitFor('input[value="New Game"]');
-    await click('input[value="New Game"]');
+    await waitFor('.next-vote-choices .button:last-child:enabled');
+    await click('.next-vote-choices .button:last-child:enabled');
     await waitFor('.selection-box--mines');
+    holdGuests = 'vote';
     await click('.selection-box--mines', true);
+    await waitFor('.selection-box--mines[aria-pressed=true]');
+    await captureSizes('voted');
+    releaseGuests();
     await waitFor('.mines-setup');
     await captureSizes('mines-setup');
     // Keep the browser player first and square one safe for the layout check.
@@ -510,28 +603,28 @@ async function main() {
     assert.ok(Math.abs(await evaluate(boardTop) - pickingTop) < 1, 'Minefield moved between turns');
     firstGuestPick();
     await until(`(() => {
-        if (document.querySelector('.mines-table input[value="Play Again"]')) return true;
+        if (document.querySelector('.next-vote-choices .button:enabled')) return true;
         document.querySelector('.mine-cell:enabled')?.click();
         return false;
     })()`);
     driveMines = false;
     await captureSizes('mines-result');
     await viewport(sizes[2]);
-    await click('.mines-table input[value="Play Again"]', true);
+    await click('.next-vote-choices .button:enabled', true);
     await waitFor('.mine-cell:enabled');
     assert.match(await evaluate('document.querySelector(".mine-heading").textContent'), /Board 1/);
     await evaluate('window.confirm = () => true');
     await click('.end-session', true);
-    await waitFor('.room-screen > .button');
-    await click('.room-screen > .button', true);
+    await waitFor('.ready-up .button:enabled');
+    await click('.ready-up .button:enabled', true);
     await waitFor('.room-modes');
     await click('[data-mode="survival"]', true);
     await waitFor('#entry-amount');
     await click('#entry-amount', true);
     await call('Input.insertText', { text: '5' });
     await click('.room-entry .button', true);
-    await waitFor('.room-screen > .button:enabled');
-    await click('.room-screen > .button', true);
+    await waitFor('.ready-up .button:enabled');
+    await click('.ready-up .button:enabled', true);
     await waitFor('.selection-box--mines');
     await click('.selection-box--mines', true);
     await waitFor('#match-buy-in');

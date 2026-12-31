@@ -100,6 +100,22 @@ test('Colour Rush rewards faster correct picks, penalizes misses and gives zero 
     assert.equal(m.players[2].result, '-250 for green');
 });
 
+test('Rule Flip draws a new rule each round and scores the one shown', () => {
+    const m = createMatch('colour_rush', ['A','B'], 100, 'flip');
+    const seen = new Set();
+    for (let i = 0; i < 100; i++) {
+        beginRound(m);
+        seen.add(m.rule);
+        assert.notEqual(m.ink, m.word);
+        const before = m.players.map(p => p.score);
+        const other = m.rule === 'ink' ? 'word' : 'ink';
+        move(m, m.players[0], { move: m[m.rule] }, 0);
+        move(m, m.players[1], { move: m[other] }, 0);
+        assert.deepEqual(m.players.map((p, seat) => p.score - before[seat]), [1000, -250]);
+    }
+    assert.deepEqual([...seen].sort(), ['ink', 'word']);
+});
+
 test('Numeric memory rejects letters and keeps survivors tied if all time out', () => {
     const m = createMatch('memory_royale', ['A','B'], 5, 'numbers');
     beginRound(m);

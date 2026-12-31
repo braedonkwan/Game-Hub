@@ -1,7 +1,9 @@
 // @ts-check
 const { PARTY_GAME_IDS, GAME_NAMES } = require('../../shared/games.mjs');
 const { createCardTableController } = require('./cards/cardTableController');
+const { createChompController } = require('./chomp/chompController');
 const { createColoursController } = require('./colours/coloursController');
+const { createGolfController } = require('./golf/golfController');
 const { createMinesController } = require('./mines/minesController');
 const { createPartyController } = require('./party/partyController');
 const { createQuizMatch } = require('./quiz/quizMatch');
@@ -46,6 +48,8 @@ function createGameModes(room, { triviaApi }) {
         trivia: createTriviaController({ ...context, quiz, triviaApi }),
         colours: createColoursController(context),
         mines: createMinesController(context),
+        mini_golf: createGolfController(context),
+        chomp: createChompController(context),
         blackjack: cardTable(require('./cards/blackjack'), timings.blackjackTurnMs),
         baccarat: cardTable(require('./cards/baccarat'), timings.baccaratTurnMs),
         ...party,

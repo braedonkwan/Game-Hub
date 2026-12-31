@@ -51,12 +51,10 @@ test('spectators see the mine and winner with the board locked', () => {
   expect(screen.getByRole('button', { name: 'Square 2, mine' }).disabled).toBe(true);
 });
 
-test('the room leader can replay directly from the result', () => {
-  const replayActions = { onPlayAgain: vi.fn(() => true), onSetupGame: vi.fn(), onNewGame: vi.fn() };
-  render(<MinesRound username="Sam" canPick={false} replayActions={replayActions}
-    data={{ ...data, hit: 1, current: null, winner: 'Alex', players: ['Alex'], out: ['Sam'] }} />);
-  expect(screen.getByRole('button', { name: 'Setup Game' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'New Game' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Play Again' }));
-  expect(replayActions.onPlayAgain).toHaveBeenCalledOnce();
+test('the vote for what comes next appears only with the result', () => {
+  const props = { username: 'Sam', canPick: false, nextVote: <p>What next?</p> };
+  const { rerender } = render(<MinesRound {...props} data={data} />);
+  expect(screen.queryByText('What next?')).toBeNull();
+  rerender(<MinesRound {...props} data={{ ...data, hit: 1, current: null, winner: 'Alex', players: ['Alex'], out: ['Sam'] }} />);
+  expect(screen.getByText('What next?')).toBeTruthy();
 });

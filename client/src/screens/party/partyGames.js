@@ -11,8 +11,9 @@ export const PARTY_GAMES = {
   },
   colour_rush: {
     title: GAME_NAMES.colour_rush,
-    modes: { ink: 'Match the ink colour', word: 'Match the written word' },
-    rules: ['If BLUE appears in red, choose red in ink mode or blue in word mode.',
+    modes: { flip: 'Rule Flip', ink: 'Always the ink colour', word: 'Always the written word' },
+    rules: ['Each prompt tells you to pick the ink colour or the written word. If BLUE appears in red, the ink is red and the word is blue.',
+      'In Rule Flip the rule can change on every prompt, so read the cue first. The other modes keep one rule all game.',
       'Make one pick within five seconds. Faster correct picks earn up to 1,000 points. A wrong pick loses 250. Running out of time scores zero.',
       'Highest total wins the pot. Ties split it.'],
   },

@@ -6,7 +6,6 @@ import GameArtwork from '../components/GameArtwork';
 import useServerClock from '../hooks/useServerClock';
 import useSingleSendAction from '../hooks/useSingleSendAction';
 import { getRemainingMs } from '../utils/roundStatus';
-import { PlayAgainActions } from './PlayAgainScreen';
 import { formatCurrency } from '../utils/currency';
 import { isSameUsername } from '../utils/username';
 import { MINES_REWARD_CENTS } from '../../../shared/protocol.mjs';
@@ -53,7 +52,7 @@ function Gem() {
   );
 }
 
-export function MinesRound({ data, username, canPick, onPick, onPass, replayActions }) {
+export function MinesRound({ data, username, canPick, onPick, onPass, nextVote }) {
   const { roundId, round, size, current, safe, hit, winner, players, out,
     lastPlayer, automatic, passed, serverSentAt, deadlineAt, balances, potCents, lastLossCents, error } = data;
   const { isLocked: pending, run } = useSingleSendAction(data);
@@ -122,9 +121,7 @@ export function MinesRound({ data, username, canPick, onPick, onPass, replayActi
         <span><b>{safe.length}</b> safe picks</span>
         <span>{mineHit ? 'Mine revealed' : <>Risk <b>1 in {remaining}</b></>}</span>
       </div>
-      {winner && (replayActions
-        ? <PlayAgainActions {...replayActions} />
-        : <p className="mine-wait">Waiting for the room leader to choose the next game.</p>)}
+      {winner && nextVote}
       <section className="mine-order">
         <strong>Turn order and balances</strong>
         <ol>

@@ -9,7 +9,7 @@ export function useBuyIn(players = [], survival = false) {
   return { survival, value, setValue, cents, limit, count: active.length, valid: cents !== null && cents <= limit && (!survival || cents > 0) };
 }
 
-export default function BuyIn({ bet, mines = false }) {
+export default function BuyIn({ bet, mines = false, golf = false }) {
   return (
     <div className="match-buy-in">
       <label htmlFor="match-buy-in">Buy-in per player ($)</label>
@@ -23,7 +23,7 @@ export default function BuyIn({ bet, mines = false }) {
         {bet.survival && !bet.limit ? 'Waiting for two players with money.' :
           !bet.valid ? (bet.survival ? 'Enter $0.01 to ' : 'Enter $0 to ') + formatCurrency(bet.limit) + '.' :
           bet.limit === 0 ? 'Play free or earn money in Mines. Paid matches need two players and everyone must have funds.' :
-          'Up to ' + formatCurrency(bet.limit) + (mines ? ' each. Last survivor takes the pot.' : ' each. Highest score takes the pot. Ties split it.')}
+          'Up to ' + formatCurrency(bet.limit) + (mines ? ' each. Last survivor takes the pot.' : golf ? ' each. Fewest strokes takes the pot. Ties split it.' : ' each. Highest score takes the pot. Ties split it.')}
       </small>
     </div>
   );

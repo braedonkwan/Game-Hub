@@ -3,7 +3,7 @@
 export const PARTY_GAME_IDS = Object.freeze(/** @type {const} */ (
     ['liars_dice', 'crash', 'rps_royale', 'in_between', 'memory_royale', 'colour_rush']));
 export const GAME_IDS = Object.freeze(/** @type {const} */ (
-    ['spotify', 'trivia', 'colours', 'mines', 'blackjack', 'baccarat', ...PARTY_GAME_IDS]));
+    ['spotify', 'trivia', 'colours', 'mines', 'blackjack', 'baccarat', 'mini_golf', 'chomp', ...PARTY_GAME_IDS]));
 
 /** @typedef {(typeof PARTY_GAME_IDS)[number]} PartyGameId */
 /** @typedef {(typeof GAME_IDS)[number]} GameId */
@@ -16,6 +16,8 @@ export const GAME_NAMES = Object.freeze({
     mines: 'Mines',
     blackjack: 'Blackjack',
     baccarat: 'Baccarat',
+    mini_golf: 'Mini Golf',
+    chomp: 'Chomp',
     liars_dice: "Liar's Dice",
     crash: 'Crash',
     rps_royale: 'Rock Paper Scissors Royale',
