@@ -20,13 +20,19 @@ const Chomper = ({ colour }) => (
   </svg>
 );
 
+const plural = (count, one) => count + ' ' + one + (count === 1 ? '' : 's');
+/** What a player got up to over the match. */
+export const describeTally = ({ ghosts, steals, caught }) => [
+  ghosts && plural(ghosts, 'ghost'), steals && plural(steals, 'rival'), 'caught ' + plural(caught, 'time'),
+].filter(Boolean).join(' · ');
+
 function Scores({ players, username, live, final, showGained }) {
   const rows = players.map((player, seat) => ({ ...player, seat, ...live?.[seat] })).sort((a, b) => b.score - a.score);
   return <ol className="chomp-scores" aria-label="Scores">{rows.map((p) => (
     <li key={p.username} className={(p.winner ? 'featured' : '') + (p.away ? ' chomp-away' : '')}
       data-you={isSameUsername(p.username, username)}>
       <Chomper colour={SEAT_COLOURS[p.seat]} />
-      <b>{p.username}{isSameUsername(p.username, username) && ' (you)'}</b>
+      <b>{p.username}{isSameUsername(p.username, username) && ' (you)'}{final && <small>{describeTally(p.tally)}</small>}</b>
       {final ? p.payoutCents > 0 && <span>Paid {formatCurrency(p.payoutCents)}</span>
         : showGained ? <span>{(p.gained < 0 ? '−' : '+') + Math.abs(p.gained)}</span>
           : p.away ? <span>Reconnecting</span> : p.power > 0 && <span className="chomp-powered">Powered up</span>}
@@ -64,7 +70,7 @@ export function ChompRound({ data, actions, username, canMove, nextVote, done })
   const playing = phase === 'play' && !done;
   useEffect(() => {
     if (!playing) return undefined;
-    const refresh = () => setLive(motion.view().players);
+    const refresh = () => setLive(motion.view());
     refresh();
     const timer = window.setInterval(refresh, SCORE_REFRESH_MS);
     return () => {
@@ -77,7 +83,8 @@ export function ChompRound({ data, actions, username, canMove, nextVote, done })
 
   const { now, receivedAt } = useServerClock({ serverSentAt, deadlineAt, snapshotId: roundId + phase, enabled: !done });
   const seconds = Math.max(0, Math.ceil((deadlineAt - serverSentAt - (now - receivedAt)) / 1000));
-  const self = live?.[selfIndex];
+  const self = live?.players[selfIndex];
+  const frenzy = playing && live?.frenzy;
   const winners = players.filter((player) => player.winner);
 
   if (done) return <Screen contentClassName="vertical fade-in chomp-round chomp-over">
@@ -88,7 +95,8 @@ export function ChompRound({ data, actions, username, canMove, nextVote, done })
 
   return <Screen contentClassName="fade-in chomp-round">
     <div className="chomp-hud">
-      <span><strong>{MAZES[data.maze].name}</strong> Round {data.round}/{data.rounds} · Pot {formatCurrency(data.potCents)}</span>
+      {frenzy ? <b className="chomp-frenzy" role="status">Double pellets!</b>
+        : <span><strong>{MAZES[data.maze].name}</strong> Round {data.round}/{data.rounds} · Pot {formatCurrency(data.potCents)}</span>}
       <b className={playing && seconds <= 10 ? 'chomp-clock chomp-clock--low' : 'chomp-clock'} aria-label="Seconds left">
         {phase === 'play' ? seconds : '–'}</b>
     </div>
@@ -99,6 +107,6 @@ export function ChompRound({ data, actions, username, canMove, nextVote, done })
       {selfIndex < 0 && phase !== 'result' && <span className="chomp-status" role="status">Spectating</span>}
     </ChompStage>
     {selfIndex >= 0 && <Pad disabled={!canMove} steer={steer} />}
-    <Scores players={players} username={username} live={live} showGained={phase === 'result'} />
+    <Scores players={players} username={username} live={live?.players} showGained={phase === 'result'} />
   </Screen>;
 }

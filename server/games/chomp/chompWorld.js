@@ -1,7 +1,7 @@
 const { MAZES } = require('../../../shared/chompMazes.mjs');
 const {
-    CAUGHT_POINTS, FRUIT_POINTS, GHOST_POINTS, GHOST_SPEED, HEADINGS, PELLET_POINTS, POWER_POINTS, POWER_SECONDS,
-    STEAL_POINTS, STILL, advance, canLeave, distance, nextTile, opposite, packPellets, playerSpeed, steer, tileAt, tilePosition,
+    CAUGHT_POINTS, CHOMP_ROUND_SECONDS, FRENZY_SECONDS, FRUIT_POINTS, GHOST_SPEED, GHOST_STYLES, HEADINGS, PELLET_POINTS,
+    POWER_POINTS, POWER_SECONDS, STEAL_POINTS, STILL, advance, canLeave, distance, ghostPoints, nextTile, opposite, packPellets, playerSpeed, steer, tileAt, tilePosition,
 } = require('../../../shared/chomp.mjs');
 const { shuffleArray } = require('../../utils');
 
@@ -15,16 +15,15 @@ const POWER_REGROW_SECONDS = 20;
 const FLEE_TILES = 6;
 const FRUIT_TIMES = [15, 35];
 const FRUIT_SECONDS = 10;
-const GHOSTS = ['leader', 'nearest', 'ambush', 'wander'];
 
 /** More mouths need more food, so pellets grow back faster at a full table. */
 const regrowSeconds = players => Math.max(8, 64 / players);
 
 /**
  * One round in one maze. Scores live on the players and carry over between rounds.
- * @param {{ maze: number, players: any[], randomInt: (length: number) => number }} options
+ * @param {{ maze: number, players: any[], randomInt: (length: number) => number, roundSeconds?: number }} options
  */
-function createChompWorld({ maze: mazeIndex, players, randomInt }) {
+function createChompWorld({ maze: mazeIndex, players, randomInt, roundSeconds = CHOMP_ROUND_SECONDS }) {
     const maze = MAZES[mazeIndex];
     const pelletIndex = new Map(maze.pellets.map((tile, index) => [tile, index]));
     /** When each eaten pellet grows back, or 0 while it is there. */
@@ -36,11 +35,12 @@ function createChompWorld({ maze: mazeIndex, players, randomInt }) {
     const pairs = shuffleArray([0, 2, 4, 6], randomInt);
     const starts = pairs.flatMap(pair => shuffleArray([pair, pair + 1], randomInt)).map(index => maze.starts[index]);
     const seats = shuffleArray([...players], randomInt);
-    const ghosts = GHOSTS.map((style, index) => ({ style, home: maze.den[index % maze.den.length] }));
+    const ghosts = GHOST_STYLES.map((style, index) => ({ style, home: maze.den[index % maze.den.length] }));
 
     const openings = (x, y) => [0, 1, 2, 3].filter(heading => canLeave(maze, x, y, heading));
     const inMaze = player => !player.away && player.outUntil <= time;
     const powered = player => player.powerUntil > time;
+    const inFrenzy = () => time >= roundSeconds - FRENZY_SECONDS;
     const isSafe = player => player.safeUntil > time;
     const closest = (from, list) => list.reduce((best, entry) =>
         (!best || distance(from, entry) < distance(from, best) ? entry : best), null);
@@ -52,7 +52,7 @@ function createChompWorld({ maze: mazeIndex, players, randomInt }) {
 
     function place(player, tile, delay) {
         [player.x, player.y] = tilePosition(tile);
-        Object.assign(player, { dir: STILL, want: STILL, powerUntil: 0, outUntil: time + delay, safeUntil: time + delay + SAFE_SECONDS });
+        Object.assign(player, { dir: STILL, want: STILL, powerUntil: 0, streak: 0, outUntil: time + delay, safeUntil: time + delay + SAFE_SECONDS });
     }
 
     /** Sends a player back to the start furthest from danger. */
@@ -105,9 +105,10 @@ function createChompWorld({ maze: mazeIndex, players, randomInt }) {
         if (index === undefined || regrowAt[index]) return;
         const isPower = maze.power.has(tile);
         regrowAt[index] = time + (isPower ? POWER_REGROW_SECONDS : regrow);
-        player.score += isPower ? POWER_POINTS : PELLET_POINTS;
+        player.score += isPower ? POWER_POINTS : PELLET_POINTS * (inFrenzy() ? 2 : 1);
         if (!isPower) return;
         player.powerUntil = time + POWER_SECONDS;
+        player.streak = 0;
         note('power', player, POWER_POINTS);
         for (const ghost of ghosts) {
             if (ghost.outUntil > time || distance(ghost, player) >= FLEE_TILES) continue;
@@ -123,8 +124,9 @@ function createChompWorld({ maze: mazeIndex, players, randomInt }) {
             for (const ghost of ghosts) {
                 if (!inMaze(player) || ghost.outUntil > time || distance(player, ghost) >= TOUCHING) continue;
                 if (powered(player)) {
-                    player.score += GHOST_POINTS;
-                    note('ghost', player, GHOST_POINTS);
+                    const points = ghostPoints(player.streak++);
+                    player.score += points;
+                    note('ghost', player, points);
                     release(ghost, GHOST_OUT_SECONDS);
                 } else if (!isSafe(player)) {
                     const lost = Math.min(CAUGHT_POINTS, player.score);
@@ -194,6 +196,7 @@ function createChompWorld({ maze: mazeIndex, players, randomInt }) {
             ghosts: ghosts.map(mover),
             pellets: packPellets(regrowAt.map(due => !due)),
             fruit: fruitShown(),
+            frenzy: inFrenzy(),
         }),
         /** What happened since the last call, for score popups and sounds. */
         takeEvents() {

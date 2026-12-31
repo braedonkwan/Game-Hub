@@ -1,9 +1,9 @@
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
   Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping,
   RingGeometry, ShaderMaterial, SRGBColorSpace, TorusGeometry,
 } from 'three';
-import { BALL_RADIUS, buildWalls, CUP_RADIUS, GATE, gateLiftAt, groundAt, slideAt, tileAt, turnAt, WALL_HEIGHT, WINDMILL } from '../../../../shared/golf.mjs';
+import { BALL_RADIUS, buildWalls, CUP_RADIUS, GATE, gateLiftAt, groundAt, slideAt, tileAt, turnAt, WALL_HEIGHT, WARP_RADIUS, WINDMILL } from '../../../../shared/golf.mjs';
 
 // Course plans use x across and y towards the cup. In the scene y becomes -z and height becomes y.
 export const NEON = { pink: '#ff5fa8', blue: '#38b6ff', gold: '#ffc53d', mint: '#2ee6a6', violet: '#a874ff', orange: '#ff8a3c' };
@@ -55,6 +55,19 @@ const paintSand = () => paint(256, (pen, size) => {
     pen.stroke();
   }
   speckle(pen, size, ['#fff0c4', '#a86c30'], 1400);
+});
+const paintIce = () => paint(256, (pen, size) => {
+  pen.fillStyle = '#a9e4ff';
+  pen.fillRect(0, 0, size, size);
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * size, y = Math.random() * size;
+    pen.strokeStyle = i % 3 ? '#d9f5ff' : '#7cc4ea';
+    pen.lineWidth = 1 + Math.random() * 2;
+    pen.beginPath();
+    pen.moveTo(x, y);
+    pen.lineTo(x + (Math.random() - 0.5) * 110, y + (Math.random() - 0.5) * 110);
+    pen.stroke();
+  }
 });
 const paintBoost = () => paint(128, (pen, size) => {
   pen.fillStyle = '#3a1390';
@@ -168,10 +181,12 @@ const addRoutes = (group, course) => {
     };
     line.slice(1).forEach(([bx, by], i) => {
       const [ax, ay] = line[i], length = Math.hypot(bx - ax, by - ay);
+      if (course.obstacles.some(o => o.type === 'warp' && o.x === ax && o.y === ay)) return;
       const dx = (bx - ax) / length, dy = (by - ay) / length;
       for (let along = 0.5; along < length - 0.3; along += 1.15) {
         const x = ax + dx * along, y = ay + dy * along;
         if (tileAt(course, x, y)?.kind === 'water' || Math.hypot(x - course.cup[0], y - course.cup[1]) < 0.8) continue;
+        if (course.obstacles.some(o => o.type === 'warp' && Math.hypot(x - o.x, y - o.y) < 0.75)) continue;
         if (name === 'shortcut' && distanceToLine(course.routes.safe, x, y) < 0.7) continue;
         chevron(x, y, dx, dy);
         if (name === 'shortcut') chevron(x + dx * 0.24, y + dy * 0.24, dx, dy);
@@ -346,6 +361,51 @@ const addGate = (group, course, o) => {
   };
 };
 
+/** Two ends of a wormhole. The mouth swirls inwards and the far end points the way balls leave. */
+const addWarp = (group, course, o) => {
+  const swirls = [[o.x, o.y, 1], [o.toX, o.toY, -1]].map(([x, y, way]) => {
+    const end = new Group();
+    const swirl = new Mesh(new CircleGeometry(WARP_RADIUS, 40).rotateX(-Math.PI / 2), new ShaderMaterial({
+      uniforms: { time: { value: 0 }, way: { value: way } },
+      vertexShader: 'varying vec2 spot; void main() { spot = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `precision highp float; varying vec2 spot; uniform float time; uniform float way;
+        void main() {
+          float r = length(spot), turn = atan(spot.y, spot.x);
+          float arm = smoothstep(.15, .9, sin(turn * 3.0 + r * 9.0 + time * 4.0 * way) * .5 + .5);
+          vec3 edge = way > 0.0 ? vec3(.62, .25, 1.0) : vec3(.1, .75, 1.0);
+          gl_FragColor = vec4(mix(vec3(.01, .0, .04), edge, arm * smoothstep(.05, .95, r)), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    swirl.position.y = 0.024;
+    const colour = way > 0 ? NEON.violet : NEON.blue;
+    const rim = lit(new TorusGeometry(WARP_RADIUS, 0.045, 8, 40), colour);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.03;
+    const beam = new Mesh(new CylinderGeometry(WARP_RADIUS * 1.25, WARP_RADIUS * 0.95, 1.1, 32, 1, true), new MeshBasicMaterial({
+      color: colour, transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
+    }));
+    beam.position.y = 0.55;
+    end.add(swirl, rim, beam);
+    end.position.set(x, heightAt(course, x, y), -y);
+    group.add(end);
+    return swirl.material.uniforms.time;
+  });
+  const pointer = createSheet();
+  const dx = Math.sin(o.turn), dy = Math.cos(o.turn);
+  const at = (ahead, out) => {
+    const x = o.toX + dx * ahead + dy * out, y = o.toY + dy * ahead - dx * out;
+    return [x, heightAt(course, x, y) + 0.03, -y];
+  };
+  for (const start of [0.62, 0.86]) {
+    for (const way of [-1, 1]) {
+      pointer.quad([at(start + 0.16, 0), at(start - 0.06, 0.26 * way), at(start - 0.2, 0.26 * way), at(start + 0.02, 0)], { normal: [0, 1, 0] });
+    }
+  }
+  group.add(pointer.mesh(new MeshBasicMaterial({ color: NEON.blue, side: DoubleSide })));
+  return (seconds, balls, delta, rolled, ambient) => { for (const time of swirls) time.value = ambient; };
+};
+
 const addWindmill = (group, course, o) => {
   const mill = new Group();
   const { width, depth, gap, hub, blade, bladeWidth, blades } = WINDMILL;
@@ -424,8 +484,8 @@ const addCup = (group, course) => {
  */
 export const buildCourseMesh = (course, index) => {
   const group = new Group();
-  const turf = createSheet(), sand = createSheet(), boost = createSheet(), water = createSheet(), skirt = createSheet(), lines = createSheet();
-  const sheets = { green: turf, sand, boost, water };
+  const turf = createSheet(), sand = createSheet(), ice = createSheet(), boost = createSheet(), water = createSheet(), skirt = createSheet(), lines = createSheet();
+  const sheets = { green: turf, sand, ice, boost, water };
   for (const tile of course.tiles) {
     addTile(sheets[tile.kind], course, tile);
     addSkirt(skirt, course, tile);
@@ -439,6 +499,7 @@ export const buildCourseMesh = (course, index) => {
   };
   ground(turf, new MeshStandardMaterial({ map: paintTurf(), roughness: 0.95, vertexColors: true }));
   ground(sand, new MeshStandardMaterial({ map: paintSand(), roughness: 1 }));
+  ground(ice, new MeshStandardMaterial({ map: paintIce(), roughness: 0.18, emissive: '#1d5f8c', emissiveIntensity: 0.35 }));
   const chevrons = paintBoost();
   ground(boost, new MeshBasicMaterial({ map: chevrons }));
   const waves = createWater();
@@ -449,7 +510,7 @@ export const buildCourseMesh = (course, index) => {
   addRoutes(group, course);
   addRails(group, course, new Color([rails[1], rails[0], rails[4], rails[2], rails[1]][index % 5]));
 
-  const build = { block: addBlock, bumper: addBumper, spinner: addSpinner, slider: addSlider, gate: addGate, windmill: addWindmill };
+  const build = { block: addBlock, bumper: addBumper, spinner: addSpinner, slider: addSlider, gate: addGate, warp: addWarp, windmill: addWindmill };
   const movers = course.obstacles.map(o => build[o.type](group, course, o)).filter(Boolean);
   const waveFlag = addCup(group, course);
 
@@ -458,7 +519,7 @@ export const buildCourseMesh = (course, index) => {
     group,
     bounds: { x0: span('x0', -1), x1: span('x1', 1), y0: span('y0', -1), y1: span('y1', 1) },
     animate(seconds, ambient, balls, delta, rolled) {
-      for (const move of movers) move(seconds, balls, delta, rolled);
+      for (const move of movers) move(seconds, balls, delta, rolled, ambient);
       waves.uniforms.time.value = ambient;
       chevrons.offset.y = -((ambient * 1.4) % 1);
       waveFlag(ambient);

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { GolfRound } from './GolfRound';
 import { GolfSetup } from './GolfSetup';
-import { describeHole } from './golfScore';
+import { describeHole, describeTotal } from './golfScore';
+import HoldButton from './HoldButton';
 
 const scene = vi.hoisted(() => ({ update: vi.fn(), setAim: vi.fn(), setOverview: vi.fn(), dispose: vi.fn() }));
 const createGolfScene = vi.hoisted(() => vi.fn());
@@ -15,7 +16,7 @@ beforeEach(() => {
 
 const golfer = (username, extra) => ({ username, x: 0, y: 1, putts: 0, total: 0, card: [], finished: false,
   holed: false, locked: false, winner: false, payoutCents: 0, ...extra });
-const data = { type: 'golf_round', roundId: 'aim-1', course: 1, hole: 1, holes: 3, phase: 'aim', clock: 0, potCents: 200,
+const data = { type: 'golf_round', roundId: 'aim-1', course: 1, hole: 1, holes: 3, pars: [2], phase: 'aim', clock: 0, potCents: 200,
   startedAt: 1000, serverSentAt: 1000, deadlineAt: 26000, players: [golfer('Alex'), golfer('Blake')] };
 
 const show = async (props) => {
@@ -29,11 +30,11 @@ test('aiming and power are sent once with the round they belong to', async () =>
   await show({ actions: { golfPutt } });
   fireEvent.click(screen.getByLabelText('Aim right'));
   fireEvent.change(screen.getByRole('slider'), { target: { value: '72' } });
-  expect(scene.setAim).toHaveBeenLastCalledWith({ angle: expect.closeTo(Math.PI / 180), power: 0.72 });
+  expect(scene.setAim).toHaveBeenLastCalledWith({ angle: expect.closeTo(Math.PI / 360), power: 0.72 });
   fireEvent.click(screen.getByText('Putt'));
   fireEvent.click(screen.getByText('Putt'));
   expect(golfPutt).toHaveBeenCalledTimes(1);
-  expect(golfPutt).toHaveBeenCalledWith(expect.closeTo(Math.PI / 180), 0.72, 'aim-1');
+  expect(golfPutt).toHaveBeenCalledWith(expect.closeTo(Math.PI / 360), 0.72, 'aim-1');
 });
 
 test('both ways to the cup are named until the first putt, then only on the map', async () => {
@@ -89,11 +90,13 @@ test('controls wait while the balls roll and spectators have none', async () => 
 test('the final card ranks fewest strokes first and ends with the vote', async () => {
   const players = [golfer('Alex', { finished: true, card: [4, 3], total: 7 }),
     golfer('Blake', { finished: true, holed: true, card: [1, 2], total: 3, winner: true, payoutCents: 200 })];
-  const over = { ...data, phase: 'result', players };
+  const over = { ...data, hole: 2, pars: [2, 3], phase: 'result', players };
   await show({ data: over, canMove: false, done: true, nextVote: <p>What next?</p> });
   expect(screen.getByText('Blake wins!')).toBeTruthy();
-  expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual([
-    'Blake1 · 2 · Paid $2.003', 'Alex (you)4 · 37']);
+  expect([...document.querySelectorAll('.golf-scores > li')].map(row => row.textContent)).toEqual([
+    'BlakePaid $2.00−2312', 'Alex (you)+2743']);
+  expect(screen.getByLabelText('Hole 1: 1, Hole in one!').className).toBe('under');
+  expect(screen.getByLabelText('Hole 2: 3, Par').className).toBe('');
   expect(screen.getByText('What next?')).toBeTruthy();
 });
 
@@ -146,4 +149,47 @@ test('ball positions blend between path points', async () => {
   expect(samplePath(path, 0.5 / 30)).toMatchObject({ x: 0.5, y: 1, ended: false });
   expect(samplePath(path, -1)).toMatchObject({ x: 0, y: 0 });
   expect(samplePath(path, 9)).toMatchObject({ x: 1, y: 4, ended: true });
+});
+
+test('standings show strokes against par as soon as a hole is finished', async () => {
+  const players = [golfer('Alex', { putts: 1 }), golfer('Blake', { card: [3], total: 3, finished: true, holed: true })];
+  await show({ data: { ...data, players } });
+  expect(screen.getByText('Aiming putt 2')).toBeTruthy();
+  expect(screen.getByLabelText('+1 against par').textContent).toBe('+1');
+  expect(document.querySelector('.golf-card')).toBeNull();
+});
+
+test.each([[[], 0, null], [[2], 2, 'E'], [[2, 5], 7, '+2'], [[1, 2], 3, '−2']])('a card of %j is %s against par', (card, total, name) => {
+  expect(describeTotal({ card, total }, [2, 3, 4])).toBe(name);
+});
+
+test('holding an aim button repeats until it is let go or switched off', () => {
+  vi.useFakeTimers();
+  const onPress = vi.fn();
+  const { rerender } = render(<HoldButton onPress={onPress}>Aim</HoldButton>);
+  const button = screen.getByText('Aim');
+  fireEvent.pointerDown(button);
+  expect(onPress).toHaveBeenCalledTimes(1);
+  // The click that follows a tap must not count twice.
+  fireEvent.click(button, { detail: 1 });
+  expect(onPress).toHaveBeenCalledTimes(1);
+  act(() => { vi.advanceTimersByTime(500); });
+  const held = onPress.mock.calls.length;
+  expect(held).toBeGreaterThan(3);
+  fireEvent.pointerUp(button);
+  act(() => { vi.advanceTimersByTime(500); });
+  expect(onPress).toHaveBeenCalledTimes(held);
+  fireEvent.pointerDown(button);
+  rerender(<HoldButton onPress={onPress} disabled>Aim</HoldButton>);
+  act(() => { vi.advanceTimersByTime(500); });
+  expect(onPress).toHaveBeenCalledTimes(held + 1);
+  vi.useRealTimers();
+});
+
+test('a wormhole is a clean jump, not a bounce or a streak', async () => {
+  const { findKnocks, samplePath } = await vi.importActual('./golfScene');
+  const path = Array.from({ length: 20 }, (_, i) => (i < 10 ? [0, i * 0.1, 0] : [6 + (i - 10) * 0.1, 9, 0])).flat();
+  expect(findKnocks(path)).toEqual([]);
+  expect(samplePath(path, 9.5 / 30)).toMatchObject({ x: 0, y: expect.closeTo(0.9) });
+  expect(samplePath(path, 10 / 30)).toMatchObject({ x: 6, y: 9 });
 });

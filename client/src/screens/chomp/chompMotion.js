@@ -75,7 +75,7 @@ export const createMotion = (maze, selfIndex, firstView) => {
     scene: () => ({
       players: players.map((player) => ({ ...player, ...shown(player) })),
       ghosts: ghosts.map((ghost) => ({ ...ghost, ...shown(ghost) })),
-      pellets: view.pellets, fruit: view.fruit,
+      pellets: view.pellets, fruit: view.fruit, frenzy: view.frenzy,
     }),
     view: () => view,
   };
@@ -88,5 +88,6 @@ export const pickCue = (before, frame, selfIndex) => {
   if (mine.some((event) => event.kind === 'caught') || frame.events.some((event) => event.rival === selfIndex)) return 'caught';
   if (mine.some((event) => event.kind !== 'power')) return 'snatch';
   if (mine.length) return 'power';
+  if (frame.frenzy && !before.frenzy) return 'frenzy';
   return frame.players[selfIndex].score > before.players[selfIndex].score ? 'munch' : null;
 };

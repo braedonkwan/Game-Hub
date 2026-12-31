@@ -17,6 +17,8 @@ const SPARKS = 160;
 const AIM_DOTS = 16;
 // A change of speed this sharp between path points means the ball hit something.
 const KNOCK_SPEED = 1.6;
+// No ball rolls this far between path points, so it must have gone through a wormhole.
+const WARP_STEP = 2.5;
 const HOLE_INTRO_SECONDS = 1.3;
 // Slow phones drop to sharper frame rates by giving up pixels first and shadows second.
 const QUALITY = [{ pixels: 2, shadows: true }, { pixels: 1.5, shadows: true }, { pixels: 1.1, shadows: false }];
@@ -142,7 +144,9 @@ const createBall = (name, mine) => {
 export const samplePath = (path, seconds) => {
   const last = path.length / 3 - 1;
   const at = Math.min(last, Math.max(0, seconds * PATH_RATE));
-  const from = Math.floor(at) * 3, to = Math.min(last * 3, from + 3), mix = at % 1;
+  const from = Math.floor(at) * 3, to = Math.min(last * 3, from + 3);
+  // A wormhole takes no time, so there is nothing to show in between.
+  const mix = Math.hypot(path[to] - path[from], path[to + 1] - path[from + 1]) > WARP_STEP ? 0 : at % 1;
   const blend = (offset) => path[from + offset] + (path[to + offset] - path[from + offset]) * mix;
   return { x: blend(0), y: blend(1), h: blend(2), ended: at >= last };
 };
@@ -152,6 +156,7 @@ export const findKnocks = (path) => {
   const knocks = [];
   for (let i = 2; i < path.length / 3; i++) {
     const at = (back, axis) => path[(i - back) * 3 + axis];
+    if ([0, 1].some(back => Math.hypot(at(back, 0) - at(back + 1, 0), at(back, 1) - at(back + 1, 1)) > WARP_STEP)) continue;
     const change = Math.hypot(...[0, 1].map(axis => at(0, axis) - 2 * at(1, axis) + at(2, axis))) * PATH_RATE;
     // One bounce can bend the path at two points in a row.
     if (change > KNOCK_SPEED && (i - 1) / PATH_RATE - (knocks.at(-1) ?? -1) > 0.09) knocks.push((i - 1) / PATH_RATE);
@@ -364,6 +369,12 @@ export const createGolfScene = (container, { username, reducedMotion = false, on
     points.needsUpdate = true;
   }
 
+  /** Whether a ball went in one end of a wormhole and came out of the other since the last frame. */
+  function throughWarp(from, to) {
+    return course.obstacles.some(o => o.type === 'warp' && Math.hypot(to.x - from.x, to.y - from.y) > WARP_STEP
+      && Math.hypot(from.x - o.x, from.y - o.y) < 3 && Math.hypot(to.x - o.toX, to.y - o.toY) < 3);
+  }
+
   function moveBalls(elapsed, rolling, delta) {
     data.players.forEach((player, i) => {
       const ball = balls.get(isSameUsername(player.username, username) ? 'self' : player.username);
@@ -371,7 +382,13 @@ export const createGolfScene = (container, { username, reducedMotion = false, on
       if (rolling && player.path) {
         const at = samplePath(player.path, elapsed);
         const dx = at.x - ball.at.x, dy = at.y - ball.at.y, moved = Math.hypot(dx, dy);
-        if (moved > 0.012) {
+        const warped = elapsed > 0 && throughWarp(ball.at, at);
+        if (warped) {
+          // Start a new trail instead of drawing one across the gap.
+          ball.history.length = 0;
+          for (const { x, y } of [ball.at, at]) burst(x, heightAt(course, x, y) + 0.2, y, [NEON.violet, NEON.blue, '#ffffff'], ball.mine ? 26 : 10, 2.6);
+          if (ball.mine) onEvent('warp');
+        } else if (moved > 0.012) {
           ball.heading = Math.atan2(dx, dy);
           ball.ball.rotateOnWorldAxis(new Vector3(-dy / moved, 0, -dx / moved), moved / BALL_RADIUS);
         }

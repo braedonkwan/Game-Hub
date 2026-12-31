@@ -37,6 +37,8 @@
 }
 .chomp-hud span { white-space: nowrap; }
 .chomp-hud strong { margin-right: 6px; color: var(--accent); font: 400 1.05rem/1.2 var(--display); }
+/* Stays out of the maze, where it would hide ghosts. */
+.chomp-frenzy { color: var(--accent); font: 400 1.35rem/1.2 var(--display); white-space: nowrap; animation: chomp-count .35s cubic-bezier(.2, .9, .3, 1.4); }
 .chomp-clock { min-width: 1.4em; text-align: right; font: 400 1.9rem/1 var(--display); }
 .chomp-clock--low { color: #ff8a8a; }
 .chomp-stage {
@@ -59,6 +61,7 @@
 .chomp-scores li[data-you=true] { box-shadow: inset 0 0 0 2px #fff4dc; }
 .chomp-scores .featured { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
 .chomp-scores b { flex: 1; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.chomp-scores small { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; }
 .chomp-scores span { color: var(--muted); font-size: .8rem; }
 .chomp-scores strong { font-variant-numeric: tabular-nums; }
 .chomp-away { opacity: .55; }

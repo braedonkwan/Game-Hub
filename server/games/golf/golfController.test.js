@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { GAME_STATES } = require('../../constants');
 const { validateServerMessage } = require('../../../shared/serverMessages.mjs');
 const { validateClientMessage } = require('../../../shared/protocol.mjs');
-const { MAX_PUTTS, MISSED_HOLE_STROKES } = require('../../../shared/golfCourses.mjs');
+const { COURSES, MAX_PUTTS, MISSED_HOLE_STROKES } = require('../../../shared/golfCourses.mjs');
 const { createMatchPot } = require('../../room/matchPot');
 const { createRoomWallet } = require('../../room/roomWallet');
 const { createGolfController } = require('./golfController');
@@ -103,7 +103,10 @@ test('a match plays every hole, moves on after each result and keeps its length 
     const { controller, client, views, next, game } = table(['Ada', 'Bea'], { maxRounds: 3 });
     const seen = [];
     for (let i = 0; i < 100 && game.phase !== GAME_OVER; i++) {
-        if (views.Ada.phase === 'aim' && !views.Ada.players[0].putts) seen.push(views.Ada.course);
+        if (views.Ada.phase === 'aim' && !views.Ada.players[0].putts) {
+            seen.push(views.Ada.course);
+            assert.deepEqual(views.Ada.pars, seen.map(index => COURSES[index].par), 'Only holes reached so far are sent');
+        }
         next();
     }
     assert.equal(new Set(seen).size, 3);
@@ -114,7 +117,7 @@ test('a match plays every hole, moves on after each result and keeps its length 
 });
 
 test('setup refuses an unplayable match', () => {
-    for (const maxRounds of [0, 13, 1.5]) assert.match(table(['Ada', 'Bea'], { maxRounds }).errors[0], /1 to 12 holes/);
+    for (const maxRounds of [0, 16, 1.5]) assert.match(table(['Ada', 'Bea'], { maxRounds }).errors[0], /1 to 15 holes/);
     assert.match(table(['Ada']).errors[0], /2 to 8 players/);
 });
 

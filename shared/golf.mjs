@@ -17,6 +17,7 @@ export const BALL_RADIUS = 0.15;
 export const CUP_RADIUS = 0.3;
 export const WALL_HEIGHT = 0.3;
 export const MAX_SPEED = 14;
+export const WARP_RADIUS = 0.42;
 /** Path points per second. */
 export const PATH_RATE = 30;
 export const MAX_ROLL_SECONDS = 14;
@@ -27,7 +28,7 @@ export const GATE = Object.freeze({ depth: 0.24, open: 1.1 });
 const STEPS_PER_POINT = 8;
 const STEP = 1 / (PATH_RATE * STEPS_PER_POINT);
 const GRAVITY = 12;
-const FRICTION = { green: 2.6, sand: 11, boost: 0, water: 0 };
+const FRICTION = { green: 2.6, sand: 11, ice: 0.7, boost: 0, water: 0 };
 const BOOST = 16;
 const WALL_BOUNCE = 0.74;
 const LANDING_BOUNCE = 0.35;
@@ -175,6 +176,22 @@ function shapesAt(course, fixed, seconds, rolled) {
     return shapes;
 }
 
+/** Sends a ball that rolls into a wormhole out of the far end at the same speed. @param {Course} course @param {Ball} ball @returns {boolean} */
+function warp(course, ball) {
+    for (const o of course.obstacles) {
+        if (o.type !== 'warp' || (ball.x - o.x) ** 2 + (ball.y - o.y) ** 2 >= WARP_RADIUS ** 2) continue;
+        const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+        ball.x = o.toX;
+        ball.y = o.toY;
+        ball.h = heightAt(course, o.toX, o.toY) ?? 0;
+        ball.vx = Math.sin(o.turn) * speed;
+        ball.vy = Math.cos(o.turn) * speed;
+        ball.vh = 0;
+        return true;
+    }
+    return false;
+}
+
 /** Bounces the ball off a surface facing (nx, ny) that moves at (sx, sy). @param {Ball} ball @param {number} nx @param {number} ny @param {number} [sx] @param {number} [sy] @param {number} [kick] */
 function bounce(ball, nx, ny, sx = 0, sy = 0, kick = 0) {
     const approach = (ball.vx - sx) * nx + (ball.vy - sy) * ny;
@@ -269,6 +286,8 @@ function step(course, ball, walls, { edges, boxes }) {
         if (ball.h < -2) ball.result = 'out';
         return;
     }
+    // A ball in the air sails over a wormhole.
+    if (ball.grounded && warp(course, ball)) return;
     const ground = groundAt(course, tile, ball.x, ball.y);
     if (ball.grounded) {
         if (tile.kind === 'boost') ball.vy = Math.min(MAX_SPEED, ball.vy + BOOST * STEP);
@@ -366,6 +385,7 @@ export function aimPath(course, from, putt, clock, length) {
         // Stop at the side of a higher tile.
         if (h === undefined || h > ball.h + STEP_UP) break;
         ball.h = h;
+        warp(course, ball);
         points.push({ x: ball.x, y: ball.y, along });
     }
     return points;

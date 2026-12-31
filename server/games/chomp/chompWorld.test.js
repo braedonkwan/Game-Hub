@@ -6,9 +6,9 @@ const { createChompWorld } = require('./chompWorld');
 
 const maze = MAZES[0];
 
-function world(scores = [0, 0], random = () => 0) {
+function world(scores = [0, 0], random = () => 0, roundSeconds = 60) {
     const players = scores.map((score, i) => ({ username: 'P' + i, score, away: false }));
-    const w = createChompWorld({ maze: 0, players, randomInt: random });
+    const w = createChompWorld({ maze: 0, players, randomInt: random, roundSeconds });
     // Opens after everybody's protection has run out.
     const settle = () => { w.step(2.1); players.forEach(p => { p.score = scores[players.indexOf(p)]; }); w.takeEvents(); };
     return { w, players, settle, put: (player, tile) => Object.assign(player, Object.fromEntries(['x', 'y'].map((axis, i) => [axis, tilePosition(tile)[i]])), { dir: STILL, want: STILL }) };
@@ -75,7 +75,7 @@ test('power turns ghosts into points and lets a player rob an unpowered rival', 
     // Several ghosts can share a tile, and each one counts.
     const eaten = w.takeEvents().filter(event => event.kind === 'ghost');
     assert.ok(eaten.length > 0);
-    assert.equal(hunter.score, 50 + eaten.length * 200);
+    assert.equal(hunter.score, 50 + eaten.reduce((sum, event) => sum + event.points, 0));
     assert.ok(w.view().ghosts[0].out > 0);
 
     Object.assign(rival, { x: hunter.x, y: hunter.y, dir: STILL, want: STILL });
@@ -157,4 +157,37 @@ test('a long random round never leaves the corridors or goes below zero', () => 
             assert.ok(rows.every(row => row.score >= 0));
         }
     }
+});
+
+test('ghosts in a row are worth more until the next big pellet', () => {
+    const { w, players: [player], settle } = world();
+    settle();
+    const eatGhost = () => {
+        const ghost = w.view().ghosts.find(entry => !entry.out);
+        Object.assign(player, { x: ghost.x, y: ghost.y, dir: STILL, want: STILL });
+        w.step(0.01);
+    };
+    const points = () => w.takeEvents().filter(event => event.kind === 'ghost' && event.player === 0).map(event => event.points);
+    stepOnto(w, player, powerTile);
+    while (w.view().ghosts.some(ghost => !ghost.out)) eatGhost();
+    assert.deepEqual(points(), [200, 300, 400, 500]);
+    w.step(4.1);
+    stepOnto(w, player, [...maze.power][1]);
+    eatGhost();
+    assert.equal(points()[0], 200);
+});
+
+test('small pellets count double at the end of the round', () => {
+    const { w, players: [player] } = world([0, 0], () => 0, 11.5);
+    const [first, second] = maze.pellets.filter(tile => !maze.power.has(tile) && tile !== maze.fruit);
+    stepOnto(w, player, first);
+    assert.deepEqual([w.view().frenzy, player.score], [false, 10]);
+    w.setAway(player, true);
+    w.step(2);
+    w.setAway(player, false);
+    player.score = 0;
+    assert.equal(w.view().frenzy, true);
+    // Halfway in, so the only pellet reached is the one stepped onto.
+    stepOnto(w, player, second);
+    assert.equal(player.score, 20);
 });

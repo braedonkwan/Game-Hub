@@ -30,7 +30,9 @@ function createGolfController({ game, matchPlayers, openPot, broadcast, broadcas
         const done = game.phase === GAME_OVER;
         updateClientState(client, done ? GAME_OVER : mayPutt(find(client.username)) ? SELECT_ANSWER : WAITING, {
             type: 'golf_round', roundId: game.roundId, course: match.courses[match.hole],
-            hole: match.hole + 1, holes: match.courses.length, phase: match.phase, clock: match.clock,
+            hole: match.hole + 1, holes: match.courses.length,
+            // Only the holes reached so far, so nobody learns what is coming.
+            pars: match.courses.slice(0, match.hole + 1).map(index => COURSES[index].par), phase: match.phase, clock: match.clock,
             startedAt: match.startedAt, deadlineAt: match.deadlineAt, serverSentAt: Date.now(), potCents: pot.total,
             ...(match.phase === 'roll' ? { seconds: match.seconds } : {}), ...(error ? { error } : {}),
             players: match.players.map(p => ({

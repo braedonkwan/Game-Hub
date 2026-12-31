@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { COURSES } = require('../../../shared/golfCourses.mjs');
-const { MAX_SPEED, aimPath, rollBalls, tileAt } = require('../../../shared/golf.mjs');
+const { MAX_SPEED, WARP_RADIUS, aimPath, rollBalls, tileAt } = require('../../../shared/golf.mjs');
 
 const ROLLING_FRICTION = 2.6;
 /** Whether a path goes where only this route goes. */
@@ -63,6 +63,11 @@ for (const course of COURSES) {
             assert.deepEqual(line.at(-1), course.cup);
             line.slice(1).forEach(([bx, by], i) => {
                 const [ax, ay] = line[i];
+                const warp = course.obstacles.find(o => o.type === 'warp' && o.x === ax && o.y === ay);
+                if (warp) {
+                    assert.deepEqual([bx, by], [warp.toX, warp.toY]);
+                    return;
+                }
                 for (let part = 0; part <= 1; part += 0.05) {
                     const tile = tileAt(course, ax + (bx - ax) * part, ay + (by - ay) * part);
                     // Nothing on the safe way slows a ball or swallows it.
@@ -72,6 +77,21 @@ for (const course of COURSES) {
         }
     });
 }
+
+test('wormholes open and end on dry ground, clear of the safe way', () => {
+    for (const course of COURSES) {
+        for (const o of course.obstacles.filter(entry => entry.type === 'warp')) {
+            for (const [x, y] of [[o.x, o.y], [o.toX, o.toY]]) assert.notEqual((tileAt(course, x, y) ?? { kind: 'water' }).kind, 'water', course.name);
+            assert.ok(Math.hypot(o.toX - o.x, o.toY - o.y) > 3, 'The browser spots a wormhole by the size of the jump');
+            course.routes.safe.slice(1).forEach(([bx, by], i) => {
+                const [ax, ay] = course.routes.safe[i];
+                for (let part = 0; part <= 1; part += 0.02) {
+                    assert.ok(Math.hypot(ax + (bx - ax) * part - o.x, ay + (by - ay) * part - o.y) > WARP_RADIUS + 0.3, course.name);
+                }
+            });
+        }
+    }
+});
 
 test('no two tiles overlap', () => {
     for (const { name, tiles } of COURSES) {

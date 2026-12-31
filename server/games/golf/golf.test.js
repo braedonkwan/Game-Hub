@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { COURSES } = require('../../../shared/golfCourses.mjs');
-const { BALL_RADIUS, GATE, MAX_ROLL_SECONDS, MAX_SPEED, aimPath, buildWalls, gateLiftAt, rollBalls, slideAt, tileAt } = require('../../../shared/golf.mjs');
+const { BALL_RADIUS, GATE, MAX_ROLL_SECONDS, MAX_SPEED, WARP_RADIUS, aimPath, buildWalls, gateLiftAt, rollBalls, slideAt, tileAt } = require('../../../shared/golf.mjs');
 
 const named = name => COURSES.find(course => course.name === name);
 const putt = (course, angle, power, clock = 0, from = course.tee) => {
@@ -140,4 +140,27 @@ test('a ball that was not hit stays where it is', () => {
     const { seconds, rolls } = rollBalls(named('Lights Out'), [{ x: 0, y: 1 }]);
     assert.equal(seconds, 0);
     assert.deepEqual(rolls[0], { result: 'rest', x: 0, y: 1, path: [0, 1, 0] });
+});
+
+test('a wormhole keeps the speed, turns the ball and shows in the aim line', () => {
+    const hole = { type: 'warp', x: 0, y: 3, toX: 0, toY: 20, turn: Math.PI / 2 };
+    const course = { ...flat, obstacles: [hole] };
+    const through = putt(course, 0, 0.35), plain = putt(flat, 0, 0.35);
+    assert.ok(Math.abs(through.y - 20) < 1e-6 && through.x > 1, `${through.x}, ${through.y}`);
+    const entered = 3 - WARP_RADIUS - 1;
+    assert.ok(Math.abs(entered + through.x - (plain.y - 1)) < 0.1, 'The ball should roll as far as it would have');
+    const line = aimPath(course, { x: 0, y: 1 }, { angle: 0, power: 0.5 }, 0, 4);
+    assert.ok(line.at(-1).x > 2 && Math.abs(line.at(-1).y - 20) < 1e-6);
+});
+
+test('a ball in the air sails over a wormhole', () => {
+    const course = { ...flat, obstacles: [{ type: 'warp', x: 0, y: 7, toX: 0, toY: 60, turn: 0 }],
+        tiles: [{ x0: -5, x1: 5, y0: 0, y1: 3, kind: 'green', h: [0, 0] }, { x0: -5, x1: 5, y0: 3, y1: 6, kind: 'green', h: [0, 1.5] }, { x0: -5, x1: 5, y0: 6, y1: 100, kind: 'green', h: [0, 0] }] };
+    const { path } = putt(course, 0, 1);
+    assert.ok(path.every((value, i) => i % 3 !== 1 || !i || Math.abs(value - (path[i - 3] ?? value)) < 1));
+});
+
+test('ice carries a ball much further than turf', () => {
+    const ice = { ...flat, tiles: [{ ...flat.tiles[0], kind: 'ice' }] };
+    assert.ok(putt(ice, 0, 0.3).y - 1 > 3 * (putt(flat, 0, 0.3).y - 1));
 });

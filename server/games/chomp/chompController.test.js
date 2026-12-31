@@ -146,3 +146,22 @@ test('the protocol rejects impossible headings', () => {
     assert.ok(steer(0) && steer(3));
     for (const heading of [-1, 4, 1.5, '1', null]) assert.equal(steer(heading), null);
 });
+
+test('the final table counts ghosts, steals and times caught over the match', () => {
+    const { views, frames, steer, next, game } = table(['Ada', 'Bea'], { maxRounds: 2 });
+    const expected = [0, 1].map(() => ({ ghosts: 0, steals: 0, caught: 0 }));
+    let last, turns = 0;
+    while (game.phase !== GAME_OVER) {
+        if (views.Ada.phase === 'play') steer(turns % 2 ? 'Ada' : 'Bea', Math.floor(turns++ / 7) % 4);
+        next();
+        if (frames.Ada === last || !frames.Ada) continue;
+        last = frames.Ada;
+        for (const { kind, player, rival } of last.events) {
+            if (kind === 'ghost') expected[player].ghosts++;
+            if (kind === 'caught') expected[player].caught++;
+            if (kind === 'steal') { expected[player].steals++; expected[rival].caught++; }
+        }
+    }
+    assert.deepEqual(views.Ada.players.map(p => p.tally), expected);
+    assert.ok(expected[0].caught + expected[1].caught > 0, 'The match should have something to count');
+});

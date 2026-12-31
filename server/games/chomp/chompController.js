@@ -11,6 +11,7 @@ const { SETUP, SELECT_ANSWER, WAITING, GAME_OVER } = GAME_STATES;
 const FRAME_MS = 50;
 // A stalled server slows the game down instead of jumping everyone across the maze.
 const MAX_STEP_SECONDS = 0.25;
+const emptyTally = () => ({ ghosts: 0, steals: 0, caught: 0 });
 
 /** Everyone plays at once. The server runs the maze and streams it, and browsers only send turns. */
 function createChompController({ game, matchPlayers, openPot, broadcast, broadcastPlayers, isActiveClient,
@@ -20,6 +21,7 @@ function createChompController({ game, matchPlayers, openPot, broadcast, broadca
     const find = username => match?.players.find(p => playerKey(p.username) === playerKey(username));
     const randomInt = length => crypto.randomInt(length);
     const steering = player => game.phase === SELECT_ANSWER && match.phase !== 'result' && Boolean(player);
+    const roundMs = timings.chompRoundMs ?? CHOMP_ROUND_SECONDS * 1000;
     const toViewers = send => broadcast(c => isActiveClient(c) && c.username, send);
 
     function sendSetup(client, error) {
@@ -33,7 +35,7 @@ function createChompController({ game, matchPlayers, openPot, broadcast, broadca
             type: 'chomp_round', roundId: game.roundId, maze: match.mazes[match.round], round: match.round + 1,
             rounds: match.mazes.length, phase: match.phase, startedAt: match.startedAt, deadlineAt: match.deadlineAt,
             serverSentAt: now(), potCents: pot.total, view: match.world.view(),
-            players: match.players.map(p => ({ username: p.username, score: p.score, gained: p.score - p.before,
+            players: match.players.map(p => ({ username: p.username, score: p.score, gained: p.score - p.before, tally: p.tally,
                 winner: Boolean(p.winner), payoutCents: p.payoutCents ?? 0 })),
         });
         return true;
@@ -56,23 +58,37 @@ function createChompController({ game, matchPlayers, openPot, broadcast, broadca
         // The countdown and the round share an ID, so a turn pressed early still counts.
         game.roundId = crypto.randomUUID();
         for (const p of match.players) p.before = p.score;
-        match.world = createChompWorld({ maze: match.mazes[match.round], players: match.players, randomInt });
+        match.world = createChompWorld({ maze: match.mazes[match.round], players: match.players, randomInt, roundSeconds: roundMs / 1000 });
         const readyMs = timings.chompReadyMs ?? 4000;
         enter('ready', readyMs);
         setRoundTimeout(play, readyMs);
     }
 
     function play() {
-        enter('play', timings.chompRoundMs ?? CHOMP_ROUND_SECONDS * 1000);
+        enter('play', roundMs);
         match.steppedAt = match.startedAt;
         setRoundTimeout(runFrame, FRAME_MS);
+    }
+
+    /** Counts what each player did over the whole match, for the final table. */
+    function keepTally(events) {
+        for (const { kind, player, rival } of events) {
+            const { tally } = match.players[player];
+            if (kind === 'ghost') tally.ghosts++;
+            if (kind === 'caught') tally.caught++;
+            if (kind !== 'steal') continue;
+            tally.steals++;
+            match.players[rival].tally.caught++;
+        }
     }
 
     function runFrame() {
         const at = Math.min(now(), match.deadlineAt);
         match.world.step(Math.min((at - match.steppedAt) / 1000, MAX_STEP_SECONDS));
         match.steppedAt = at;
-        const frame = { type: 'chomp_frame', roundId: game.roundId, ...match.world.view(), events: match.world.takeEvents() };
+        const events = match.world.takeEvents();
+        keepTally(events);
+        const frame = { type: 'chomp_frame', roundId: game.roundId, ...match.world.view(), events };
         toViewers(client => updateClientState(client, client.state, frame));
         if (at >= match.deadlineAt) return finishRound();
         setRoundTimeout(runFrame, Math.min(FRAME_MS, match.deadlineAt - at));
@@ -113,7 +129,7 @@ function createChompController({ game, matchPlayers, openPot, broadcast, broadca
         if (!pot) return resetToSetupWithError('Check the buy-in and balances.');
         match = {
             mazes: shuffleArray([...MAZES.keys()], randomInt).slice(0, rounds), round: 0,
-            players: names.map(username => ({ username, score: 0, before: 0, away: false })),
+            players: names.map(username => ({ username, score: 0, before: 0, tally: emptyTally(), away: false })),
         };
         game.phase = SELECT_ANSWER;
         beginRound();

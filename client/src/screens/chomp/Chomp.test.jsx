@@ -14,8 +14,8 @@ vi.mock('./chompPainter', async (original) => ({ ...(await original()), createPa
 
 const maze = MAZES[0];
 const chomper = (x, y, extra) => ({ x, y, dir: -1, want: -1, out: 0, score: 0, power: 0, safe: 0, away: false, ...extra });
-const view = (players, extra) => ({ players, ghosts: [], pellets: packPellets(maze.pellets.map(() => true)), fruit: false, ...extra });
-const row = (username, extra) => ({ username, score: 0, gained: 0, winner: false, payoutCents: 0, ...extra });
+const view = (players, extra) => ({ players, ghosts: [], pellets: packPellets(maze.pellets.map(() => true)), fruit: false, frenzy: false, ...extra });
+const row = (username, extra) => ({ username, score: 0, gained: 0, tally: { ghosts: 0, steals: 0, caught: 0 }, winner: false, payoutCents: 0, ...extra });
 const data = (extra) => ({ type: 'chomp_round', roundId: 'maze-1', maze: 0, round: 1, rounds: 3, phase: 'play', potCents: 200,
   startedAt: 1000, serverSentAt: 1000, deadlineAt: 61000, players: [row('Alex'), row('Blake')],
   view: view([chomper(1, 9), chomper(19, 9)]), ...extra });
@@ -103,9 +103,10 @@ test('live frames update the scores, show points and say when you are caught', (
 
 test('the final table ranks the winner first and ends with the vote', () => {
   show({ done: true, canMove: false, nextVote: <p>What next?</p>, data: data({ phase: 'result',
-    players: [row('Alex', { score: 300 }), row('Blake', { score: 900, winner: true, payoutCents: 200 })] }) });
+    players: [row('Alex', { score: 300 }), row('Blake', { score: 900, tally: { ghosts: 3, steals: 1, caught: 2 }, winner: true, payoutCents: 200 })] }) });
   expect(screen.getByText('Blake wins!')).toBeTruthy();
-  expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['BlakePaid $2.00900', 'Alex (you)300']);
+  expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    'Blake3 ghosts · 1 rival · caught 2 timesPaid $2.00900', 'Alex (you)caught 0 times300']);
   expect(screen.getByText('What next?')).toBeTruthy();
 });
 
@@ -166,8 +167,21 @@ test('each frame has at most one sound, for the player it concerns', () => {
   expect(pickCue(before, after([{ kind: 'steal', player: 0, rival: 1 }]), 0)).toBe('snatch');
   expect(pickCue(before, after([{ kind: 'steal', player: 0, rival: 1 }]), 1)).toBe('caught');
   expect(pickCue(before, after([], 10), -1)).toBeNull();
+  const frenzied = { ...after([], 10), frenzy: true };
+  expect(pickCue(before, frenzied, 0)).toBe('frenzy');
+  expect(pickCue({ ...before, frenzy: true }, frenzied, 0)).toBe('munch');
 });
 
 test.each([[20, 5, 1], [-20, 5, 3], [3, 20, 2], [3, -20, 0], [5, 5, null]])('a drag of %i, %i means %s', (dx, dy, heading) => {
   expect(readHeading(dx, dy, 14)).toBe(heading);
+});
+
+test('double pellets are announced when the last stretch begins', () => {
+  show();
+  expect(screen.queryByText('Double pellets!')).toBeNull();
+  act(() => {
+    publishFrame(frame([chomper(1, 9), chomper(19, 9)], { frenzy: true }));
+    vi.advanceTimersByTime(250);
+  });
+  expect(screen.getByText('Double pellets!')).toBeTruthy();
 });

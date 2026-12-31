@@ -1,4 +1,4 @@
-import { HEADINGS, STILL, hasPellet, tilePosition } from '../../../../shared/chomp.mjs';
+import { GHOST_STYLES, HEADINGS, POWER_SECONDS, STILL, hasPellet, tilePosition } from '../../../../shared/chomp.mjs';
 import { MAZE_HEIGHT, MAZE_WIDTH } from '../../../../shared/chompMazes.mjs';
 
 // One per seat. Red stays with the ghosts.
@@ -7,6 +7,10 @@ const WALL_COLOURS = ['#3a7bff', '#b04dff', '#13c4a3', '#ff5fa8', '#ff8a3c'];
 const INK = '#0a0624';
 const POPUP_SECONDS = 1.1;
 const NAME_TILE_SIZE = 26;
+// Power flickers this long before it runs out.
+const FADING_MS = 1500;
+// A ghost shows up at its den, and a player at their start, this long before they return.
+const RETURN_MS = 1500;
 
 const POPUP_COLOURS = { fruit: '#ff8a8a', ghost: '#7ce0ff', steal: '#ffd23f', caught: '#ff6b7f' };
 
@@ -59,29 +63,55 @@ const drawChomper = (pen, radius, colour, { dir, bite }) => {
   pen.restore();
 };
 
-const drawGhost = (pen, radius, { dir, scared, wave }) => {
+const GHOST_COLOURS = { leader: '#f5123f', nearest: '#ff3b5c', ambush: '#ff3b5c', wander: '#ff8f9c' };
+
+/** The leader's ghost has horns, the ambusher narrows its eyes and the wanderer looks lost. */
+const drawGhost = (pen, radius, { dir, scared, fading, wave, style }) => {
   const foot = radius * 0.95;
+  if (style === 'leader') {
+    for (const side of [-1, 1]) {
+      pen.beginPath();
+      pen.moveTo(side * radius * 0.25, -radius * 0.95);
+      pen.lineTo(side * radius * 0.95, -radius * 1.55);
+      pen.lineTo(side * radius * 0.9, -radius * 0.5);
+      pen.closePath();
+      pen.fillStyle = '#ffd23f';
+      pen.fill();
+      pen.lineWidth = Math.max(1, radius * 0.1);
+      pen.strokeStyle = INK;
+      pen.stroke();
+    }
+  }
   pen.beginPath();
   pen.arc(0, -radius * 0.1, radius, Math.PI, 0);
   pen.lineTo(radius, foot);
   for (let i = 1; i <= 6; i++) pen.lineTo(radius - (i * radius) / 3, foot - ((i + wave) % 2 ? radius * 0.32 : 0));
   pen.closePath();
-  pen.fillStyle = scared ? '#2f55ff' : '#ff3b5c';
+  pen.fillStyle = fading ? '#dfe7ff' : scared ? '#2f55ff' : GHOST_COLOURS[style];
   pen.fill();
   pen.lineWidth = Math.max(1.5, radius * 0.14);
-  pen.strokeStyle = scared ? '#c9d6ff' : INK;
+  pen.strokeStyle = fading ? '#2f55ff' : scared ? '#c9d6ff' : INK;
   pen.stroke();
+  const eye = style === 'wander' ? 0.36 : 0.29;
   const [lookX, lookY] = HEADINGS[dir] ?? [0, 0];
   for (const side of [-1, 1]) {
     pen.beginPath();
-    pen.arc(side * radius * 0.4, -radius * 0.2, radius * (scared ? 0.14 : 0.29), 0, Math.PI * 2);
-    pen.fillStyle = '#ffffff';
+    pen.arc(side * radius * 0.4, -radius * 0.2, radius * (scared ? 0.14 : eye), 0, Math.PI * 2);
+    pen.fillStyle = fading ? '#2f55ff' : '#ffffff';
     pen.fill();
     if (scared) continue;
     pen.beginPath();
     pen.arc(side * radius * 0.4 + lookX * radius * 0.13, -radius * 0.2 + lookY * radius * 0.13, radius * 0.15, 0, Math.PI * 2);
     pen.fillStyle = INK;
     pen.fill();
+    if (style !== 'ambush' && style !== 'leader') continue;
+    // A heavy brow, lower on the inside.
+    pen.beginPath();
+    pen.moveTo(side * radius * 0.08, -radius * 0.24);
+    pen.lineTo(side * radius * 0.76, -radius * 0.56);
+    pen.lineWidth = radius * 0.2;
+    pen.strokeStyle = INK;
+    pen.stroke();
   }
   if (!scared) return;
   pen.beginPath();
@@ -117,6 +147,15 @@ const drawCrown = (pen, size) => {
   pen.fill();
   pen.lineWidth = Math.max(1, size * 0.06);
   pen.strokeStyle = INK;
+  pen.stroke();
+};
+
+/** A ring that closes in on the spot where somebody is about to return. */
+const drawReturn = (pen, size, colour, out) => {
+  pen.beginPath();
+  pen.arc(0, 0, size * (0.4 + 0.6 * (out / RETURN_MS)), 0, Math.PI * 2);
+  pen.lineWidth = size * 0.1;
+  pen.strokeStyle = colour;
   pen.stroke();
 };
 
@@ -162,15 +201,18 @@ export const createPainter = (canvas, { mazeIndex, maze, names, selfIndex, reduc
     pen.fillText(text, 0, y);
   };
 
-  const drawPellets = ({ pellets, fruit }) => {
+  /** Whether something about to run out shows its warning look right now. */
+  const isFading = (left) => left > 0 && left < FADING_MS && (reducedMotion || Math.floor(left / 200) % 2 === 0);
+
+  const drawPellets = ({ pellets, fruit, frenzy }) => {
     const pulse = reducedMotion ? 1 : 0.85 + Math.sin(clock * 6) * 0.15;
     maze.pellets.forEach((tile, index) => {
       if (!hasPellet(pellets, index)) return;
       const [x, y] = tilePosition(tile);
       const power = maze.power.has(tile);
       pen.beginPath();
-      pen.arc((x + 0.5) * size, (y + 0.5) * size, size * (power ? 0.34 * pulse : 0.11), 0, Math.PI * 2);
-      pen.fillStyle = power ? '#fff4dc' : '#ffd9b0';
+      pen.arc((x + 0.5) * size, (y + 0.5) * size, size * (power ? 0.34 * pulse : frenzy ? 0.17 : 0.11), 0, Math.PI * 2);
+      pen.fillStyle = power ? '#fff4dc' : frenzy ? '#ffd23f' : '#ffd9b0';
       pen.fill();
     });
     if (!fruit) return;
@@ -179,7 +221,11 @@ export const createPainter = (canvas, { mazeIndex, maze, names, selfIndex, reduc
   };
 
   const drawPlayer = (player, index, { leader, introducing }) => {
-    if (player.away || player.out) return;
+    if (player.away) return;
+    if (player.out) {
+      if (player.out < RETURN_MS) at(player, () => drawReturn(pen, size, SEAT_COLOURS[index], player.out));
+      return;
+    }
     const isSelf = index === selfIndex;
     const moving = player.dir !== STILL;
     at(player, () => {
@@ -187,9 +233,9 @@ export const createPainter = (canvas, { mazeIndex, maze, names, selfIndex, reduc
       if (player.power > 0) {
         // The ring runs down with the power.
         pen.beginPath();
-        pen.arc(0, 0, radius + size * 0.16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, player.power / 6000));
+        pen.arc(0, 0, radius + size * 0.16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, player.power / (POWER_SECONDS * 1000)));
         pen.lineWidth = size * 0.13;
-        pen.strokeStyle = '#fff4dc';
+        pen.strokeStyle = isFading(player.power) ? '#ff6b7f' : '#fff4dc';
         pen.stroke();
       }
       pen.globalAlpha = player.safe > 0 && !introducing ? 0.5 : 1;
@@ -232,10 +278,17 @@ export const createPainter = (canvas, { mazeIndex, maze, names, selfIndex, reduc
       if (selfIndex >= 0) order.push(selfIndex);
       const drawPlayers = () => order.forEach((index) => drawPlayer(scene.players[index], index,
         { introducing, leader: best > 0 && leaders.length === 1 && scene.players[index].score === best }));
-      const scared = scene.players[selfIndex]?.power > 0;
+      const power = scene.players[selfIndex]?.power ?? 0;
       const drawGhosts = () => scene.ghosts.forEach((ghost, index) => {
-        if (ghost.out) return;
-        at(ghost, () => drawGhost(pen, size * 0.44, { dir: ghost.dir, scared, wave: Math.floor(clock * 6 + index) % 2 }));
+        if (ghost.out > RETURN_MS) return;
+        at(ghost, () => {
+          if (ghost.out) {
+            drawReturn(pen, size, GHOST_COLOURS.nearest, ghost.out);
+            pen.globalAlpha = 0.35;
+          }
+          drawGhost(pen, size * 0.44, { dir: ghost.dir, style: GHOST_STYLES[index], scared: power > 0,
+            fading: isFading(power), wave: Math.floor(clock * 6 + index) % 2 });
+        });
       });
       drawPlayers();
       drawGhosts();

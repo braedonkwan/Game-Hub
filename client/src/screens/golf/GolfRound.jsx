@@ -6,13 +6,16 @@ import useSingleSendAction from '../../hooks/useSingleSendAction';
 import { formatCurrency } from '../../utils/currency';
 import { isSameUsername } from '../../utils/username';
 import { COURSES, MAX_PUTTS } from '../../../../shared/golfCourses.mjs';
-import { describeHole, describePlayer, rankPlayers } from './golfScore';
+import { describeHole, describePlayer, describeTotal, rankPlayers } from './golfScore';
 import GolfView from './GolfView';
+import HoldButton from './HoldButton';
 import './Golf.css';
 
 const TURN_PER_PIXEL = 0.0055;
 const NUDGE = Math.PI / 180;
 const DEFAULT_POWER = 0.5;
+/** A tap is half a degree. Holding the button speeds up to two. */
+const nudge = (repeats) => (NUDGE / 2) * (1 + Math.min(3, repeats / 6));
 
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const clampPower = (power) => Math.min(1, Math.max(0.03, Math.round(power * 100) / 100));
@@ -21,16 +24,25 @@ const clampPower = (power) => Math.min(1, Math.max(0.03, Math.round(power * 100)
 const faceCup = (player, course) => (player.putts
   ? Math.atan2(course.cup[0] - player.x, course.cup[1] - player.y) : 0);
 
+/** Golf cards circle a birdie and box a bogey, so colour is not the only clue. */
+function Card({ card, pars }) {
+  return <ol className="golf-card" aria-label="Strokes on each hole">{card.map((strokes, hole) => {
+    const over = strokes - pars[hole];
+    return <li key={hole} className={over < 0 ? 'under' : over > 0 ? 'over' : ''}
+      aria-label={`Hole ${hole + 1}: ${strokes}, ${describeHole(strokes, pars[hole])}`}>{strokes}</li>;
+  })}</ol>;
+}
+
 function Scorecard({ data, username, done }) {
   const ranked = done || data.phase === 'result';
-  return <ul className={'golf-scores' + (done ? ' golf-scores--final' : '')}>{(ranked ? rankPlayers(data.players) : data.players).map(p => (
+  return <ul className="golf-scores">{(ranked ? rankPlayers(data.players) : data.players).map(p => (
     <li key={p.username} className={p.winner ? 'featured' : ''}>
       <PlayerCritter name={p.username} />
       <b>{p.username}{isSameUsername(p.username, username) && ' (you)'}</b>
-      <span>{done
-        ? p.card.join(' · ') + (p.payoutCents > 0 ? ' · Paid ' + formatCurrency(p.payoutCents) : '')
-        : describePlayer(p, data)}</span>
+      <span>{!ranked ? describePlayer(p, data) : p.payoutCents > 0 && 'Paid ' + formatCurrency(p.payoutCents)}</span>
+      {p.card.length > 0 && <em aria-label={describeTotal(p, data.pars) + ' against par'}>{describeTotal(p, data.pars)}</em>}
       <strong aria-label={p.total + ' strokes in total'}>{p.total}</strong>
+      {ranked && <Card card={p.card} pars={data.pars} />}
     </li>
   ))}</ul>;
 }
@@ -116,13 +128,13 @@ export function GolfRound({ data, actions, username, canMove, nextVote, done }) 
     </div>
     {data.error && <div role="alert">{data.error}</div>}
     {!done && self && <div className="golf-controls">
-      <button className="button button-small golf-left" aria-label="Aim left" disabled={!aiming} onClick={() => turn(-NUDGE)}>◀</button>
+      <HoldButton className="button button-small golf-left" aria-label="Aim left" disabled={!aiming} onPress={(repeats) => turn(-nudge(repeats))}>◀</HoldButton>
       <label className="golf-power" style={{ '--power': aimed.power }}>
         <span>Power <b>{Math.round(aimed.power * 100)}%</b> · Putt {Math.min(MAX_PUTTS, self.putts + 1)}/{MAX_PUTTS}</span>
         <input type="range" min="3" max="100" value={Math.round(aimed.power * 100)} disabled={!aiming}
           onChange={event => setPower(Number(event.target.value) / 100)} />
       </label>
-      <button className="button button-small" aria-label="Aim right" disabled={!aiming} onClick={() => turn(NUDGE)}>▶</button>
+      <HoldButton className="button button-small" aria-label="Aim right" disabled={!aiming} onPress={(repeats) => turn(nudge(repeats))}>▶</HoldButton>
       <button className="button golf-putt" disabled={!aiming} onClick={putt}>Putt</button>
     </div>}
     <Scorecard data={data} username={username} done={done} />

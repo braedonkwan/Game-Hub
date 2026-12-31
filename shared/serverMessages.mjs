@@ -88,10 +88,11 @@ const chompMover = { x: number, y: number, dir: integer, want: integer, out: cou
 // Everything that moves in the maze. Times are milliseconds left.
 const chompView = {
     players: list(shape({ ...chompMover, score: count, power: count, safe: count, away: boolean }, {}), 2),
-    ghosts: list(shape(chompMover, {})), pellets: text, fruit: boolean,
+    ghosts: list(shape(chompMover, {})), pellets: text, fruit: boolean, frenzy: boolean,
 };
 const chompEvent = shape({ kind: chompEventKind, player: count, points: count, x: number, y: number }, { rival: count });
-const chomper = shape({ username, score: count, gained: integer, winner: boolean, payoutCents: count }, {});
+const chompTally = shape({ ghosts: count, steals: count, caught: count }, {});
+const chomper = shape({ username, score: count, gained: integer, tally: chompTally, winner: boolean, payoutCents: count }, {});
 const diceBid = shape({ username, quantity: count, face: count }, {});
 const minesBalance = shape({ username, balanceCents: count, winningsCents: count, passUsed: boolean }, {});
 const roundResult = shape({ answer: text }, { detail: text });
@@ -137,7 +138,7 @@ export const serverEventDefinitions = Object.freeze({
         crashMs: count } },
     golf_setup: { required: { state }, optional: { error: text } },
     golf_round: { required: {
-        state, roundId: token, course: count, hole: count, holes: count, phase: golfPhase, clock: number,
+        state, roundId: token, course: count, hole: count, holes: count, pars: list(count, 1), phase: golfPhase, clock: number,
         startedAt: number, deadlineAt: number, serverSentAt: number, potCents: count, players: list(golfer, 2),
     }, optional: { error: text, seconds: number } },
     chomp_setup: { required: { state }, optional: { error: text } },

@@ -62,7 +62,8 @@
     100% { opacity: 0; transform: translateY(-20px); visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .golf-callout { animation-name: golf-callout-still; }
+    /* The site-wide rule ends animations at once, which would hide this before anyone could read it. */
+    .golf-callout { animation-name: golf-callout-still; animation-duration: 2.4s !important; }
     @keyframes golf-callout-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 }
 .golf-status {
@@ -93,9 +94,16 @@
 .golf-scores b { flex: 1; min-width: 0; }
 .golf-scores span { color: var(--muted); font-size: .9rem; }
 .golf-scores strong { min-width: 1.4em; font-size: 1.15rem; text-align: right; font-variant-numeric: tabular-nums; }
-/* A long match lists its holes under the name. */
-.golf-scores--final li { flex-wrap: wrap; row-gap: 0; }
-.golf-scores--final span:not(.critter) { order: 1; flex-basis: 100%; padding-left: 4px; }
+.golf-scores em { min-width: 1.6em; color: var(--accent); font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+/* The holes are listed under the name between holes and at the end. */
+.golf-scores li:has(.golf-card) { flex-wrap: wrap; row-gap: 4px; }
+.golf-card { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 4px; margin: 0; padding: 0 0 2px 2px; list-style: none; }
+.golf-scores .golf-card li {
+    display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 4px;
+    background: none; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums;
+}
+.golf-scores .golf-card .under { border-color: var(--accent); border-radius: 50%; color: white; }
+.golf-scores .golf-card .over { border-color: #ff8a8a; color: white; }
 .golf-scores .featured { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
 
 @media (max-width: 760px) {

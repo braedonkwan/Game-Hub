@@ -14,11 +14,16 @@ export const CHOMP_ROUND_SECONDS = 60;
 
 export const PELLET_POINTS = 10;
 export const POWER_POINTS = 50;
-export const GHOST_POINTS = 200;
+/** Each ghost in a row on one big pellet is worth more. @param {number} streak ghosts already eaten */
+export const ghostPoints = streak => 200 + 100 * Math.min(streak, 3);
 export const FRUIT_POINTS = 300;
 export const STEAL_POINTS = 200;
 export const CAUGHT_POINTS = 100;
 export const POWER_SECONDS = 6;
+/** Small pellets are worth double for this long at the end of a round. */
+export const FRENZY_SECONDS = 10;
+/** How each ghost picks its way, in the order they are sent. The leader's ghost has horns. */
+export const GHOST_STYLES = Object.freeze(/** @type {const} */ (['leader', 'nearest', 'ambush', 'wander']));
 
 export const GHOST_SPEED = 5.2;
 /** Tiles per second. Power makes you just fast enough to run a rival down. @param {boolean} powered */

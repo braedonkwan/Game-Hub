@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { refreshOutdatedPage } from '../../utils/refreshPage';
 import { loadMuted, playCue } from '../../utils/sound';
 
-const CUES = { putt: 'putt', knock: 'knock', holed: 'sink', water: 'splash', out: 'splash' };
+const CUES = { putt: 'putt', knock: 'knock', warp: 'warp', holed: 'sink', water: 'splash', out: 'splash' };
 
 // three.js is large, so it loads only when a round of golf starts.
 // An update replaces the file, so a page opened before it has to reload.
